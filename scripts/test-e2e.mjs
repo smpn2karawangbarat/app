@@ -1,0 +1,508 @@
+/**
+ * Uji end-to-end Tahap 1 — database, autentikasi, RLS, import, rollback.
+ *
+ * Menjalankan skenario nyata terhadap Supabase lokal:
+ *   1. Login username untuk 5 akun demo.
+ *   2. Isolasi data per peran (SuperAdmin/Operator/Kepala Sekolah/Guru/Siswa).
+ *   3. Penolakan tulis/import untuk peran tanpa kewenangan.
+ *   4. Import dummy untuk 8 entitas + deteksi file duplikat + rollback.
+ *   5. Import gagal bersifat atomik (tidak menulis data).
+ *   6. Isolasi antar sekolah (tenant) memakai sekolah kedua sementara.
+ *
+ * Pemakaian:
+ *   node scripts/test-e2e.mjs
+ *   (opsional) SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+ */
+import { createClient } from '@supabase/supabase-js'
+import { execSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+
+const DEMO_PASSWORD = 'Demo123!'
+const DEMO_STUDENT_7A = '2400000001'
+const DEMO_STUDENT_8A = '2400000005'
+const SEED_COUNTS = { teachers: 3, students: 6, classrooms: 3, subjects: 3, assignments: 4, memberships: 6 }
+
+function loadDotEnv() {
+  if (!existsSync('.env')) return {}
+  const out = {}
+  for (const line of readFileSync('.env', 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^([A-Z0-9_]+)=(.*)$/)
+    if (m) out[m[1]] = m[2].trim().replace(/^["']|["']$/g, '')
+  }
+  return out
+}
+
+function readStatusEnv() {
+  try {
+    const raw = execSync('supabase status -o env', {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 30000,
+    })
+    const out = {}
+    for (const line of raw.split(/\r?\n/)) {
+      const m = line.match(/^([A-Z0-9_]+)=(.*)$/)
+      if (m) out[m[1]] = m[2].trim().replace(/^["']|["']$/g, '')
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+const dotenv = loadDotEnv()
+const status = readStatusEnv()
+const URL =
+  process.env.SUPABASE_URL || dotenv.VITE_SUPABASE_URL || status.API_URL || 'http://127.0.0.1:54321'
+const ANON_KEY = process.env.SUPABASE_ANON_KEY || dotenv.VITE_SUPABASE_ANON_KEY || status.ANON_KEY
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || status.SERVICE_ROLE_KEY
+
+if (!ANON_KEY) {
+  console.error('ANON_KEY tidak ditemukan. Jalankan `supabase start` atau isi .env.')
+  process.exit(1)
+}
+
+let passed = 0
+let failed = 0
+const failures = []
+
+function check(name, condition, detail = '') {
+  if (condition) {
+    passed++
+    console.log(`  PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+  } else {
+    failed++
+    failures.push({ name, detail })
+    console.log(`  FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+function section(title) {
+  console.log(`\n=== ${title} ===`)
+}
+
+function makeClient(key = ANON_KEY) {
+  return createClient(URL, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+}
+
+async function signIn(identifier) {
+  const client = makeClient()
+  const { data: email, error } = await client.rpc('resolve_login_identifier', {
+    p_identifier: identifier,
+  })
+  if (error) throw new Error(`resolve_login_identifier(${identifier}): ${error.message}`)
+  if (!email) throw new Error(`Identitas login "${identifier}" tidak ditemukan di database seed.`)
+  const { error: signInError } = await client.auth.signInWithPassword({
+    email,
+    password: DEMO_PASSWORD,
+  })
+  if (signInError) throw new Error(`Login ${identifier}: ${signInError.message}`)
+  return client
+}
+
+async function countRows(client, table, filters = {}) {
+  let q = client.from(table).select('*', { count: 'exact', head: true })
+  for (const [key, value] of Object.entries(filters)) q = q.eq(key, value)
+  const { count, error } = await q
+  if (error) throw new Error(`count ${table}: ${error.message}`)
+  return count ?? 0
+}
+
+async function applyImport(client, entity, rows, { hash = randomUUID(), name } = {}) {
+  const { data, error } = await client.rpc('import_apply', {
+    p_entity: entity,
+    p_rows: rows,
+    p_meta: {
+      file_name: name ?? `e2e-${entity}-${hash.slice(0, 8)}.xlsx`,
+      file_hash: hash,
+      strategy: 'upsert',
+    },
+  })
+  return { data, error: error?.message ?? null }
+}
+
+async function rollback(client, importId) {
+  const { data, error } = await client.rpc('import_rollback', { p_import_id: importId })
+  return { data, error: error?.message ?? null }
+}
+
+async function main() {
+  console.log(`Menguji ${URL}`)
+
+  /* ------------------------------------------------------------------ */
+  section('1. Autentikasi username & konteks peran')
+  const admin = await signIn('admin')
+  const operator = await signIn('operator')
+  const kepsek = await signIn('kepsek')
+  const guru = await signIn('guru')
+  const siswa = await signIn('siswa')
+
+  const { data: missingEmail } = await makeClient().rpc('resolve_login_identifier', {
+    p_identifier: 'tidak-ada-user-ini',
+  })
+  check('Username tidak dikenal mengembalikan null', missingEmail === null)
+
+  const { data: adminCtx } = await admin.rpc('current_user_context')
+  check('Konteks SuperAdmin benar', adminCtx?.primary_role === 'superadmin', adminCtx?.full_name)
+  check('SuperAdmin punya school_id', Boolean(adminCtx?.school_id), adminCtx?.school_name)
+
+  const { data: guruCtx } = await guru.rpc('current_user_context')
+  check('Guru terhubung ke record teacher', Boolean(guruCtx?.teacher_id))
+  check('Guru memiliki role wali_kelas tambahan', guruCtx?.roles?.includes('wali_kelas'))
+
+  const { data: siswaCtx } = await siswa.rpc('current_user_context')
+  check('Siswa terhubung ke record student', Boolean(siswaCtx?.student_id))
+  check('Siswa login tanpa email Google (email internal)', Boolean(siswaCtx?.email))
+
+  /* ------------------------------------------------------------------ */
+  section('2. Isolasi data berdasarkan peran (RLS)')
+  const adminTeachers = await countRows(admin, 'teachers')
+  const adminStudents = await countRows(admin, 'students')
+  check('SuperAdmin melihat seluruh guru seed', adminTeachers === SEED_COUNTS.teachers, `${adminTeachers}`)
+  check('SuperAdmin melihat seluruh siswa seed', adminStudents === SEED_COUNTS.students, `${adminStudents}`)
+
+  const guruStudents = await countRows(guru, 'students')
+  const guruSeesOwn = await countRows(guru, 'students', { nisd: DEMO_STUDENT_7A })
+  const guruSeesOutside = await countRows(guru, 'students', { nisd: DEMO_STUDENT_8A })
+  check('Guru melihat siswa kelas yang diampu', guruSeesOwn === 1 && guruStudents >= 1, `${guruStudents} siswa`)
+  check('Guru TIDAK melihat siswa di luar kelasnya', guruSeesOutside === 0)
+  const guruUsers = await countRows(guru, 'users')
+  check('Guru hanya dapat membaca profilnya sendiri', guruUsers === 1, `${guruUsers} user`)
+  const guruImportsForbidden = await applyImport(guru, 'teacher', [{ full_name: 'Hack Guru' }])
+  check(
+    'Guru tidak dapat menjalankan import',
+    Boolean(guruImportsForbidden.error?.match(/FORBIDDEN|UNAUTHORIZED/)),
+    guruImportsForbidden.error ?? 'tidak ditolak',
+  )
+
+  const { error: guruInsertError } = await guru.from('teachers').insert({
+    school_id: adminCtx.school_id,
+    full_name: 'Guru Ilegal',
+    normalized_name: 'guru ilegal',
+  })
+  check('Guru tidak dapat menulis data guru', Boolean(guruInsertError))
+
+  const siswaStudents = await countRows(siswa, 'students')
+  const siswaTeachers = await countRows(siswa, 'teachers')
+  const siswaOtherStudent = await countRows(siswa, 'students', { nisd: DEMO_STUDENT_7A })
+  check('Siswa hanya melihat 1 baris data dirinya', siswaStudents === 1, `${siswaStudents} baris`)
+  check('Siswa TIDAK dapat membaca tabel guru', siswaTeachers === 0)
+  check('Siswa melihat NIPD dirinya sendiri', siswaOtherStudent === 1)
+
+  const kepsekStudents = await countRows(kepsek, 'students')
+  check('Kepala Sekolah membaca seluruh siswa', kepsekStudents === SEED_COUNTS.students, `${kepsekStudents}`)
+  const kepsekImport = await applyImport(kepsek, 'teacher', [{ full_name: 'Hack Kepsek' }])
+  check(
+    'Kepala Sekolah tidak dapat menjalankan import',
+    Boolean(kepsekImport.error?.match(/FORBIDDEN|UNAUTHORIZED/)),
+    kepsekImport.error ?? 'tidak ditolak',
+  )
+  const { error: kepsekInsertError } = await kepsek.from('students').insert({
+    school_id: adminCtx.school_id,
+    full_name: 'Siswa Ilegal',
+    normalized_name: 'siswa ilegal',
+    nisd: '0000000001',
+  })
+  check('Kepala Sekolah tidak dapat menulis data siswa', Boolean(kepsekInsertError))
+
+  /* ------------------------------------------------------------------ */
+  section('3. Ringkasan keamanan & RLS')
+  const { data: security, error: securityError } = await admin.rpc('security_overview')
+  check('security_overview dapat dibaca SuperAdmin', !securityError, securityError?.message)
+  check(
+    'Semua tabel public mengaktifkan RLS',
+    Array.isArray(security?.tables) &&
+      security.tables.length > 0 &&
+      security.tables.every((t) => t.rls_enabled),
+    `${security?.tables?.filter((t) => !t.rls_enabled).map((t) => t.table).join(', ') || 'semua aktif'}`,
+  )
+  check(
+    'Semua tabel memiliki policy',
+    Array.isArray(security?.tables) && security.tables.every((t) => t.policy_count > 0),
+    `${security?.tables?.filter((t) => t.policy_count === 0).map((t) => t.table).join(', ') || 'semua berpolicy'}`,
+  )
+  const { error: kepsekSecurityError } = await kepsek.rpc('security_overview')
+  check('security_overview tetap dapat dibaca Kepala Sekolah', !kepsekSecurityError)
+  const { error: siswaSecurityError } = await siswa.rpc('security_overview')
+  check('Siswa ditolak membaca security_overview', Boolean(siswaSecurityError))
+
+  /* ------------------------------------------------------------------ */
+  section('4. Import & rollback per entitas (data dummy)')
+
+  // 4.1 Sekolah
+  let r = await applyImport(operator, 'school', [
+    {
+      npsn: '00000099',
+      name: 'SMP Uji E2E',
+      level: 'SMP',
+      status: 'Swasta',
+      address: 'Jalan Uji E2E No. 1',
+    },
+  ])
+  check('Import sekolah dummy', r.data?.ok === true && r.data?.success === 1, r.data?.error ?? r.error)
+  if (r.data?.ok) {
+    const rb = await rollback(operator, r.data.import_id)
+    check('Rollback sekolah', rb.data?.ok === true && rb.data.deleted === 1, JSON.stringify(rb.data ?? rb.error))
+  }
+
+  // 4.2 Tahun pelajaran & semester
+  r = await applyImport(operator, 'academic_period', [
+    {
+      academic_year_code: '2027/2028',
+      academic_year_name: 'Tahun Pelajaran Uji E2E',
+      semester_code: '20271',
+      semester_no: 1,
+      semester_name: 'Ganjil',
+      is_active: false,
+    },
+  ])
+  check('Import tahun pelajaran + semester', r.data?.ok === true && r.data?.success === 2, r.data?.error ?? r.error)
+  if (r.data?.ok) {
+    const rb = await rollback(operator, r.data.import_id)
+    check('Rollback tahun + semester', rb.data?.ok === true && rb.data.deleted === 2, JSON.stringify(rb.data ?? rb.error))
+  }
+
+  // 4.3 Guru (termasuk tanpa NUPTK) + deteksi duplikat
+  const teacherHash = randomUUID()
+  const teacherRows = [
+    { full_name: 'Guru Uji E2E', nuptk: '9999000011112222', gender: 'L', employment_type: 'PPPK' },
+    { full_name: 'Guru Uji Tanpa Nuptk', nuptk: '', gender: 'P', employment_type: 'GTY/PTY' },
+  ]
+  r = await applyImport(operator, 'teacher', teacherRows, { hash: teacherHash, name: 'guru-e2e.xlsx' })
+  check(
+    'Import guru termasuk guru tanpa NUPTK',
+    r.data?.ok === true && r.data.success === 2 && r.data.review >= 1,
+    JSON.stringify(r.data ?? r.error),
+  )
+  const teacherImportId = r.data?.import_id
+
+  const duplicate = await applyImport(operator, 'teacher', teacherRows, {
+    hash: teacherHash,
+    name: 'guru-e2e.xlsx',
+  })
+  check(
+    'File dengan hash sama ditolak',
+    duplicate.data?.ok === false && duplicate.data?.error === 'duplicate_file',
+    JSON.stringify(duplicate.data ?? duplicate.error),
+  )
+
+  if (teacherImportId) {
+    const rb = await rollback(operator, teacherImportId)
+    check('Rollback guru menghapus 2 baris', rb.data?.ok === true && rb.data.deleted === 2, JSON.stringify(rb.data ?? rb.error))
+    const afterRollback = await countRows(admin, 'teachers')
+    check('Jumlah guru kembali ke data seed', afterRollback === SEED_COUNTS.teachers, `${afterRollback}`)
+  }
+
+  // 4.4 File yang sama boleh diimpor lagi setelah rollback
+  const retry = await applyImport(operator, 'teacher', teacherRows, {
+    hash: teacherHash,
+    name: 'guru-e2e.xlsx',
+  })
+  check(
+    'File boleh diimpor ulang setelah rollback',
+    retry.data?.ok === true,
+    JSON.stringify(retry.data ?? retry.error),
+  )
+  if (retry.data?.ok) await rollback(operator, retry.data.import_id)
+
+  // 4.5 Siswa
+  r = await applyImport(operator, 'student', [
+    { full_name: 'Siswa Uji E2E Satu', nisd: '2499000001', gender: 'L', birth_place: 'Karawang', birth_date: '2012-02-03' },
+    { full_name: 'Siswa Uji E2E Dua', nisd: '2499000002', gender: 'P', birth_place: 'Karawang', birth_date: '2012-04-05' },
+  ])
+  check('Import 2 siswa dummy', r.data?.ok === true && r.data.success === 2, JSON.stringify(r.data ?? r.error))
+  const studentImportId = r.data?.import_id
+
+  // 4.6 Rombel
+  r = await applyImport(operator, 'classroom', [
+    { academic_year_code: '2026/2027', grade_level: 7, parallel: 'Z', name: '7.Z' },
+  ])
+  check('Import rombel dummy 7.Z', r.data?.ok === true && r.data.success === 1, JSON.stringify(r.data ?? r.error))
+  const classroomImportId = r.data?.import_id
+
+  // 4.7 Mapel
+  r = await applyImport(operator, 'subject', [
+    { code: '999999999', name: 'Mapel Uji E2E', curriculum: 'Kurikulum SMP Merdeka' },
+  ])
+  check('Import mapel dummy', r.data?.ok === true && r.data.success === 1, JSON.stringify(r.data ?? r.error))
+  const subjectImportId = r.data?.import_id
+
+  // 4.8 Anggota rombel
+  r = await applyImport(operator, 'class_membership', [
+    { student_nisd: '2499000001', classroom_name: '7.Z', academic_year_code: '2026/2027', is_active: true },
+    { student_nisd: '2499000002', classroom_name: '7.Z', academic_year_code: '2026/2027', is_active: true },
+  ])
+  check('Import 2 anggota rombel', r.data?.ok === true && r.data.success === 2, JSON.stringify(r.data ?? r.error))
+  const membershipImportId = r.data?.import_id
+
+  // 4.9 Pembelajaran (kunci: semester + rombel + mapel + guru)
+  r = await applyImport(operator, 'teaching_assignment', [
+    {
+      semester_code: '20261',
+      classroom_name: '7.Z',
+      subject_code: '999999999',
+      subject_name: 'Mapel Uji E2E',
+      teacher_nuptk: '1111222233334444',
+      teacher_name: 'Budi Santoso',
+      teacher_gender: 'L',
+      is_homeroom: true,
+      jjm: 4,
+      sk_number: 'SK/E2E/001',
+      sk_date: '2026-07-13',
+    },
+  ])
+  check('Import pembelajaran dummy', r.data?.ok === true && r.data.success === 1, JSON.stringify(r.data ?? r.error))
+  const assignmentImportId = r.data?.import_id
+
+  const assignmentsNow = await countRows(admin, 'teaching_assignments')
+  check('Pembelajaran bertambah 1', assignmentsNow === SEED_COUNTS.assignments + 1, `${assignmentsNow}`)
+
+  // 4.10 Rollback berurutan (anak -> induk)
+  const rollbackOrder = [
+    ['pembelajaran', assignmentImportId, 1],
+    ['anggota rombel', membershipImportId, 2],
+    ['mapel', subjectImportId, 1],
+    ['rombel', classroomImportId, 1],
+    ['siswa', studentImportId, 2],
+  ]
+  for (const [label, id, expected] of rollbackOrder) {
+    if (!id) continue
+    const rb = await rollback(operator, id)
+    check(
+      `Rollback ${label}`,
+      rb.data?.ok === true && rb.data.deleted === expected,
+      JSON.stringify(rb.data ?? rb.error),
+    )
+  }
+
+  const finalCounts = {
+    students: await countRows(admin, 'students'),
+    classrooms: await countRows(admin, 'classrooms'),
+    subjects: await countRows(admin, 'subjects'),
+    memberships: await countRows(admin, 'class_memberships'),
+    assignments: await countRows(admin, 'teaching_assignments'),
+  }
+  check(
+    'Semua jumlah data kembali ke kondisi seed',
+    finalCounts.students === SEED_COUNTS.students &&
+      finalCounts.classrooms === SEED_COUNTS.classrooms &&
+      finalCounts.subjects === SEED_COUNTS.subjects &&
+      finalCounts.memberships === SEED_COUNTS.memberships &&
+      finalCounts.assignments === SEED_COUNTS.assignments,
+    JSON.stringify(finalCounts),
+  )
+
+  // 4.11 Import gagal harus atomik
+  const beforeFailed = await countRows(admin, 'teachers')
+  const bad = await applyImport(operator, 'teacher', [{ full_name: '', gender: 'L' }])
+  check(
+    'Import tanpa nama guru ditolak',
+    bad.data?.ok === false || Boolean(bad.error),
+    JSON.stringify(bad.data ?? bad.error),
+  )
+  const afterFailed = await countRows(admin, 'teachers')
+  check('Import gagal tidak meninggalkan data parsial', afterFailed === beforeFailed, `${beforeFailed} -> ${afterFailed}`)
+
+  // 4.12 Riwayat & audit
+  const historyCount = await countRows(operator, 'dapodik_imports')
+  check('Riwayat import tercatat', historyCount >= 10, `${historyCount} sesi`)
+  const auditCount = await countRows(admin, 'audit_logs')
+  check('Audit log mencatat import/rollback', auditCount >= 10, `${auditCount} entri`)
+
+  /* ------------------------------------------------------------------ */
+  section('5. Isolasi antar sekolah (tenant)')
+  if (!SERVICE_KEY) {
+    console.log('  SKIP  SERVICE_ROLE_KEY tidak tersedia; uji tenant dilewati.')
+  } else {
+    const svc = makeClient(SERVICE_KEY)
+    const school2 = randomUUID()
+    const crossEmail = `cross-${Date.now()}@demo.sekolah.local`
+    let crossUserId = null
+    try {
+      const { error: schoolError } = await svc.from('schools').insert({
+        id: school2,
+        npsn: '00000098',
+        name: 'SMP Tenant Uji E2E',
+        level: 'SMP',
+        status: 'Swasta',
+      })
+      if (schoolError) throw new Error(`buat sekolah kedua: ${schoolError.message}`)
+
+      const { data: created, error: createError } = await svc.auth.admin.createUser({
+        email: crossEmail,
+        password: DEMO_PASSWORD,
+        email_confirm: true,
+      })
+      if (createError) throw new Error(`buat auth user: ${createError.message}`)
+      crossUserId = created.user.id
+
+      const { error: profileError } = await svc.from('users').insert({
+        id: crossUserId,
+        school_id: school2,
+        full_name: 'Operator Tenant Uji',
+        email: crossEmail,
+        primary_role: 'operator',
+      })
+      if (profileError) throw new Error(`buat profil: ${profileError.message}`)
+
+      const { data: operatorRole } = await svc
+        .from('roles')
+        .select('id')
+        .eq('code', 'operator')
+        .single()
+      await svc.from('user_roles').insert({
+        user_id: crossUserId,
+        role_id: operatorRole.id,
+        school_id: school2,
+      })
+      await svc.from('user_identities').insert({
+        user_id: crossUserId,
+        school_id: school2,
+        identity_type: 'username',
+        value: 'crossuji',
+        is_primary: true,
+      })
+
+      const cross = await signIn('crossuji')
+      const { data: crossCtx } = await cross.rpc('current_user_context')
+      check('Login operator sekolah kedua berhasil', crossCtx?.school_id === school2)
+
+      const crossTeachers = await countRows(cross, 'teachers')
+      const crossStudents = await countRows(cross, 'students')
+      const crossSchools = await countRows(cross, 'schools')
+      check('Tenant kedua tidak melihat guru sekolah lain', crossTeachers === 0, `${crossTeachers}`)
+      check('Tenant kedua tidak melihat siswa sekolah lain', crossStudents === 0, `${crossStudents}`)
+      check('Tenant kedua hanya melihat sekolahnya', crossSchools === 1, `${crossSchools}`)
+
+      const { error: crossInsertError } = await cross.from('teachers').insert({
+        school_id: adminCtx.school_id,
+        full_name: 'Guru Lintas Tenant',
+        normalized_name: 'guru lintas tenant',
+      })
+      check('Tenant kedua tidak dapat menulis ke sekolah lain', Boolean(crossInsertError))
+    } catch (e) {
+      check('Skenario tenant kedua berjalan', false, e instanceof Error ? e.message : String(e))
+    } finally {
+      if (crossUserId) await svc.auth.admin.deleteUser(crossUserId)
+      await svc.from('schools').delete().eq('id', school2)
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  console.log('\n' + '='.repeat(64))
+  console.log(`HASIL: ${passed} lulus, ${failed} gagal`)
+  if (failed > 0) {
+    console.log('\nYang gagal:')
+    for (const f of failures) console.log(`  - ${f.name}${f.detail ? ` (${f.detail})` : ''}`)
+    process.exit(1)
+  }
+  console.log('SEMUA PENGUJIAN E2E LULUS.')
+}
+
+main().catch((err) => {
+  console.error('\nFATAL:', err instanceof Error ? err.message : err)
+  process.exit(1)
+})

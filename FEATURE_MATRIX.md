@@ -1,0 +1,150 @@
+# FEATURE MATRIX — Tahap 1
+
+**Tanggal:** 2026-12-01
+**Legenda status:** ✅ Berfungsi & teruji · 🟡 Baca-saja / terbatas · 🧪 Dummy-tested · ⏸️ Dalam Pengembangan · 🚫 Tidak tersedia
+
+> Tidak ada fitur yang ditandai ✅ tanpa pengujian. Item ⏸️ sengaja diberi label
+> "Dalam Pengembangan" di aplikasi.
+
+---
+
+## 1. Fondasi & UI
+
+| Fitur | Status | Peran | Rute | Bukti / Catatan |
+|---|---|---|---|---|
+| Login username (+password) | ✅ | Semua | `/login` | 5 akun demo, E2E + browser |
+| Logout | ✅ | Semua | header | Browser |
+| Dashboard per peran | ✅ | Semua | `/` | Admin/Guru/Siswa diuji |
+| Sidebar berkelompok + ikon | ✅ | Semua | — | `src/navigation.ts` |
+| Header + menu pengguna | ✅ | Semua | — | `src/components/Layout.tsx` |
+| Label "Dalam Pengembangan" | ✅ | Semua | rute WIP | `WipPage.tsx` |
+| Guard rute berbasis role | ✅ | Semua | — | `src/App.tsx`; siswa ditolak di `/sekolah` |
+| Responsif (mobile/desktop) | ✅ | Semua | — | Tailwind breakpoint |
+| Halaman 404 | ✅ | Semua | `*` | `App.tsx` |
+
+---
+
+## 2. Data Referensi
+
+| Fitur | Status | Peran | Rute | Tabel | Catatan |
+|---|---|---|---|---|---|
+| Profil Sekolah (baca) | 🟡 | SuperAdmin, Operator, Kepala Sekolah | `/sekolah` | `schools` | Edit belum ada |
+| Tahun Pelajaran (baca) | 🟡 | Staf | `/tahun-pelajaran` | `academic_years`, `semesters` | Edit belum ada |
+| Guru / PTK (baca) | 🟡 | Staf, Guru, Wali Kelas | `/guru` | `teachers` | Guru melihat sesuai kewenangan |
+| Peserta Didik (baca) | 🟡 | Staf, Guru, Wali Kelas | `/siswa` | `students` | Siswa via dashboard saja |
+| Rombel & Anggota (baca) | 🟡 | Staf, Guru, Wali Kelas | `/rombel` | `classrooms`, `class_memberships` | — |
+| Mata Pelajaran (baca) | 🟡 | Staf | `/mapel` | `subjects` | — |
+| Pembelajaran (baca) | 🟡 | Staf, Guru, Wali Kelas | `/pembelajaran` | `teaching_assignments` | — |
+| CRUD manual data referensi | ⏸️ | Admin/Operator | — | — | Gunakan import sementara |
+
+---
+
+## 3. Import Dapodik
+
+| Fitur | Status | Peran | Rute | Tabel | Catatan |
+|---|---|---|---|---|---|
+| Wizard 3 langkah | ✅ | SuperAdmin, Operator | `/import` | `dapodik_imports` | Unggah → petakan → hasil |
+| Upload XLSX/XLS/CSV | ✅ | SuperAdmin, Operator | `/import` | — | `src/lib/import-parser.ts` |
+| Deteksi header otomatis | ✅ | SuperAdmin, Operator | `/import` | — | Berdasarkan alias kolom |
+| Pemetaan kolom otomatis/manual | ✅ | SuperAdmin, Operator | `/import` | — | — |
+| Pratinjau data | ✅ | SuperAdmin, Operator | `/import` | — | 5 baris, semua header |
+| Validasi tipe & wajib | ✅ | SuperAdmin, Operator | `/import` | — | Error memblokir apply |
+| Deteksi duplikat dalam file | ✅ | SuperAdmin, Operator | `/import` | — | Peringatan |
+| Tolak file sukses yang sama | ✅ | SuperAdmin, Operator | `/import` | `dapodik_imports` | SHA-256 + unique parsial |
+| Filter kolom sensitif | ✅ | SuperAdmin, Operator | `/import` | — | Tidak dipetakan |
+| Import atomik | ✅ | SuperAdmin, Operator | `/import` | semua entitas | Gagal = rollback total |
+| Import 8 entitas | ✅ | SuperAdmin, Operator | `/import` | 8 tabel | E2E |
+| Muat data dummy | ✅ | SuperAdmin, Operator | `/import` | — | Untuk uji mekanisme |
+| Unduh template XLSX | ✅ | SuperAdmin, Operator | `/import` | — | Per entitas |
+| Riwayat import | ✅ | SuperAdmin, Operator | `/import/riwayat` | `dapodik_imports`, `import_issues` | Filter/urutan waktu |
+| Rollback 7 hari kalender | ✅ | SuperAdmin, Operator | `/import/riwayat` | semua entitas | Before-image dipulihkan |
+| Laporan issue per baris | ✅ | SuperAdmin, Operator | `/import/riwayat` | `import_issues` | — |
+| Backup file asli | 🟡 | — | — | `summary`, `backup jsonb` | Hash + before-image; file fisik tidak disimpan |
+| Import produksi nyata | ⏸️ | Operator | — | — | Menunggu file valid & persetujuan |
+
+---
+
+## 4. Sistem & Keamanan
+
+| Fitur | Status | Peran | Rute | Tabel/Fungsi | Catatan |
+|---|---|---|---|---|---|
+| Daftar pengguna & role (baca) | 🟡 | SuperAdmin | `/sistem/pengguna` | `users`, `user_roles`, `user_identities` | CRUD belum ada |
+| Audit log (baca) | 🟡 | SuperAdmin, Kepala Sekolah | `/sistem/audit` | `audit_logs` | Aksi import/rollback |
+| Ringkasan keamanan & RLS | ✅ | SuperAdmin | `/sistem/keamanan` | `security_overview()` | 16 tabel, 29 policy |
+| RLS semua tabel | ✅ | — | — | 16 tabel | E2E |
+| Isolasi antar sekolah | ✅ | — | — | semua | E2E tenant kedua |
+| CRUD pengguna | ⏸️ | SuperAdmin | — | — | Via SQL/Admin API sementara |
+| Reset password mandiri | ⏸️ | Semua | — | — | Belum ada UI |
+| Trigger audit semua DML | ⏸️ | — | — | `audit_logs` | Baru import/rollback |
+
+---
+
+## 5. Modul Ditunda (berlabel "Dalam Pengembangan")
+
+| Modul | Status | Peran | Rute | Catatan |
+|---|---|---|---|---|
+| Penilaian | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/penilaian` | Belum diimplementasikan |
+| Jurnal Mengajar | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/jurnal` | — |
+| Presensi | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/presensi` | — |
+| CBT / Ujian | ⏸️ | Staf, Guru | `/akademik/cbt` | — |
+| Ekstrakurikuler | ⏸️ | Staf | `/kesiswaan/ekskul` | — |
+| Prestasi | ⏸️ | Staf, Guru, Wali Kelas | `/kesiswaan/prestasi` | — |
+| Bimbingan Konseling | ⏸️ | Staf, Guru, Wali Kelas | `/kesiswaan/bk` | — |
+| Materi & Tugas | ⏸️ | Semua | `/lms/materi` | — |
+| Bank Soal | ⏸️ | Staf, Guru | `/lms/bank-soal` | — |
+| Rekap Akademik | ⏸️ | Staf | `/laporan/akademik` | — |
+| Ekspor e-Rapor | ⏸️ | Staf, Guru | `/laporan/erapor` | Hanya format ekspor/impor (Option A) |
+| Local Sync Agent | 🚫 | — | — | Di luar Tahap 1 |
+| API langsung Dapodik/e-Rapor | 🚫 | — | — | Di luar Tahap 1 |
+| Aplikasi mobile | 🚫 | — | — | Ditunda |
+
+---
+
+## 6. Matriks Peran vs Modul
+
+| Modul | SuperAdmin | Operator | Kepala Sekolah | Guru | Wali Kelas | Siswa |
+|---|---|---|---|---|---|---|
+| Dashboard | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Data Referensi | ✅ | ✅ | ✅ baca | ✅ terbatas | ✅ terbatas | 🚫 |
+| Import Wizard | ✅ | ✅ | 🚫 | 🚫 | 🚫 | 🚫 |
+| Riwayat Import | ✅ | ✅ | 🚫 | 🚫 | 🚫 | 🚫 |
+| Pengguna & Role | ✅ | 🚫 | 🚫 | 🚫 | 🚫 | 🚫 |
+| Audit Log | ✅ | 🚫 | ✅ | 🚫 | 🚫 | 🚫 |
+| Keamanan & RLS | ✅ | 🚫 | 🚫 | 🚫 | 🚫 | 🚫 |
+| Modul WIP | sesuai rute | sesuai rute | sesuai rute | sesuai rute | sesuai rute | sebagian |
+
+Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wali kelas kelas tanggung jawabnya).
+
+---
+
+## 7. Pemetaan Fitur → Berkas → Tabel → Fungsi
+
+| Fitur | Berkas utama | Tabel | Fungsi backend |
+|---|---|---|---|
+| Login | `src/pages/LoginPage.tsx`, `src/context/AuthContext.tsx` | `users`, `user_identities`, `user_roles` | `resolve_login_identifier`, `current_user_context` |
+| Dashboard | `src/pages/DashboardPage.tsx` | `teachers`, `students`, `classrooms`, `subjects`, `teaching_assignments`, `dapodik_imports` | helper RLS |
+| Data referensi | `src/pages/DataPage.tsx`, `src/pages/dataConfigs.tsx` | 7 tabel referensi | helper RLS |
+| Import | `src/pages/import/ImportWizard.tsx`, `src/lib/import-parser.ts`, `src/lib/import-config.ts` | semua entitas | `import_apply` |
+| Riwayat/rollback | `src/pages/import/ImportHistoryPage.tsx` | `dapodik_imports`, `import_issues` | `import_rollback` |
+| Pengguna | `src/pages/systems/SystemPages.tsx` | `users`, `user_roles`, `user_identities` | helper RLS |
+| Audit | `SystemPages.tsx` | `audit_logs` | helper RLS |
+| Keamanan | `SystemPages.tsx` | katalog `pg_class`/`pg_policies` | `security_overview` |
+| Navigasi/guard | `src/navigation.ts`, `src/App.tsx`, `src/components/Layout.tsx` | — | — |
+
+---
+
+## 8. Status Tahap 2 — Deployment Online (2026-12-01)
+
+**Status: `STAGING / UJI COBA TERBATAS`.** Semua status ✅ di atas adalah **hasil uji lokal**
+(PostgreSQL/Supabase lokal). Belum ada fitur yang diverifikasi pada URL online.
+
+| Area | Status online | Catatan |
+|---|---|---|
+| Koneksi frontend → Supabase sekolah | ⚠️ Build terkonfigurasi | URL/key hanya di `.env.production.local` (gitignored) |
+| Skema database online | ❌ Belum ada | REST `roles` → 404; 10 migrasi belum diterapkan |
+| RLS online | ❌ Belum diuji | Menunggu skema + akun |
+| Login 4 peran online | ❌ Belum diuji | Tidak diklaim berhasil |
+| Hosting / URL publik | ❌ Belum tersedia | Menunggu kredensial host & database |
+| Akun uji online | ❌ Belum dibuat | Menunggu akses Auth Admin/database |
+
+Legenda tambahan: ❌ Terblokir · ⚠️ Sebagian · ⏳ Menunggu tindakan.

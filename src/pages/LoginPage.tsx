@@ -1,0 +1,181 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { School, User, Lock, LogIn, ShieldCheck, Info } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
+import { isSupabaseConfigured } from '../lib/supabase'
+import { Alert, Spinner } from '../components/ui'
+
+const DEMO_ACCOUNTS = [
+  { username: 'admin', label: 'SuperAdmin' },
+  { username: 'operator', label: 'Operator' },
+  { username: 'kepsek', label: 'Kepala Sekolah' },
+  { username: 'guru', label: 'Guru / Wali Kelas' },
+  { username: 'siswa', label: 'Siswa' },
+]
+
+export default function LoginPage() {
+  const { signInWithUsername, error } = useAuth()
+  const navigate = useNavigate()
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [localError, setLocalError] = useState<string | null>(null)
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setSubmitting(true)
+    setLocalError(null)
+    try {
+      const ok = await signInWithUsername(username, password)
+      if (ok) navigate('/', { replace: true })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function fillDemo(u: string) {
+    setUsername(u)
+    setPassword('Demo123!')
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      {/* Panel kiri */}
+      <div className="relative flex flex-col justify-between overflow-hidden bg-brand-700 px-6 py-10 text-white lg:w-1/2 lg:px-12">
+        <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10" />
+        <div className="absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-white/10" />
+        <div className="relative">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">
+              <School className="h-6 w-6" />
+            </div>
+            <div>
+              <div className="text-lg font-bold">SIM Sekolah</div>
+              <div className="text-sm text-white/80">
+                {(import.meta.env.VITE_SCHOOL_NAME as string | undefined) ?? 'Sekolah Anda'}
+              </div>
+            </div>
+          </div>
+          <h1 className="mt-10 max-w-md text-3xl font-bold leading-tight lg:text-4xl">
+            Satu pintu digitalisasi sekolah.
+          </h1>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-white/80">
+            Kelola data referensi Dapodik, pembelajaran, dan layanan akademik dalam satu
+            sistem yang aman, dapat diaudit, dan siap direplikasi ke sekolah lain.
+          </p>
+        </div>
+        <div className="relative mt-10 grid grid-cols-1 gap-2 text-sm text-white/80 sm:grid-cols-3">
+          <div className="rounded-lg bg-white/10 px-3 py-2">
+            <div className="font-semibold text-white">Import Dapodik</div>
+            <div className="text-xs">XLSX/CSV + validasi</div>
+          </div>
+          <div className="rounded-lg bg-white/10 px-3 py-2">
+            <div className="font-semibold text-white">Akses Berperan</div>
+            <div className="text-xs">Admin, Guru, Siswa</div>
+          </div>
+          <div className="rounded-lg bg-white/10 px-3 py-2">
+            <div className="font-semibold text-white">RLS Ketat</div>
+            <div className="text-xs">Data sesuai kewenangan</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Panel kanan: form */}
+      <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
+        <div className="w-full max-w-md">
+          <div className="mb-6">
+            <h2 className="text-2xl font-bold text-slate-900">Masuk</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Gunakan username sekolah. Siswa tidak wajib punya akun Google.
+            </p>
+          </div>
+
+          {!isSupabaseConfigured && (
+            <div className="mb-4">
+              <Alert tone="warning" title="Supabase belum dikonfigurasi">
+                Salin <code>.env.example</code> menjadi <code>.env</code> dan isi URL + anon key
+                dari <code>supabase start</code>.
+              </Alert>
+            </div>
+          )}
+
+          {(localError || error) && (
+            <div className="mb-4">
+              <Alert tone="error">{localError || error}</Alert>
+            </div>
+          )}
+
+          <form onSubmit={onSubmit} className="space-y-4">
+            <div>
+              <label className="label" htmlFor="username">
+                Username / NIP / NIPD / NISN
+              </label>
+              <div className="relative">
+                <User className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <input
+                  id="username"
+                  className="input pl-9"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="contoh: admin"
+                  autoComplete="username"
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="password">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <input
+                  id="password"
+                  type="password"
+                  className="input pl-9"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  required
+                />
+              </div>
+            </div>
+
+            <button type="submit" className="btn-primary w-full" disabled={submitting}>
+              {submitting ? <Spinner /> : <LogIn className="h-4 w-4" />}
+              {submitting ? 'Memproses…' : 'Masuk'}
+            </button>
+          </form>
+
+          <div className="mt-6 rounded-xl border border-slate-200 bg-white p-3">
+            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <Info className="h-3.5 w-3.5" /> Akun demo (password: Demo123!)
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {DEMO_ACCOUNTS.map((a) => (
+                <button
+                  key={a.username}
+                  type="button"
+                  onClick={() => fillDemo(a.username)}
+                  className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                >
+                  {a.username} · {a.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-[11px] text-slate-400">
+              Akun demo hanya tersedia bila database di-seed dengan <code>supabase db reset</code>.
+            </p>
+          </div>
+
+          <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-slate-400">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Sesi diamankan Supabase Auth; hak akses dijaga RLS.
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}

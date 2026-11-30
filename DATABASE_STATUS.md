@@ -1,0 +1,283 @@
+# DATABASE STATUS — Tahap 1
+
+**Proyek:** SIM Sekolah (WebApp Digitalisasi Sekolah)
+**Tanggal verifikasi:** 2026-12-01
+**Database:** PostgreSQL 17 (Supabase lokal)
+**Status:** **SIAP UNTUK PENGUJIAN IMPORT DATA SEKOLAH** — skema inti, RLS, audit, dan mesin import sudah dibuat dan diuji end-to-end.
+
+---
+
+## 1. Ringkasan
+
+| Item | Nilai |
+|---|---|
+| Migrasi | **10 file** (`supabase/migrations/20261201090000` … `20261201090900`) |
+| Tabel `public` | **16** |
+| Fungsi `public` | **25** (termasuk helper RLS, import, rollback, keamanan) |
+| RLS aktif | **16 / 16 tabel** |
+| Policy RLS | **29** |
+| Seed demo | 1 sekolah, 1 tahun, 1 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
+| Uji E2E | **55 lulus, 0 gagal** (`node scripts/test-e2e.mjs`) |
+| Build frontend | `npm run build` lulus (Vite + TypeScript) |
+
+---
+
+## 2. Daftar Migrasi
+
+| File | Isi |
+|---|---|
+| `20261201090000_init_extensions_enums.sql` | `pgcrypto`, enum `app_role`, `gender_type`, `import_status`, `import_entity`, `identity_type`, trigger `set_updated_at()` |
+| `20261201090100_core_reference.sql` | `schools`, `academic_years`, `semesters` + index + trigger |
+| `20261201090200_academic_structure.sql` | `teachers`, `subjects`, `classrooms`, `students`, `class_memberships`, `teaching_assignments` + unique/partial index + trigger |
+| `20261201090300_identity_auth.sql` | `users`, `user_identities`, `roles`, `user_roles`; FK guru/siswa ke user; seed 6 role |
+| `20261201090400_import_audit.sql` | `dapodik_imports`, `import_issues`, `audit_logs`; index idempotensi file |
+| `20261201090500_helpers_rls.sql` | Helper akses + RLS semua tabel |
+| `20261201090600_rpc_auth.sql` | `normalize_name`, `resolve_login_identifier`, `current_user_context` |
+| `20261201090700_import_apply.sql` | Helper JSON, `_import_guard`, `import_apply` untuk 8 entitas |
+| `20261201090800_import_rollback.sql` | `import_rollback` dengan jendela 7 hari kalender |
+| `20261201090900_security_overview.sql` | `security_overview()` untuk halaman Keamanan & RLS |
+
+Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
+
+---
+
+## 3. Inventaris Tabel
+
+### 3.1 `schools`
+- PK `id uuid` (default `gen_random_uuid()`).
+- `npsn text not null unique` — kunci bisnis sekolah.
+- Profil publik: `name`, `level`, `status`, `address`, `kelurahan`, `kecamatan`, `kabupaten`, `provinsi`, `kode_pos`, `phone`, `email`, `is_active`.
+- Timestamps + trigger `updated_at`.
+- RLS: `schools_select` (anggota sekolah), `schools_update` (SuperAdmin/Operator). Insert/delete hanya via migrasi/service role.
+
+### 3.2 `academic_years`
+- FK `school_id` → `schools` (cascade).
+- `code` (mis. `2026/2027`), `name`, `start_date`, `end_date`, `is_active`.
+- Unique `(school_id, code)`.
+- RLS: select anggota sekolah; tulis SuperAdmin/Operator.
+
+### 3.3 `semesters`
+- FK `school_id`, `academic_year_id` (cascade).
+- `code` (Dapodik: `20261`), `semester_no` (1/2), `name`, tanggal, `is_active`.
+- Unique `(academic_year_id, code)` dan `(academic_year_id, semester_no)`.
+- RLS: select anggota sekolah; tulis SuperAdmin/Operator.
+
+### 3.4 `teachers`
+- FK `school_id`; `user_id` → `users` (set null, unik parsial).
+- `nuptk` **nullable** (audit: 0/36 terisi di sheet Daftar Guru), `nip` nullable.
+- `full_name`, `normalized_name`, `gender`, `employment_type`, `ptk_type`, `email`, `needs_review`, `is_active`.
+- Unique parsial: `(school_id, nuptk)` bila terisi; `(school_id, nip)` bila terisi.
+- Index nama: `(school_id, normalized_name, gender)`.
+- RLS: staf + guru/wali kelas + diri sendiri; tulis SuperAdmin/Operator.
+
+### 3.5 `subjects`
+- FK `school_id`; `code`, `name`, `curriculum`, `is_active`.
+- Unique `(school_id, code)`.
+- RLS: select anggota sekolah; tulis SuperAdmin/Operator.
+
+### 3.6 `classrooms`
+- FK `school_id`, `academic_year_id` (cascade).
+- `grade_level` (7–9 untuk SMP), `parallel` (A–J), `name` (`7.A`), `class_type`, `curriculum`, `student_count`.
+- Unique `(academic_year_id, grade_level, parallel)` — mendukung **30 rombel** hasil audit.
+- RLS: select anggota sekolah; tulis SuperAdmin/Operator.
+
+### 3.7 `students`
+- FK `school_id`; `user_id` → `users` (set null, unik parsial).
+- `nisd` (NIPD) **wajib**, `nisn` nullable (audit: 0/1.285 terisi).
+- `full_name`, `normalized_name`, `gender`, `birth_place`, `birth_date`, `religion`, `status`, `is_active`.
+- Unique `(school_id, nisd)`; unique parsial `(school_id, nisn)` bila terisi.
+- RLS: staf semua; guru/wali kelas hanya siswa di kelas yang diampu; siswa hanya dirinya.
+- **Catatan:** kolom sensitif (NIK, KK, alamat, kontak, ortu) **tidak ada** di skema.
+
+### 3.8 `class_memberships`
+- FK `student_id`, `classroom_id`, `academic_year_id`, `school_id` (cascade).
+- `start_date`, `end_date`, `is_active`.
+- Unique `(student_id, classroom_id)`.
+- Unique parsial `(student_id, academic_year_id) where is_active` — satu rombel aktif per tahun.
+- RLS: staf; guru yang mengajar rombel; siswa anggota rombel.
+
+### 3.9 `teaching_assignments`
+- FK `school_id`, `semester_id`, `classroom_id`, `subject_id`, `teacher_id` (restrict).
+- Kunci bisnis: **unique `(semester_id, classroom_id, subject_id, teacher_id)`**.
+- Kolom audit: `teacher_nuptk_raw`, `teacher_name_raw`.
+- `is_homeroom`, `jjm >= 0`, `sk_number`, `sk_date`, `curriculum_status`.
+- Unique parsial: satu wali kelas (`is_homeroom`) per `(semester_id, classroom_id)`.
+- Index: semester, classroom, teacher, subject.
+- RLS: staf; guru yang ditugaskan; siswa di rombel terkait.
+
+### 3.10 `users`
+- PK/FK `id` → `auth.users` (cascade).
+- FK `school_id`; `full_name`, `email`, `primary_role`, `is_active`.
+- Unique `lower(email)` bila terisi.
+- RLS: diri sendiri; staf membaca sekolahnya; SuperAdmin mengelola.
+
+### 3.11 `user_identities`
+- FK `user_id`, `school_id`; `identity_type` (`username`, `nip`, `nisn`, `nipd`, `email`), `value`, `is_primary`.
+- Unique `(school_id, identity_type, value)`.
+- Dipakai `resolve_login_identifier()` agar siswa/guru login dengan username tanpa email/Google.
+
+### 3.12 `roles`
+- Master 6 role: `superadmin`, `operator`, `kepala_sekolah`, `guru`, `wali_kelas`, `siswa`.
+- `code` unik (enum `app_role`), nama, deskripsi.
+
+### 3.13 `user_roles`
+- FK `user_id`, `role_id`, `school_id`; `scope_classroom_id` untuk wali kelas.
+- Unique `(user_id, role_id, school_id, scope_classroom_id)`.
+- RLS: diri sendiri/staf; kelola SuperAdmin.
+
+### 3.14 `dapodik_imports`
+- FK `school_id`; `entity` (8 jenis), `status` (`draft`, `validating`, `failed`, `completed`, `completed_with_warnings`, `rolled_back`).
+- `file_name`, `file_hash` (SHA-256), hitungan baris, `strategy`, `summary jsonb`, **`backup jsonb`** (before-image + inserted + updated), `created_by`, `rolled_back_at/by`.
+- Unique parsial `(school_id, entity, file_hash)` **hanya untuk status sukses** → file gagal/rollback boleh diimpor ulang.
+- RLS: baca staf; tulis SuperAdmin/Operator.
+
+### 3.15 `import_issues`
+- FK `import_id` (cascade); `row_number`, `severity` (`error`/`warning`/`review`), `code`, `message`, `raw_row`.
+- RLS mengikuti induk `dapodik_imports`.
+
+### 3.16 `audit_logs`
+- `school_id`, `actor_id`, `table_name`, `record_id`, `action`, `old_values`, `new_values`, `metadata`, `ip_address`, `changed_at`.
+- Index: sekolah+waktu, tabel+record, aktor+waktu.
+- RLS: baca hanya SuperAdmin/Kepala Sekolah; insert hanya service role/fungsi security definer.
+
+---
+
+## 4. Index Penting
+
+| Index | Tujuan |
+|---|---|
+| `uq_teachers_school_nuptk`, `uq_teachers_school_nip` | identitas guru unik bila terisi |
+| `idx_teachers_name` | resolusi guru via nama + gender |
+| `uq_students_school_nisd` | kunci NIPD |
+| `uq_class_memberships_active` | satu rombel aktif per siswa per tahun |
+| `unique (semester_id, classroom_id, subject_id, teacher_id)` | kunci pembelajaran sesuai audit |
+| `uq_teaching_assignments_homeroom` | satu wali kelas per rombel/semester |
+| `uq_dapodik_imports_file` (parsial) | cegah file sukses yang sama diimpor ulang |
+| `idx_audit_logs_school/table/actor` | penelusuran audit |
+
+---
+
+## 5. Matriks RLS
+
+| Tabel | SuperAdmin | Operator | Kepala Sekolah | Guru/Wali Kelas | Siswa |
+|---|---|---|---|---|---|
+| schools | baca/tulis | baca/tulis | baca | baca | baca |
+| academic_years, semesters, subjects, classrooms | baca/tulis | baca/tulis | baca | baca | baca |
+| teachers | baca/tulis | baca/tulis | baca | baca | **tidak** |
+| students | baca/tulis | baca/tulis | baca | hanya kelas diampu | hanya diri sendiri |
+| class_memberships | baca/tulis | baca/tulis | baca | kelas diampu | kelas sendiri |
+| teaching_assignments | baca/tulis | baca/tulis | baca | milik sendiri | kelas sendiri |
+| users | kelola | baca staf | baca staf | diri sendiri | diri sendiri |
+| user_identities | kelola | baca staf | baca staf | diri sendiri | diri sendiri |
+| user_roles | kelola | baca staf | baca staf | diri sendiri | diri sendiri |
+| dapodik_imports, import_issues | baca/tulis | baca/tulis | baca | tidak | tidak |
+| audit_logs | baca | tidak | baca | tidak | tidak |
+
+Semua policy memakai `current_school_id()` sehingga isolasi antar sekolah berlaku di lapisan database, bukan hanya UI.
+
+---
+
+## 6. Fungsi Backend
+
+| Fungsi | Jenis | Kegunaan |
+|---|---|---|
+| `set_updated_at()` | trigger | update timestamp |
+| `current_school_id()` | definer | sekolah pemanggil |
+| `has_role()`, `has_any_role()` | definer | cek role |
+| `is_staff()`, `is_admin()` | definer | staf vs admin operasional |
+| `current_teacher_id()`, `current_student_id()` | definer | entitas terkait user |
+| `teaches_classroom()`, `is_homeroom_of()`, `student_in_my_class()` | definer | batas akses guru |
+| `normalize_name()` | immutable | normalisasi nama |
+| `resolve_login_identifier()` | definer | username/NIP/NIPD/NISN → email auth |
+| `current_user_context()` | definer | konteks role/sekolah untuk UI |
+| `json_text/int/bool/date`, `normalize_gender()` | immutable | koersi data import |
+| `_imp_add()`, `_import_guard()` | internal | backup & otorisasi import |
+| `import_apply()` | definer | mesin import atomik 8 entitas |
+| `import_rollback()` | definer | rollback 7 hari kalender + restore before-image |
+| `security_overview()` | definer | status RLS/policy untuk UI |
+
+---
+
+## 7. Data Seed (Dummy)
+
+Seed `supabase/seed.sql` **bukan data produksi** dan hanya dijalankan oleh `supabase db reset`/`supabase start` lokal.
+
+| Objek | Jumlah |
+|---|---|
+| Sekolah (NPSN `00000000`) | 1 |
+| Tahun pelajaran | 1 (`2026/2027`) |
+| Semester | 1 (`20261`) |
+| Rombel | 3 (`7.A`, `7.B`, `8.A`) |
+| Mapel | 3 |
+| Guru | 3 (1 tanpa NUPTK, `needs_review`) |
+| Siswa | 6 |
+| Anggota rombel | 6 |
+| Pembelajaran | 4 (1 wali kelas) |
+| Akun demo | 5 |
+| Role master | 6 |
+| Identitas login | 7 |
+
+Akun demo: `admin`, `operator`, `kepsek`, `guru`, `siswa` — password `Demo123!`.
+
+---
+
+## 8. Bukti Pengujian
+
+Perintah: `node scripts/test-e2e.mjs` (Supabase lokal berjalan).
+
+Hasil **2026-12-01**: **55 PASS / 0 FAIL**, meliputi:
+- Login username 5 peran, konteks role, dan penolakan user tak dikenal.
+- Isolasi RLS: guru hanya siswa kelas diampu, siswa hanya dirinya, kepala sekolah baca, guru/kepsek tidak bisa import, siswa tidak baca guru.
+- Semua 16 tabel RLS aktif & berpolicy.
+- Import & rollback 8 entitas dengan data dummy.
+- Duplikasi file sukses ditolak; file boleh diimpor ulang setelah rollback.
+- Import gagal bersifat atomik (tidak ada data parsial).
+- Riwayat & audit tercatat.
+- Isolasi antar sekolah (tenant kedua sementara) lulus.
+
+Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalankan ulang kapan saja.
+
+---
+
+## 9. Batasan yang Diketahui
+
+1. **Belum ada import data produksi** — sesuai instruksi, pengujian memakai dummy.
+2. NISN dan Rombel pada sumber siswa kosong; `class_memberships` menunggu file “Anggota Rombel”.
+3. Audit log saat ini mencatat aksi import/rollback; trigger audit generik untuk semua DML belum dibuat.
+4. Belum ada UI kelola pengguna (CRUD) — halaman Pengguna masih baca-saja; pembuatan akun via SQL/Admin API.
+5. Rollback dibatasi 7 hari kalender (belum ada persetujuan resmi sekolah; usulan 7 hari kerja perlu perubahan migrasi).
+6. Bundle frontend >500 KB karena `xlsx`; code-splitting akan dilakukan tahap berikutnya.
+7. Kunci `resolve_login_identifier` dapat dipanggil anon (perlu untuk login); hanya mengembalikan email internal, bukan data pribadi.
+
+---
+
+## 10. Status Database Online — Tahap 2 (2026-12-01)
+
+| Item | Status |
+|---|---|
+| Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
+| Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
+| Skema `public` | ❌ **Belum ada** — `GET /rest/v1/roles` → HTTP 404 `PGRST205` |
+| Migrasi diterapkan | **0 dari 10** |
+| Tabel online | 0 (belum dapat diverifikasi 16) |
+| Policy RLS online | 0 (belum dapat diverifikasi 29) |
+| Akses CLI | ❌ 403 — akun CLI tidak berwenang atas proyek ini |
+| Password database / access token proyek | ❌ Belum tersedia |
+
+**Kesimpulan:** seluruh bukti 16 tabel / 29 policy / 55 uji E2E pada dokumen ini adalah
+**database lokal**, bukan database sekolah. Database online belum dibuat dan tidak direset.
+
+**Prasyarat untuk melanjutkan:** password database proyek atau access token Supabase yang
+berwenang, diberikan lewat kanal aman (bukan chat/repo), lalu:
+
+```powershell
+supabase link --project-ref ivqytkymppcvhbnvexsj
+supabase db push
+```
+
+Setelah itu verifikasi:
+
+```sql
+select count(*) from information_schema.tables where table_schema='public'; -- harap 16
+select count(*) from pg_policies where schemaname='public';                   -- harap 29
+```

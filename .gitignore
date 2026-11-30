@@ -1,0 +1,15 @@
+node_modules
+dist
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.env.local
+supabase/.branches
+supabase/.temp
+*.log
+.DS_Store
+
+# Data sumber asli & riset internal — jangan didistribusikan
+docs/hasil_dapodik.md
+docs/riset/

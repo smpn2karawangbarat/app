@@ -15,7 +15,9 @@
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "clone:prepare": "node scripts/prepare-clone.mjs --out ../sim-sekolah-clone",
-    "clone:check": "node scripts/prepare-clone.mjs --check ../sim-sekolah-clone"
+    "clone:check": "node scripts/prepare-clone.mjs --check ../sim-sekolah-clone",
+    "staging:accounts": "node scripts/create-test-users.mjs",
+    "staging:accounts:dry": "node scripts/create-test-users.mjs --dry-run"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

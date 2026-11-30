@@ -275,6 +275,9 @@ supabase link --project-ref ivqytkymppcvhbnvexsj
 supabase db push
 ```
 
+Prosedur lengkap: `docs/TAHAP2-DEPLOYMENT.md`. Akun uji disiapkan oleh
+`scripts/create-test-users.mjs` (service role hanya dari environment, password tidak masuk tabel publik).
+
 Setelah itu verifikasi:
 
 ```sql

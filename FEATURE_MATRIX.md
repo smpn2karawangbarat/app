@@ -144,7 +144,7 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 | Skema database online | ❌ Belum ada | REST `roles` → 404; 10 migrasi belum diterapkan |
 | RLS online | ❌ Belum diuji | Menunggu skema + akun |
 | Login 4 peran online | ❌ Belum diuji | Tidak diklaim berhasil |
-| Hosting / URL publik | ❌ Belum tersedia | Menunggu kredensial host & database |
-| Akun uji online | ❌ Belum dibuat | Menunggu akses Auth Admin/database |
+| Hosting / URL publik | ❌ Belum tersedia | Konfigurasi SPA siap (`vercel.json`, `netlify.toml`, `_redirects`); menunggu kredensial host |
+| Akun uji online | ⏳ Siap dijalankan | `scripts/create-test-users.mjs` (Auth Admin API, password acak, dummy data) |
 
 Legenda tambahan: ❌ Terblokir · ⚠️ Sebagian · ⏳ Menunggu tindakan.

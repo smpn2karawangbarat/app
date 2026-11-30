@@ -10,6 +10,10 @@ supabase/.temp
 *.log
 .DS_Store
 
+# Kredensial akun uji — jangan pernah commit
+.test-accounts.local
+test-accounts*.json
+
 # Data sumber asli & riset internal — jangan didistribusikan
 docs/hasil_dapodik.md
 docs/riset/

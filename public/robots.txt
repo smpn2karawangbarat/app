@@ -1,0 +1,4 @@
+# Staging / uji coba terbatas: jangan diindeks mesin pencari.
+# Hapus berkas ini hanya setelah aplikasi disetujui sebagai produksi.
+User-agent: *
+Disallow: /

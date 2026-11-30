@@ -15,11 +15,18 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
 - `.gitignore` diperluas: `.env.*` (kecuali `.env.example`), `docs/hasil_dapodik.md`, `docs/riset/`.
 - Sanitasi: `docs/hasil_dapodik.md` dan `docs/riset/` dikeluarkan dari indeks Git (file tetap di disk);
   nama guru pada `docs/AUDIT-KONSISTENSI-TAHAP1.md` disamarkan.
+- Mekanisme akun uji aman: `scripts/create-test-users.mjs` (Auth Admin API, password acak,
+  kredensial hanya di `.test-accounts.local` yang gitignored; data guru/siswa dummy).
+- Konfigurasi hosting SPA: `vercel.json`, `netlify.toml`, `public/_redirects`; `public/robots.txt`
+  staging (`Disallow: /`).
+- `docs/TAHAP2-DEPLOYMENT.md`: prosedur deployment, verifikasi 16 tabel/29 policy, uji online,
+  dan penanganan kredensial secara aman.
 
 ### Status / Kendala
 - Proyek Supabase tujuan reachable (Auth `v2.199.0`) tetapi **skema `public` belum ada**;
   10 migrasi **belum** diterapkan. CLI tidak berwenang (403) dan password DB/access token belum tersedia.
 - Database online, akun uji, hosting, dan uji login/RLS online **belum** dijalankan.
+- Push GitHub **terblokir**: kredensial aktif tidak punya izin tulis ke repo sekolah.
 - Status tahap: `STAGING / UJI COBA TERBATAS`; belum production.
 
 ### Diverifikasi ulang (lokal)

@@ -1,0 +1,9 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# SPA: semua rute dikembalikan ke index.html agar refresh tidak 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

@@ -155,9 +155,10 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | Verifikasi proyek Supabase tujuan | ⚠️ Sebagian | `https://ivqytkymppcvhbnvexsj.supabase.co` reachable, Auth `v2.199.0` sehat; **skema `public` belum ada** (REST 404 `PGRST205`) |
 | Deploy 10 migrasi ke database online | ❌ Terblokir | Tidak ada password database / access token yang berwenang untuk proyek `ivqytkymppcvhbnvexsj`. CLI login hanya melihat proyek lain dan `projects api-keys` mengembalikan **403** |
 | Verifikasi 16 tabel / 29 policy online | ❌ Belum dapat dijalankan | Menunggu migrasi |
-| Commit & push GitHub | ⏳ Akan dilakukan | Branch `main`, remote `smpn2karawangbarat/app`; commit hash dicatat setelah push |
-| Deploy frontend ke hosting | ❌ Terblokir | Belum ada kredensial Vercel/Netlify/Cloudflare maupun host lain yang disetujui; tunnel lokal tidak dapat menggantikan database |
-| Akun uji 4 peran | ❌ Terblokir | Butuh Supabase Auth Admin API (service role) atau akses database; belum ada kredensial |
+| Commit GitHub | ✅ Lokal | Commit `5e3056a` di branch `main` (akan diperbarui bila ada commit lanjutan) |
+| Push GitHub | ❌ Terblokir | Kredensial Git aktif (`wendirosandi`) tidak punya izin tulis; token sekolah tersimpan sudah kedaluwarsa; tidak ada SSH key. Perlu login GCM akun berizin/PAT |
+| Deploy frontend ke hosting | ❌ Terblokir | Belum ada kredensial Vercel/Netlify/Cloudflare; konfigurasi SPA (`vercel.json`, `netlify.toml`, `_redirects`) sudah siap |
+| Akun uji 4 peran | ⏳ Siap dijalankan | Skrip aman `scripts/create-test-users.mjs` sudah ada; menunggu service role key |
 | Uji login/RLS online | ❌ Belum dijalankan | Tidak akan diklaim berhasil sebelum diuji pada URL deployment |
 | Uji lokal (bukti Tahap 1) | ✅ Lulus | `node scripts/test-e2e.mjs`: **55 PASS / 0 FAIL**; `npm run build` lulus; `npm run clone:prepare` lulus (45 file, 0 token terlarang) |
 

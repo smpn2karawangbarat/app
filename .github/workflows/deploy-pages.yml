@@ -35,6 +35,14 @@ jobs:
           case "$SUPABASE_KEY" in
             *service_role*|sb_secret_*) echo "Menolak build dengan secret/service role key"; exit 1 ;;
           esac
+          # Tolak nilai multi-baris / berspasi (mis. salah tempel dari .env)
+          case "$SUPABASE_KEY" in
+            *$'\n'*|*$'\r'*|*' '*|*'='*) echo "VITE_SUPABASE_ANON_KEY harus satu baris tanpa spasi atau '='"; exit 1 ;;
+          esac
+          case "$SUPABASE_URL" in
+            https://*.supabase.co) ;;
+            *) echo "VITE_SUPABASE_URL harus berformat https://<ref>.supabase.co (satu baris)"; exit 1 ;;
+          esac
 
       - run: npm ci
 

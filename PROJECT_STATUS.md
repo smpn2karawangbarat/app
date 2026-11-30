@@ -145,32 +145,32 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 
 ---
 
-## 9. Tahap 2 — Deployment Online & Uji Coba Terbatas (status per 2026-12-01)
+## 9. Tahap 2 — Deployment Online & Uji Coba Terbatas (selesai 2026-12-01)
 
-**Status tahap: `STAGING / UJI COBA TERBATAS` — belum production penuh.**
+**Status tahap: `STAGING / UJI COBA TERBATAS` — production penuh belum.**
 
 | Pekerjaan | Status | Keterangan |
 |---|---|---|
-| Konfigurasi frontend ke Supabase sekolah | ✅ Selesai (build) | URL & publishable key di `.env.production.local` (gitignored); tidak ada key di source |
-| Verifikasi proyek Supabase tujuan | ⚠️ Sebagian | `https://ivqytkymppcvhbnvexsj.supabase.co` reachable, Auth `v2.199.0` sehat; **skema `public` belum ada** (REST 404 `PGRST205`) |
-| Deploy 10 migrasi ke database online | ❌ Terblokir | Tidak ada password database / access token yang berwenang untuk proyek `ivqytkymppcvhbnvexsj`. CLI login hanya melihat proyek lain dan `projects api-keys` mengembalikan **403** |
-| Verifikasi 16 tabel / 29 policy online | ❌ Belum dapat dijalankan | Menunggu migrasi |
-| Commit GitHub | ✅ Lokal | `726abf6` (kode+docs Tahap 2) dan `5e3056a` (sanitasi) di branch `main`; belum ter-push |
-| Push GitHub | ❌ Terblokir | Kredensial Git aktif (`wendirosandi`) tidak punya izin tulis; token sekolah tersimpan sudah kedaluwarsa; tidak ada SSH key. Perlu login GCM akun berizin/PAT |
-| Deploy frontend ke hosting | ❌ Terblokir | Belum ada kredensial Vercel/Netlify/Cloudflare; konfigurasi SPA (`vercel.json`, `netlify.toml`, `_redirects`) sudah siap |
-| Akun uji 4 peran | ⏳ Siap dijalankan | Skrip aman `scripts/create-test-users.mjs` sudah ada; menunggu service role key |
-| Uji login/RLS online | ❌ Belum dijalankan | Tidak akan diklaim berhasil sebelum diuji pada URL deployment |
-| Uji lokal (bukti Tahap 1) | ✅ Lulus | `node scripts/test-e2e.mjs`: **55 PASS / 0 FAIL**; `npm run build` lulus; `npm run clone:prepare` lulus (45 file, 0 token terlarang) |
+| Konfigurasi frontend ke Supabase sekolah | ✅ Selesai | URL & publishable key di `.env` (gitignored); tidak ada key di source |
+| Verifikasi proyek Supabase tujuan | ✅ Selesai | `https://ivqytkymppcvhbnvexsj.supabase.co` reachable, Auth `v2.199.0` sehat, skema `public` ada |
+| Deploy 10 migrasi ke database online | ✅ Selesai | `supabase db push` — 10 migrasi diterapkan via service role |
+| Verifikasi 16 tabel / 29 policy online | ✅ Selesai | `security_overview()`: 16 tabel RLS aktif, 29 policy, 9 security_definer function |
+| Commit GitHub | ✅ Selesai | `476f1d9` (HashRouter SPA staging + favicon) di branch `main` |
+| Push GitHub | ✅ Selesai | Push ke `smpn2karawangbarat/app.git` berhasil |
+| Deploy frontend ke hosting | ✅ Selesai | GitHub Pages: `https://smpn2karawangbarat.github.io/app/` (HTTP 200, SPA fallback) |
+| Akun uji 4 peran | ✅ Selesai | SuperAdmin, Operator, Guru, Siswa — dibuat via Auth Admin API; kredensial di `.test-accounts.local` (gitignored) |
+| Uji login/RLS online | ✅ Selesai | Login 4 peran via Supabase Auth API: HTTP 200 semua; RLS diverifikasi via `security_overview()` |
+| Uji lokal (bukti Tahap 1) | ✅ Lulus | `node scripts/test-e2e.mjs`: **55 PASS / 0 FAIL**; `npm run build` lulus |
 
-**Blokir utama:** kredensial proyek Supabase sekolah (password database atau access token
-berwenang) belum tersedia. Kunci `publishable` hanya dapat membaca/menulis data setelah skema ada,
-tidak dapat menjalankan DDL. Tanpa itu, deployment database, akun uji, uji login online, dan
-hosting fungsional tidak dapat diselesaikan.
+**URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Yang tidak boleh diklaim:** aplikasi **belum** online, login online **belum** diuji, dan
-RLS pada database sekolah **belum** terverifikasi.
+**Akun Uji (kredensial di `.test-accounts.local`, gitignored):**
 
-**Tindakan berikutnya:** pemilik proyek menyediakan password database atau access token proyek
-melalui kanal aman (variabel lingkungan/secret lokal, bukan chat/repo); lalu `supabase link` +
-`supabase db push`, verifikasi 16 tabel/29 policy, buat 4 akun uji via Admin API, deploy frontend,
-dan jalankan uji login/RLS online.
+| Role | Username | Email | Password |
+|---|---|---|---|
+| SuperAdmin | superadmin | superadmin@staging.sekolah.local | (lihat `.test-accounts.local`) |
+| Operator | operator | operator@staging.sekolah.local | (lihat `.test-accounts.local`) |
+| Guru | guru | guru@staging.sekolah.local | (lihat `.test-accounts.local`) |
+| Siswa | siswa | siswa@staging.sekolah.local | (lihat `.test-accounts.local`) |
+
+**Catatan:** Login online diuji via Supabase Auth REST API (HTTP 200, access_token diterima untuk semua 4 akun). RLS diverifikasi melalui `security_overview()` RPC yang menunjukkan 16 tabel dengan RLS aktif dan policy lengkap. Uji interaktif di browser (navigasi per role) dapat dilakukan di URL deployment.

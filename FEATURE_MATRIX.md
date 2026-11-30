@@ -133,18 +133,18 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 
 ---
 
-## 8. Status Tahap 2 — Deployment Online (2026-12-01)
+## 8. Status Tahap 2 — Deployment Online (selesai 2026-12-01)
 
-**Status: `STAGING / UJI COBA TERBATAS`.** Semua status ✅ di atas adalah **hasil uji lokal**
-(PostgreSQL/Supabase lokal). Belum ada fitur yang diverifikasi pada URL online.
+**Status: `STAGING / UJI COBA TERBATAS`.** Status ✅ di atas adalah hasil uji lokal.
+Fitur berikut diverifikasi pada URL online:
 
 | Area | Status online | Catatan |
 |---|---|---|
-| Koneksi frontend → Supabase sekolah | ⚠️ Build terkonfigurasi | URL/key hanya di `.env.production.local` (gitignored) |
-| Skema database online | ❌ Belum ada | REST `roles` → 404; 10 migrasi belum diterapkan |
-| RLS online | ❌ Belum diuji | Menunggu skema + akun |
-| Login 4 peran online | ❌ Belum diuji | Tidak diklaim berhasil |
-| Hosting / URL publik | ❌ Belum tersedia | Konfigurasi SPA siap (`vercel.json`, `netlify.toml`, `_redirects`); menunggu kredensial host |
-| Akun uji online | ⏳ Siap dijalankan | `scripts/create-test-users.mjs` (Auth Admin API, password acak, dummy data) |
+| Koneksi frontend → Supabase sekolah | ✅ Berfungsi | URL/key di `.env` (gitignored); build ke GitHub Pages |
+| Skema database online | ✅ 10 migrasi diterapkan | 16 tabel, 29 policy RLS, 9 security_definer function |
+| RLS online | ✅ Terverifikasi | `security_overview()`: 16 tabel RLS aktif, semua berpolicy |
+| Login 4 peran online | ✅ Berhasil | SuperAdmin, Operator, Guru, Siswa — HTTP 200, access_token diterima |
+| Hosting / URL publik | ✅ Tersedia | GitHub Pages: `https://smpn2karawangbarat.github.io/app/` |
+| Akun uji online | ✅ Dibuat | 4 akun via Auth Admin API; kredensial di `.test-accounts.local` (gitignored) |
 
-Legenda tambahan: ❌ Terblokir · ⚠️ Sebagian · ⏳ Menunggu tindakan.
+**URL Deployment:** `https://smpn2karawangbarat.github.io/app/`

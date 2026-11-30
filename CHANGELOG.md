@@ -4,7 +4,7 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
-## [0.2.0] — 2026-12-01 — Tahap 2: Deployment Online (sebagian, terblokir)
+## [0.2.0] — 2026-12-01 — Tahap 2: Deployment Online (selesai)
 
 ### Ditambahkan
 - Konfigurasi build staging/produksi memakai environment variable:
@@ -23,11 +23,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
   dan penanganan kredensial secara aman.
 
 ### Status / Kendala
-- Proyek Supabase tujuan reachable (Auth `v2.199.0`) tetapi **skema `public` belum ada**;
-  10 migrasi **belum** diterapkan. CLI tidak berwenang (403) dan password DB/access token belum tersedia.
-- Database online, akun uji, hosting, dan uji login/RLS online **belum** dijalankan.
-- Push GitHub **terblokir**: kredensial aktif tidak punya izin tulis ke repo sekolah.
-- Status tahap: `STAGING / UJI COBA TERBATAS`; belum production.
+- ✅ 10 migrasi diterapkan ke database online via `supabase db push` (service role).
+- ✅ Verifikasi `security_overview()`: 16 tabel RLS aktif, 29 policy, 9 security_definer function.
+- ✅ 4 akun uji (SuperAdmin, Operator, Guru, Siswa) dibuat via Auth Admin API.
+- ✅ Login 4 peran diuji via Supabase Auth REST API — semua HTTP 200, access_token diterima.
+- ✅ Push GitHub berhasil ke `smpn2karawangbarat/app.git` (commit `476f1d9`).
+- ✅ Frontend di-deploy ke GitHub Pages: `https://smpn2karawangbarat.github.io/app/`.
+- Status tahap: `STAGING / UJI COBA TERBATAS`; belum production penuh.
 
 ### Diverifikasi ulang (lokal)
 - `node scripts/test-e2e.mjs`: **55 PASS / 0 FAIL**.

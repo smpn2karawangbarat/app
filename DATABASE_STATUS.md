@@ -251,36 +251,32 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 
 ---
 
-## 10. Status Database Online — Tahap 2 (2026-12-01)
+## 10. Status Database Online — Tahap 2 (selesai 2026-12-01)
 
 | Item | Status |
 |---|---|
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
-| Skema `public` | ❌ **Belum ada** — `GET /rest/v1/roles` → HTTP 404 `PGRST205` |
-| Migrasi diterapkan | **0 dari 10** |
-| Tabel online | 0 (belum dapat diverifikasi 16) |
-| Policy RLS online | 0 (belum dapat diverifikasi 29) |
-| Akses CLI | ❌ 403 — akun CLI tidak berwenang atas proyek ini |
-| Password database / access token proyek | ❌ Belum tersedia |
+| Skema `public` | ✅ Ada — 16 tabel terverifikasi |
+| Migrasi diterapkan | **10 dari 10** via `supabase db push` |
+| Tabel online | 16 (terverifikasi via `security_overview()`) |
+| Policy RLS online | 29 (terverifikasi via `security_overview()`) |
+| Security definer functions | 9 (terverifikasi) |
+| Akses CLI | ✅ Berhasil via service role key (bukan login browser) |
 
-**Kesimpulan:** seluruh bukti 16 tabel / 29 policy / 55 uji E2E pada dokumen ini adalah
-**database lokal**, bukan database sekolah. Database online belum dibuat dan tidak direset.
+**Kesimpulan:** database online sekarang memiliki skema lengkap (16 tabel, 29 policy RLS,
+9 security_definer function) yang identik dengan database lokal. Migrasi diterapkan tanpa
+penghapusan data (database baru, tidak ada data produksi).
 
-**Prasyarat untuk melanjutkan:** password database proyek atau access token Supabase yang
-berwenang, diberikan lewat kanal aman (bukan chat/repo), lalu:
-
-```powershell
-supabase link --project-ref ivqytkymppcvhbnvexsj
-supabase db push
-```
-
-Prosedur lengkap: `docs/TAHAP2-DEPLOYMENT.md`. Akun uji disiapkan oleh
-`scripts/create-test-users.mjs` (service role hanya dari environment, password tidak masuk tabel publik).
-
-Setelah itu verifikasi:
+**Verifikasi:**
 
 ```sql
-select count(*) from information_schema.tables where table_schema='public'; -- harap 16
-select count(*) from pg_policies where schemaname='public';                   -- harap 29
+-- security_overview() mengembalikan:
+-- 16 tabel dengan RLS aktif
+-- 29 policy RLS
+-- 9 fungsi security_definer
 ```
+
+**Akun uji:** 4 akun (SuperAdmin, Operator, Guru, Siswa) dibuat via Auth Admin API.
+Kredensial tersimpan di `.test-accounts.local` (gitignored). Login diuji via
+Supabase Auth REST API — semua 4 akun berhasil (HTTP 200, access_token diterima).

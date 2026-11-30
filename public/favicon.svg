@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SIM Sekolah">
+  <rect width="64" height="64" rx="12" fill="#0f766e"/>
+  <path d="M10 28 32 16l22 12v22H10V28z" fill="#ffffff"/>
+  <path d="M26 38h12v12H26z" fill="#0f766e"/>
+  <circle cx="32" cy="26" r="3" fill="#0f766e"/>
+</svg>

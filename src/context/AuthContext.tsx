@@ -87,6 +87,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return false
     }
     if (!email) {
+      // Log detail untuk debugging (tidak mengekspos secret)
+      console.warn('[auth] resolve_login_identifier returned empty for', identifier)
       setError('Username tidak ditemukan. Hubungi operator sekolah.')
       return false
     }

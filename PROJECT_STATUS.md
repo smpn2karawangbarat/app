@@ -218,7 +218,8 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   generator akun, dan penetapan wali kelas; belum dijalankan massal di staging.
 - Staging kini memiliki **30 rombel**, **1.285 anggota rombel**, **349 pembelajaran**, dan
   **9 ekskul** (Basket, Bulu Tangkis, Paduan Suara, Paskibra, PMR, Pramuka, Tari, Tenis Meja, Voli)
-  dengan pembina. Anggota ekskul & email belajar masih **kosong** (siap diimpor lewat UI).
+  dengan pembina. **Basket memiliki 16 anggota** hasil import file; ekskul lain & email belajar
+  masih kosong (siap diimpor lewat UI).
 - Generator dapat memilih **semua hasil** dan pagination **Semua**; proses dibagi otomatis 50 akun
   per permintaan dengan progress. Akun massal nyata belum dijalankan di staging (menunggu keputusan).
 - **Ubah Tampilan** (aksen, ukuran teks, kerapatan, mode gelap versi awal) tersedia di

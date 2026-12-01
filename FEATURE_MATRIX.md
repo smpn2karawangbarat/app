@@ -160,7 +160,7 @@ Fitur berikut diverifikasi pada URL online:
 | Periode login online | ✅ Berfungsi | `login_period_options`: 2026/2027 + 20261/20262 |
 | Generator & wali kelas online | ✅ Tersedia | RPC `admin_generate_person_accounts`, `admin_set_homeroom`; generator pilih semua/opsi Semua; belum dijalankan massal |
 | Email Belajar online | ✅ Tersedia | Tabel + RPC import; 0 email (siap diimpor) |
-| Ekstrakurikuler online | ✅ Tersedia | 9 ekskul + pembina; 0 anggota (siap diimpor) |
+| Ekstrakurikuler online | ✅ Tersedia | 9 ekskul + pembina; Basket 16 anggota; ekskul lain siap diimpor |
 | Hosting / URL publik | ✅ Tersedia | GitHub Pages: `https://smpn2karawangbarat.github.io/app/` |
 | Akun online | ✅ Nyata | Kredensial di `.test-accounts.local` (gitignored) |
 

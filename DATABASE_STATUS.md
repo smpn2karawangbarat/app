@@ -338,5 +338,5 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | RLS ekskul | Baca: anggota sekolah; tulis ekskul: admin/operator; baca anggota: staf/pembina/siswa terkait; tulis anggota: admin/operator/pembina |
 | RPC ekskul | `ekskul_overview`, `ekskul_save`, `ekskul_delete`, `ekskul_members`, `ekskul_add_member`, `ekskul_remove_member`, `ekskul_clear_members`, `ekskul_import_members`; helper `is_ekskul_pembina` |
 | UI | `EmailBelajarPage.tsx`, `EkskulPage.tsx`; Copy/Excel/Import anggota; menu Email Belajar & Ekstrakurikuler |
-| Staging | 9 ekskul + pembina (Basket, Bulu Tangkis, Paduan Suara, Paskibra, PMR, Pramuka, Tari, Tenis Meja, Voli); 0 anggota ekskul; 0 email belajar (siap diimpor) |
+| Staging | 9 ekskul + pembina (Basket, Bulu Tangkis, Paduan Suara, Paskibra, PMR, Pramuka, Tari, Tenis Meja, Voli); **Basket 16 anggota** (import file); ekskul lain 0; 0 email belajar (siap diimpor) |
 | Uji | E2E bagian 8; total **106 PASS / 0 FAIL** |

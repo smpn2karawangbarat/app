@@ -30,7 +30,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
     `ekskul_add_member`, `ekskul_remove_member`, `ekskul_clear_members`,
     `ekskul_import_members`, helper `is_ekskul_pembina`.
   - Staging diisi **9 ekskul** (Basket, Bulu Tangkis, Paduan Suara, Paskibra, PMR, Pramuka,
-    Tari, Tenis Meja, Voli) dengan pembina yang cocok; anggota ekskul belum diisi.
+    Tari, Tenis Meja, Voli) dengan pembina yang cocok. **Basket memiliki 16 anggota** hasil
+    import file `Daftar Anggota Rombel.xlsx`; ekskul lain siap diisi lewat Import.
 - **Ubah Tampilan diperluas**:
   - Aksen baru: **Indigo**, **Teal** (total 7 warna).
   - Mode **Sistem** (mengikuti preferensi perangkat) selain Terang/Gelap.
@@ -42,8 +43,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
   login via email, ekskul + pembina + anggota + import + izin).
 - Smoke test browser: halaman Email Belajar, Ekskul (buat ekskul + pembina, pagination “Semua”),
   generator “Pilih semua hasil”, tema.
-- Staging: **15 migrasi**, **19 tabel**, **39 policy**, **51 fungsi**; 9 ekskul; 0 anggota ekskul;
-  0 email belajar (siap diimpor).
+- Staging: **15 migrasi**, **19 tabel**, **39 policy**, **51 fungsi**; 9 ekskul; 16 anggota
+  Basket; 0 email belajar (siap diimpor).
 
 ### Catatan
 - Fitur Pembina Ekskul lanjutan (jurnal mingguan, jurnal lain, laporan, absensi, perkembangan,

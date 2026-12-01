@@ -165,7 +165,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-18 | Modal Rombel: ganti wali, anggota, pembelajaran + pagination | DONE | `admin_set_homeroom`, modal, pagination; E2E 93 PASS |
 | B-19 | Ubah Tampilan (tema) | DONE | 7 aksen, ukuran teks, kerapatan, terang/gelap/sistem; localStorage; tanpa migrasi |
 | B-20 | Email Belajar siswa (login alternatif) | DONE | Tabel `student_learning_emails`, import XLSX/CSV, sinkronisasi identitas; E2E |
-| B-21 | Fondasi Ekstrakurikuler + Pembina | DONE | Tabel ekskul/anggota, halaman, RLS, Copy/Excel/Import anggota; 9 ekskul staging |
+| B-21 | Fondasi Ekstrakurikuler + Pembina | DONE | Tabel ekskul/anggota, halaman, RLS, Copy/Excel/Import anggota; 9 ekskul staging, Basket 16 anggota |
 | B-22 | Generator pilih semua + pagination Semua | DONE | Pilih semua hasil, opsi Semua, generate chunked + progress; E2E |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)

@@ -15,6 +15,8 @@ import { usePeriod, type SemesterOption } from '../context/PeriodContext'
 import { PageHeader, Spinner, EmptyState, Alert, Badge } from '../components/ui'
 import { Modal } from '../components/Modal'
 import { Pagination, usePagination } from '../components/Pagination'
+import { TableExportToolbar } from '../components/TableExportToolbar'
+import { fetchAllRows } from '../lib/fetch-all'
 
 interface Classroom {
   id: string
@@ -65,11 +67,13 @@ export default function RombelPage() {
   const {
     academicYears,
     semesters,
+    selectedAcademicYear,
     selectedAcademicYearId,
     selectedSemester,
   } = usePeriod()
   const roles = context?.roles?.length ? context.roles : context ? [context.primary_role] : []
   const canManage = roles.some((r) => ['superadmin', 'operator'].includes(r))
+  const isStaff = roles.some((r) => ['superadmin', 'operator', 'kepala_sekolah'].includes(r))
 
   const [classrooms, setClassrooms] = useState<Classroom[]>([])
   const [homerooms, setHomerooms] = useState<HomeroomInfo[]>([])
@@ -89,16 +93,35 @@ export default function RombelPage() {
   async function loadClassrooms() {
     setLoading(true)
     setError(null)
-    const { data, error: err } = await supabase
-      .from('classrooms')
-      .select(
+    try {
+      let data = await fetchAllRows<Classroom>(
+        'classrooms',
         'id,name,grade_level,parallel,student_count,curriculum,class_type,academic_year:academic_years(id,code,school_id)',
+        { orderBy: { column: 'name' } },
       )
-      .order('name')
-      .limit(2000)
-    if (err) setError(err.message)
-    else setClassrooms((data ?? []) as unknown as Classroom[])
-    setLoading(false)
+
+      // Guru/wali kelas hanya melihat kelas yang diampu (teaching_assignments).
+      if (!isStaff) {
+        const teacherId = context?.teacher_id
+        if (!teacherId) {
+          data = []
+        } else {
+          const assignments = await fetchAllRows<{ classroom_id: string }>(
+            'teaching_assignments',
+            'classroom_id',
+            { filter: (q) => q.eq('teacher_id', teacherId) },
+          )
+          const allowed = new Set(assignments.map((a) => a.classroom_id))
+          data = data.filter((c) => allowed.has(c.id))
+        }
+      }
+
+      setClassrooms(data)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoading(false)
+    }
   }
 
   async function loadHomerooms() {
@@ -129,7 +152,8 @@ export default function RombelPage() {
   useEffect(() => {
     void loadClassrooms()
     void loadHomerooms()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [context?.teacher_id, isStaff])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -174,7 +198,11 @@ export default function RombelPage() {
     <div className="space-y-4">
       <PageHeader
         title="Rombel & Anggota"
-        description="Wali kelas dapat diklik untuk diganti. Gunakan tombol Anggota Rombel dan Pembelajaran untuk melihat detail kelas."
+        description={
+          isStaff
+            ? 'Wali kelas dapat diklik untuk diganti. Gunakan tombol Anggota Rombel dan Pembelajaran untuk melihat detail kelas.'
+            : 'Anda hanya melihat rombel yang Anda ampu. Gunakan tombol Anggota Rombel dan Pembelajaran untuk melihat detail kelas.'
+        }
       />
 
       <div className="mb-2 space-y-2">
@@ -205,6 +233,23 @@ export default function RombelPage() {
             </option>
           ))}
         </select>
+        <TableExportToolbar
+          title="Rombel & Anggota"
+          subtitle={`${context?.school_name ?? ''} · ${selectedAcademicYear?.code ?? ''} ${
+            selectedSemester?.name ?? ''
+          }`}
+          columns={['No', 'Rombel', 'Tingkat', 'Paralel', 'TP', 'Jml Siswa', 'Wali Kelas']}
+          rows={filtered.map((c, i) => [
+            i + 1,
+            c.name,
+            c.grade_level,
+            c.parallel,
+            c.academic_year?.code ?? '—',
+            c.student_count,
+            homeroomOf(c)?.teacher_name ?? 'Belum ditetapkan',
+          ])}
+          disabled={filtered.length === 0}
+        />
       </div>
 
       {loading ? (

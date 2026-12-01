@@ -205,6 +205,7 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-20 Email Belajar | DONE | Format `No/NIPD/NAMA/KLS/EMAIL_BELAJAR`; domain `@smp.belajar.id`; validasi nama/NIPD; 1.283 email staging; E2E |
 | B-21 Fondasi Ekstrakurikuler | DONE | Ekskul + Pembina + anggota + Copy/Excel/Import; 9 ekskul staging; E2E |
 | B-22 Generator pilih semua + Semua | DONE | Pilih semua hasil, pagination Semua, chunk 50 + progress; E2E |
+| B-23 Daftar akun, Peserta Didik, Rombel guru, email longgar, export | DONE | Total akun 1.333 (fetchAll); Peserta Didik kelas/filter/sort/export; guru hanya kelas diampu; email 2+ token valid; Copy/Excel/PDF/Print |
 | B-17 Generator akun Guru/Siswa | DONE | RPC `admin_generate_person_accounts`; maks 50/batch; E2E; belum massal staging |
 | B-18 Modal Rombel + pagination | DONE | Wali kelas clickable (`admin_set_homeroom`), Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
 
@@ -224,6 +225,13 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 - **Hotfix permission**: tabel baru (`student_learning_emails`, `extracurriculars`,
   `extracurricular_members`) kini memiliki grant DML untuk `authenticated`; `SELECT`/`DELETE`
   langsung terverifikasi. Default privileges ditambahkan untuk tabel baru berikutnya.
+- **Total akun** staging: **1.333** (2 SuperAdmin, 1 Operator, 44 Guru, 1.286 Siswa); halaman
+  Pengguna tidak lagi terpotong di 1.000.
+- **Peserta Didik**: kolom Kelas, filter kelas, sort Nama/Kelas AZ-ZA, Copy/Excel/PDF/Print.
+- **Rombel guru**: hanya kelas yang ada di `teaching_assignments`; akun `guru` staging belum
+  punya penugasan sehingga kosong. Admin/Operator/Kepala Sekolah melihat semua.
+- **Email Belajar** dilonggarkan: 2+ token nama valid, 1 token warning, 0 ditolak; nama file
+  berbeda menjadi warning. ADELIA INTAN MAULID valid dan tersimpan.
 - Generator dapat memilih **semua hasil** dan pagination **Semua**; proses dibagi otomatis 50 akun
   per permintaan dengan progress. Akun massal nyata belum dijalankan di staging (menunggu keputusan).
 - **Ubah Tampilan** (aksen, ukuran teks, kerapatan, mode gelap versi awal) tersedia di

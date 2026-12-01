@@ -4,6 +4,42 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.6.3] - 2026-12-02 - Daftar Akun, Peserta Didik, Rombel Guru, Email Longgar, Export
+
+### Diperbaiki
+- **Total Akun** tidak lagi berhenti di 1.000. `UsersPage` memakai `fetchAllRows`;
+  total staging menjadi **1.333 akun** (2 SuperAdmin, 1 Operator, 44 Guru, 1.286 Siswa).
+- **Peserta Didik** (`/siswa`) menjadi halaman khusus:
+  - Kolom **Kelas** dari `class_memberships` (bukan dari catatan audit).
+  - **Filter kelas** + opsi **Tanpa kelas**.
+  - **Sort AZ/ZA** pada kolom **Nama** dan **Kelas** (ikon panah).
+  - Pagination + **Copy / Excel / PDF / Print**.
+  - Catatan audit “1.285 siswa … NISN dan Rombel kosong” dihapus.
+- **Rombel untuk Guru/Wali Kelas**:
+  - Hanya menampilkan kelas yang ada di `teaching_assignments` milik guru tersebut.
+  - Akun guru staging (`guru`) terhubung ke “Guru Uji Coba” yang belum punya penugasan,
+    sehingga daftar kosong; akun guru nyata akan menampilkan kelasnya.
+  - Admin/Operator/Kepala Sekolah tetap melihat semua kelas.
+- **Email Belajar lebih longgar**:
+  - **2+ token nama cocok** → valid.
+  - **1 token cocok** (nama tengah/inisial) → peringatan, tetap diimpor.
+  - **0 token cocok** → ditolak (indikasi email milik siswa lain).
+  - Nama file yang berbeda dengan data siswa → peringatan, bukan penolakan.
+  - ADELIA INTAN MAULID / `adelia.intan670@smp.belajar.id` kini **valid** dan tersimpan.
+- **Rombel & Peserta Didik** memiliki toolbar **Copy / Excel / PDF / Print**.
+  PDF memakai dialog cetak browser (Save as PDF).
+
+### Diuji
+- `npm run typecheck` dan `npm run build`: LULUS.
+- Verifikasi staging: users **1.333**, students **1.286**, class_memberships **1.285**,
+  email belajar **1.283**; Adelia punya 1 email.
+- Validasi SQL: Adelia `ok=true warning=false`; nama tengah `ok=true warning=true`;
+  email tertukar `ok=false`.
+
+### Catatan
+- Export PDF/Print membuka jendela cetak browser.
+- Data anggota rombel tetap berasal dari import “Anggota Rombel” terpisah, bukan dari data siswa.
+
 ## [0.6.2] - 2026-12-02 - Hotfix permission denied tabel baru
 
 ### Diperbaiki

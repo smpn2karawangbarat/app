@@ -943,8 +943,8 @@ async function main() {
       p_rows: [{ nisd: '2400000002', name: 'Ani Lestari', email: learnEmail }],
     })
     check(
-      'Nama file tidak cocok dengan NIPD ditolak',
-      nameMismatch.data?.errors === 1 && nameMismatch.data?.created === 0,
+      'Nama file berbeda tetap diimpor dengan peringatan',
+      nameMismatch.data?.errors === 0 && nameMismatch.data?.warnings >= 1,
       JSON.stringify(nameMismatch.data ?? nameMismatch.error),
     )
 

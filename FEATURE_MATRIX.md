@@ -31,8 +31,8 @@
 | Profil Sekolah (baca) | 🟡 | SuperAdmin, Operator, Kepala Sekolah | `/sekolah` | `schools` | Edit belum ada |
 | Tahun Pelajaran (baca) | 🟡 | Staf | `/tahun-pelajaran` | `academic_years`, `semesters` | Edit belum ada |
 | Guru / PTK (baca) | 🟡 | Staf, Guru, Wali Kelas | `/guru` | `teachers` | Guru melihat sesuai kewenangan |
-| Peserta Didik (baca) | 🟡 | Staf, Guru, Wali Kelas | `/siswa` | `students` | Siswa via dashboard saja |
-| Rombel & Anggota | ✅ | Staf, Guru, Wali Kelas | `/rombel` | `classrooms`, `class_memberships`, `teaching_assignments` | Pagination; modal Anggota Rombel; modal Pembelajaran; wali kelas clickable (`admin_set_homeroom`). Buat/edit/hapus rombel belum |
+| Peserta Didik | ✅ | Staf, Guru, Wali Kelas | `/siswa` | `students`, `class_memberships`, `classrooms` | Kolom Kelas, filter kelas, sort Nama/Kelas AZ-ZA, pagination, Copy/Excel/PDF/Print |
+| Rombel & Anggota | ✅ | Staf, Guru, Wali Kelas | `/rombel` | `classrooms`, `class_memberships`, `teaching_assignments` | Pagination; modal Anggota Rombel; modal Pembelajaran; wali clickable; Copy/Excel/PDF/Print; guru hanya kelas yang diampu. Buat/edit/hapus rombel belum |
 | Mata Pelajaran (baca) | 🟡 | Staf | `/mapel` | `subjects` | — |
 | Pembelajaran (baca) | 🟡 | Staf, Guru, Wali Kelas | `/pembelajaran` | `teaching_assignments` | — |
 | CRUD manual data referensi | ⏸️ | Admin/Operator | — | — | Gunakan import sementara |
@@ -68,9 +68,9 @@
 
 | Fitur | Status | Peran | Rute | Tabel/Fungsi | Catatan |
 |---|---|---|---|---|---|
-| Pengguna & Role (CRUD) | ✅ | SuperAdmin | `/sistem/pengguna` | `users`, `user_roles`, `user_identities` | Tabs Administrator/Guru/Siswa; klik nama → modal Profil; tambah/ubah/reset/role/aktif/hapus/tautkan; pagination |
+| Pengguna & Role (CRUD) | ✅ | SuperAdmin | `/sistem/pengguna` | `users`, `user_roles`, `user_identities` | Total 1.333 akun (bukan 1.000); tabs; modal Profil; CRUD/role/aktif/hapus/tautkan; pagination |
 | Generator akun Guru/Siswa | ✅ | SuperAdmin | `/sistem/pengguna` | `teachers`, `students`, `auth.users` (via RPC) | Pilih semua hasil, pagination **Semua**, username NIP/NUPTK/NIPD/NISN, password batch, chunk 50 + progress, salin CSV |
-| Email Belajar siswa | ✅ | Admin/Operator | `/email-belajar` | `student_learning_emails`, `user_identities` | Format `No/NIPD/NAMA/KLS/EMAIL_BELAJAR`; domain `@smp.belajar.id`; validasi nama/NIPD; typo jadi peringatan; email tertukar dilewati |
+| Email Belajar siswa | ✅ | Admin/Operator | `/email-belajar` | `student_learning_emails`, `user_identities` | Format `No/NIPD/NAMA/KLS/EMAIL_BELAJAR`; domain `@smp.belajar.id`; 2+ token nama = valid, 1 token = warning, 0 = ditolak; nama file beda = warning |
 | Profil Saya | ✅ | Semua | `/profil` | `users`, `user_identities`, `teachers`, `students` | Identitas login, data tertaut, periode kerja |
 | Ubah Tampilan | ✅ | Semua | `/pengaturan/tampilan` | localStorage | 7 aksen, ukuran teks, kerapatan, mode terang/gelap/sistem; reset default |
 | Audit log (baca) | 🟡 | SuperAdmin, Kepala Sekolah | `/sistem/audit` | `audit_logs` | Aksi import/rollback |
@@ -152,14 +152,14 @@ Fitur berikut diverifikasi pada URL online:
 | Area | Status online | Catatan |
 |---|---|---|
 | Koneksi frontend → Supabase sekolah | ✅ Berfungsi | URL/key di `.env` (gitignored); build ke GitHub Pages |
-| Skema database online | ✅ 18 migrasi diterapkan | 19 tabel, 39 policy RLS, 52 fungsi `public`; termasuk grant DML & default privileges |
+| Skema database online | ✅ 20 migrasi diterapkan | 19 tabel, 39 policy RLS, 52 fungsi `public`; termasuk grant DML, default privileges, validasi email longgar |
 | RLS online | ✅ Terverifikasi | `security_overview()`: 16 tabel RLS aktif, semua berpolicy |
 | Login 5 akun online | ✅ Berhasil | superadmin, admin, operator, guru, siswa — `current_user_context` sesuai peran |
 | Identitas sekolah online | ✅ Benar | `SMPN 2 Karawang Barat`, NPSN `20217931` |
 | Manajemen akun online | ✅ Berfungsi | RPC B-12 + akun nyata; bukti di `scripts/provision-staging-accounts.mjs` |
 | Periode login online | ✅ Berfungsi | `login_period_options`: 2026/2027 + 20261/20262 |
 | Generator & wali kelas online | ✅ Tersedia | RPC `admin_generate_person_accounts`, `admin_set_homeroom`; generator pilih semua/opsi Semua; belum dijalankan massal |
-| Email Belajar online | ✅ Tersedia | 1.283 email tersimpan; 31 warning; 2 strip + 1 dummy tanpa email; grant DML terverifikasi |
+| Email Belajar online | ✅ Tersedia | 1.283 email tersimpan; 2 strip + 1 dummy tanpa email; validasi longgar (nama tengah); grant DML terverifikasi |
 | Ekstrakurikuler online | ✅ Tersedia | 9 ekskul + pembina; Basket 16 anggota; ekskul lain siap diimpor |
 | Hosting / URL publik | ✅ Tersedia | GitHub Pages: `https://smpn2karawangbarat.github.io/app/` |
 | Akun online | ✅ Nyata | Kredensial di `.test-accounts.local` (gitignored) |

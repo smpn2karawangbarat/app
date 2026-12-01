@@ -11,7 +11,7 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **18 file** (`supabase/migrations/20261201090000` … `20261202100100`) |
+| Migrasi | **20 file** (`supabase/migrations/20261201090000` … `20261202120000`) |
 | Tabel `public` | **19** |
 | Fungsi `public` | **52** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email) |
 | RLS aktif | **19 / 19 tabel** |
@@ -44,6 +44,8 @@
 | `20261201130000_learning_email_validation.sql` | `learning_email_check` (domain `@smp.belajar.id`, nama/NIPD) + validasi import email |
 | `20261202100000_grant_new_table_privileges.sql` | Grant DML `authenticated` untuk `student_learning_emails`, `extracurriculars`, `extracurricular_members` |
 | `20261202100100_default_privileges.sql` | Default privileges tabel/sequence baru untuk `authenticated`/`service_role` |
+| `20261202110000_learning_email_loose_validation.sql` | Validasi email longgar: token mana pun cocok, nama file beda jadi warning |
+| `20261202120000_learning_email_score_tuning.sql` | Skor akhir: 2+ token cocok valid, 1 token warning, 0 token ditolak |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -266,7 +268,7 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 16 tabel terverifikasi |
-| Migrasi diterapkan | **18 dari 18** via `supabase db push` |
+| Migrasi diterapkan | **20 dari 20** via `supabase db push` |
 | Tabel online | 19 (terverifikasi) |
 | Policy RLS online | 39 (terverifikasi) |
 | Fungsi `public` online | 52 (termasuk email belajar, ekskul, validasi) |
@@ -336,7 +338,7 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Migrasi | `20261201120000_email_ekskul_foundation.sql` |
 | Tabel email | `student_learning_emails` (school_id, student_id unique, email, is_active); unique `(school_id, lower(email))` |
 | Login alternatif | Trigger `trg_student_learning_email_sync` + `trg_student_user_email_sync` menambahkan `user_identities` tipe `email`; `resolve_login_identifier` sudah mendukung email |
-| Import email | RPC `admin_import_learning_emails(jsonb)` — admin/operator; format `No/NIPD/NAMA/KLS/EMAIL_BELAJAR`; validasi domain `@smp.belajar.id` + nama/NIPD; typo nama → warning; tertukar/format salah → dilewati |
+| Import email | RPC `admin_import_learning_emails(jsonb)` — format `No/NIPD/NAMA/KLS/EMAIL_BELAJAR`; domain `@smp.belajar.id`; **2+ token nama cocok = valid, 1 token = warning, 0 = ditolak**; nama file berbeda = warning |
 | Hasil import email | **1.283 email** tersimpan; 31 warning; 2 baris `-` + 1 akun dummy belum punya email; 2 email tertukar (Sekar/Aruna) sudah diperbaiki & diimpor |
 | Grant tabel baru | `20261202100000` memberi DML `authenticated`; `20261202100100` default privileges. Verifikasi `SELECT`/`DELETE` langsung: OK |
 | Tabel ekskul | `extracurriculars` (nama, kategori, pembina_teacher_id, academic_year_id, aktif) + `extracurricular_members` (ekskul, siswa, aktif, joined_at) |

@@ -86,32 +86,6 @@ const teacherConfig: DataPageConfig<Row> = {
   ],
 }
 
-const studentConfig: DataPageConfig<Row> = {
-  title: 'Peserta Didik',
-  description: 'Data siswa hasil import. Kunci praktis: NIPD; NISN opsional (kosong di file audit).',
-  table: 'students',
-  select: '*',
-  orderBy: { column: 'full_name' },
-  searchKeys: ['full_name', 'nisd', 'nisn'],
-  note: (
-    <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800">
-      Sumber audit memuat 1.285 siswa dengan NIPD terisi, tetapi NISN dan Rombel kosong. Keanggotaan
-      rombel diisi dari file “Anggota Rombel” terpisah.
-    </div>
-  ),
-  columns: [
-    { key: 'nisd', label: 'NIPD' },
-    {
-      key: 'nisn',
-      label: 'NISN',
-      render: (r) => (r.nisn ? str(r.nisn) : <Badge tone="amber">Belum ada</Badge>),
-    },
-    { key: 'full_name', label: 'Nama' },
-    { key: 'gender', label: 'JK' },
-    { key: 'status', label: 'Status' },
-  ],
-}
-
 const classroomConfig: DataPageConfig<Row> = {
   title: 'Rombel & Anggota',
   description: 'Rombongan belajar per tahun pelajaran. Audit sumber: 30 rombel (7–9, A–J).',
@@ -176,9 +150,7 @@ export function TahunPelajaranPage() {
 export function GuruPage() {
   return <DataPage config={teacherConfig} />
 }
-export function SiswaPage() {
-  return <DataPage config={studentConfig} />
-}
+export { default as SiswaPage } from './SiswaPage'
 export { default as RombelPage } from './RombelPage'
 export function MapelPage() {
   return <DataPage config={subjectConfig} />

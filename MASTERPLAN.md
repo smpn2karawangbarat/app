@@ -76,7 +76,7 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 
 ## 4. Registri Teknis (perbarui setiap perubahan)
 
-**Migrasi (urut, aditif, idempoten):** `090000` enums; `090100` core reference; `090200` academic structure; `090300` identity/auth; `090400` import dan audit; `090500` helpers dan RLS; `090600` RPC auth; `090700` import_apply; `090800` import_rollback; `090900` security_overview; `091000` normalisasi login (trim); `100000` manajemen akun B-12; `100500` identitas sekolah; `110000` periode login, generator akun, wali kelas; `120000` email belajar + ekskul; `130000` validasi email belajar; `200000` grant DML tabel baru; `200100` default privileges. Terpasang di online: semua 18.
+**Migrasi (urut, aditif, idempoten):** `090000` enums; `090100` core reference; `090200` academic structure; `090300` identity/auth; `090400` import dan audit; `090500` helpers dan RLS; `090600` RPC auth; `090700` import_apply; `090800` import_rollback; `090900` security_overview; `091000` normalisasi login (trim); `100000` manajemen akun B-12; `100500` identitas sekolah; `110000` periode login, generator akun, wali kelas; `120000` email belajar + ekskul; `130000` validasi email belajar; `20261202100000` grant DML tabel baru; `20261202100100` default privileges; `20261202110000`/`20261202120000` validasi email longgar. Terpasang di online: semua 20.
 
 **Fungsi backend utama:** `resolve_login_identifier`, `current_user_context`, `import_apply`, `import_rollback`, `security_overview`, helper RLS (`is_homeroom_of`, `teaches_classroom`, dll), `admin_create_account` dkk., `login_period_options`, `admin_set_homeroom`, `admin_generate_person_accounts`, `slugify_username`, `admin_import_learning_emails`, `learning_email_check`, `ekskul_*`/`is_ekskul_pembina`.
 
@@ -140,3 +140,4 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 | 2026-12-01 | B-20..B-22: Email Belajar, fondasi Ekskul + Pembina, generator pilih semua; E2E 106 PASS; 15 migrasi; 9 ekskul staging | Asisten |
 | 2026-12-01 | Validasi email belajar (domain/nama/NIPD), format file sekolah, fetchAll 1.000+ baris; import 1.281 email staging; E2E 109 PASS | Asisten |
 | 2026-12-02 | Hotfix permission denied tabel baru: grant DML + default privileges; SELECT/DELETE OK; 18 migrasi | Asisten |
+| 2026-12-02 | B-23: total akun 1.333, Peserta Didik kelas/filter/sort/export, Rombel guru, email longgar; 20 migrasi | Asisten |

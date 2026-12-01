@@ -172,15 +172,18 @@ export function UsersPage() {
 
   async function loadUsers() {
     setLoading(true)
-    const { data, error: err } = await supabase
-      .from('users')
-      .select(
+    try {
+      const data = await fetchAllRows<UserRow>(
+        'users',
         'id, full_name, email, primary_role, is_active, created_at, user_roles(role:roles(code,name)), user_identities(identity_type,value,is_primary)',
+        { orderBy: { column: 'full_name' } },
       )
-      .order('full_name')
-    if (err) setError(friendlyError(err.message))
-    else setRows((data ?? []) as unknown as UserRow[])
-    setLoading(false)
+      setRows(data)
+    } catch (e) {
+      setError(friendlyError(e instanceof Error ? e.message : String(e)))
+    } finally {
+      setLoading(false)
+    }
   }
 
   async function loadTeachers() {

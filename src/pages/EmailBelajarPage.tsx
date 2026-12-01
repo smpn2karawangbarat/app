@@ -65,14 +65,24 @@ export function checkLearningEmail(emailRaw: string, studentName: string): Check
     return { status: 'error', message: 'Nama siswa kosong' }
   }
 
-  const first = tokens.find((t) => t.length >= 3) ?? tokens[0]
-  if (!flat.includes(first.slice(0, 3))) {
-    return { status: 'error', message: `Email tidak cocok dengan nama (${first})` }
+  const significant = tokens.filter((t) => t.length >= 3)
+  if (significant.length === 0) {
+    const short = tokens.find((t) => t.length > 0)
+    if (!short || !flat.includes(short)) {
+      return { status: 'error', message: 'Email tidak cocok dengan nama siswa' }
+    }
+    return { status: 'valid', message: 'Sesuai nama & domain' }
   }
 
-  const second = tokens.find((t) => t.length >= 3 && t !== first)
-  if (second && !flat.includes(second.slice(0, 3))) {
-    return { status: 'warning', message: `Nama di email tidak persis sama (${second})` }
+  const matched = significant.filter((t) => flat.includes(t.slice(0, 3))).length
+  if (matched === 0) {
+    return { status: 'error', message: 'Email tidak cocok dengan nama siswa' }
+  }
+  if (matched === 1 && significant.length > 1) {
+    return {
+      status: 'warning',
+      message: 'Satu nama cocok (mungkin nama tengah/inisial); tetap diimpor',
+    }
   }
 
   return { status: 'valid', message: 'Sesuai nama & domain' }
@@ -186,16 +196,9 @@ export default function EmailBelajarPage() {
       if (!student) {
         return { ...base, status: 'error' as const, message: 'NIPD/NISN tidak ditemukan' }
       }
-      if (
-        row.name &&
+      const nameWarning =
+        Boolean(row.name) &&
         nameTokens(row.name).join(' ') !== nameTokens(student.full_name).join(' ')
-      ) {
-        return {
-          ...base,
-          status: 'error' as const,
-          message: 'Nama di file tidak cocok dengan NIPD',
-        }
-      }
       const check = checkLearningEmail(row.email, student.full_name)
       if (check.status === 'error') {
         return { ...base, status: 'error' as const, message: check.message }
@@ -211,6 +214,13 @@ export default function EmailBelajarPage() {
           ...base,
           status: 'error' as const,
           message: 'Email sudah dipakai siswa lain',
+        }
+      }
+      if (nameWarning) {
+        return {
+          ...base,
+          status: 'warning' as const,
+          message: 'Nama file berbeda dengan data siswa (tetap diimpor)',
         }
       }
       return { ...base, status: check.status, message: check.message }

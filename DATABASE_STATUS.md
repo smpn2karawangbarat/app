@@ -11,9 +11,9 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **27 file** (`supabase/migrations/20261201090000` … `20261202190000`) |
+| Migrasi | **28 file** (`supabase/migrations/20261201090000` … `20261202200000`) |
 | Tabel `public` | **29** |
-| Fungsi `public` | **86** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
+| Fungsi `public` | **87** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
 | RLS aktif | **29 / 29 tabel** |
 | Policy RLS | **56** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
@@ -54,6 +54,7 @@
 | `20261202170000_ljo_student.sql` | **LJO Fase C**: `ljo_student_overview`, `ljo_get_paper`, `ljo_save_answers`, `ljo_submit`, `ljo_results`, `ljo_open_makeup` |
 | `20261202180000_ljo_access_tightening.sql` | Perketat akses: guru hanya peserta/answer mapel & kelas yang diampu; kartu peserta difilter; susulan hanya kelas sendiri |
 | `20261202190000_ljo_results_teacher.sql` | **LJO Fase D**: `can_manage_assessment_event`, guru boleh PH/PTS kelasnya, `assessment_results_rows` |
+| `20261202200000_assessment_subject_guard.sql` | Trigger guard: guru hanya boleh menambah mapel yang diampu pada kelas PH/PTS |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -358,13 +359,13 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **27 dari 27** via `supabase db push` |
+| Migrasi diterapkan | **28 dari 28** via `supabase db push` |
 | Tabel online | 29 |
 | Policy RLS online | 56 |
-| Fungsi `public` online | 86 |
+| Fungsi `public` online | 87 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 86 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 87 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar, ekskul, Fase A (ruang/foto/presence), serta
 LJO Fase B–D diterapkan tanpa menghapus data akademik.
@@ -372,10 +373,10 @@ LJO Fase B–D diterapkan tanpa menghapus data akademik.
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0027:
+-- Hasil query langsung ke proyek online setelah migrasi 0028:
 -- 29 tabel public
 -- 56 policy RLS
--- 86 fungsi public
+-- 87 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -521,3 +522,16 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Guard | `can_manage_assessment_event`; guru tidak bisa PSAS/PSAT/sekolah/kelas lain |
 | UI | `src/pages/AssessmentResultsPage.tsx` (`/akademik/hasil`); form Kegiatan Penilaian menyesuaikan peran guru |
 | Uji | E2E bagian 12; total **160 PASS / 0 FAIL**; smoke test guru (form hanya PTS/PH, kelas 7.A/7.B, scope terkunci) |
+
+---
+
+## 19. Guard Mapel PH/PTS Guru (2026-12-02)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261202200000_assessment_subject_guard.sql` |
+| Trigger | `trg_assessment_subject_guard` pada `assessment_subjects` (insert/update event_id, subject_id) |
+| Aturan | Non-admin hanya boleh memakai mapel yang diampu pada kelas event PH/PTS; Admin bebas |
+| UI | Pilihan mapel di form jadwal guru difilter ke mapel yang diampu |
+| Tujuan | Mencegah guru membuat jadwal mapel yang tidak diampu sehingga hasilnya tidak bisa ia lihat |
+| Uji | E2E 160 PASS (guru memakai mapel yang diampu); build/typecheck lulus |

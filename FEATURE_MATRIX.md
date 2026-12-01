@@ -191,4 +191,4 @@ Fitur berikut diverifikasi pada URL online:
 Penilaian** untuk Admin/Operator/Kepsek, Guru (mapel/kelas diampu), dan Walas (semua mapel
 kelasnya), filter mapel/kelas, rekap, export, serta pembuatan **PTS/PH** oleh guru untuk
 kelasnya. Rilis 0.9.x menambahkan LJO siswa; 0.8.0 Kegiatan Penilaian; 0.7.0 Ruang/Foto/
-Monitoring. Skema online: **27 migrasi, 29 tabel, 56 policy, 86 fungsi**.
+Monitoring. Skema online: **28 migrasi, 29 tabel, 56 policy, 87 fungsi**.

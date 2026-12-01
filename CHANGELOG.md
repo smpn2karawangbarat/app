@@ -4,6 +4,17 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.10.1] - 2026-12-02 - Guard Mapel PH/PTS Guru
+
+### Diperbaiki
+- Guru hanya dapat menambahkan **mapel yang diampu** pada jadwal PH/PTS kelasnya.
+  Trigger `trg_assessment_subject_guard` menolak mapel lain; pilihan mapel di UI ikut difilter.
+- Mencegah guru membuat jadwal yang hasilnya tidak dapat ia lihat sendiri.
+
+### Diuji
+- `node scripts/test-e2e.mjs`: **160 PASS / 0 FAIL**; typecheck/build lulus.
+- Migrasi total **28**; fungsi public **87**.
+
 ## [0.10.0] - 2026-12-02 - LJO Fase D: Hasil Guru/Walas & PH/PTS Guru
 
 ### Ditambahkan

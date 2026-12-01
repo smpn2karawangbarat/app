@@ -190,6 +190,7 @@ export default function AssessmentPage() {
   const [classrooms, setClassrooms] = useState<ClassroomOption[]>([])
   const [rooms, setRooms] = useState<RoomOption[]>([])
   const [taughtClassIds, setTaughtClassIds] = useState<string[]>([])
+  const [taughtSubjectIds, setTaughtSubjectIds] = useState<string[]>([])
   const [subjectRows, setSubjectRows] = useState<SubjectRow[]>([])
   const [cards, setCards] = useState<CardRow[]>([])
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
@@ -260,20 +261,25 @@ export default function AssessmentPage() {
   useEffect(() => {
     if (!context?.teacher_id || isAdmin) {
       setTaughtClassIds([])
+      setTaughtSubjectIds([])
       return
     }
     void (async () => {
       try {
-        const rows = await fetchAllRows<{ classroom_id: string }>(
+        const rows = await fetchAllRows<{ classroom_id: string; subject_id: string }>(
           'teaching_assignments',
-          'classroom_id',
+          'classroom_id,subject_id',
           { filter: (q) => q.eq('teacher_id', context.teacher_id) },
         )
         setTaughtClassIds(
           Array.from(new Set(rows.map((r) => r.classroom_id))).filter(Boolean),
         )
+        setTaughtSubjectIds(
+          Array.from(new Set(rows.map((r) => r.subject_id))).filter(Boolean),
+        )
       } catch {
         setTaughtClassIds([])
+        setTaughtSubjectIds([])
       }
     })()
   }, [context?.teacher_id, isAdmin])
@@ -756,6 +762,8 @@ export default function AssessmentPage() {
             eventId={eventId}
             editing={editingSubject}
             subjects={subjects}
+            isAdmin={isAdmin}
+            allowedSubjectIds={taughtSubjectIds}
             busy={busy}
             error={formError}
             onClose={() => setSubjectFormOpen(false)}
@@ -1007,6 +1015,8 @@ function SubjectFormModal({
   eventId,
   editing,
   subjects,
+  isAdmin,
+  allowedSubjectIds,
   busy,
   error,
   onClose,
@@ -1015,6 +1025,8 @@ function SubjectFormModal({
   eventId: string
   editing: SubjectRow | null
   subjects: SubjectOption[]
+  isAdmin: boolean
+  allowedSubjectIds: string[]
   busy: boolean
   error: string | null
   onClose: () => void
@@ -1038,6 +1050,11 @@ function SubjectFormModal({
     is_active: editing?.is_active ?? true,
   })
   const [localError, setLocalError] = useState<string | null>(null)
+  const visibleSubjects = isAdmin
+    ? subjects
+    : subjects.filter(
+        (s) => allowedSubjectIds.includes(s.id) || s.id === editing?.subject_id,
+      )
 
   async function submit() {
     setLocalError(null)
@@ -1100,7 +1117,7 @@ function SubjectFormModal({
               onChange={(e) => setForm({ ...form, subject_id: e.target.value })}
             >
               <option value="">— Pilih mapel —</option>
-              {subjects.map((s) => (
+              {visibleSubjects.map((s) => (
                 <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
               ))}
             </select>

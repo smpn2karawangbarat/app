@@ -214,7 +214,7 @@ Setiap modul baru menambah tabel baru, tidak mengubah tabel inti yang sudah stab
 | Ruang | rooms, classrooms.room_id | DONE |
 | Foto Profil | student_photos (+ bucket `student-photos`) | DONE |
 | Monitoring Pengguna | user_presence, user_login_events | DONE |
-| LJO / Kegiatan Penilaian | assessment_events, assessment_subjects, assessment_answer_keys, assessment_participants, assessment_answers, assessment_makeups | DONE (Fase B–D); Fase E deploy |
+| LJO / Kegiatan Penilaian | assessment_events, assessment_subjects, assessment_answer_keys, assessment_participants, assessment_answers, assessment_makeups | DONE (Fase A–E) |
 | Ekstrakurikuler | extracurriculars, extracurricular_members | DONE (fondasi) |
 | Jurnal Ekskul | extracurricular_journals | TODO |
 | Absensi Ekskul | extracurricular_attendance | TODO |
@@ -234,8 +234,8 @@ Aturan skema modular:
 
 Fitur baru di luar master plan awal: mendigitalkan alur PSAS/PSAT manual (soal di kertas,
 jawaban dipindahkan ke form) menjadi **Kegiatan Penilaian** terjadwal dengan **LJO**.
-Status saat ini: **Fase A fondasi, Fase B admin, Fase C LJO siswa, dan Fase D hasil
-Guru/Walas + PH/PTS guru selesai; Fase E deploy sedang diselesaikan.**
+Status saat ini: **Fase A fondasi, Fase B admin, Fase C LJO siswa, Fase D hasil
+Guru/Walas + PH/PTS guru, dan Fase E (E2E/build/docs/deploy) selesai.**
 
 #### 4.5.1 Istilah
 | Istilah | Arti |
@@ -287,7 +287,7 @@ Photo**. Photo memakai bucket privat `student-photos` (signed URL). Tersedia Cop
 | **B** | Admin Kegiatan Penilaian: events, jadwal mapel, peserta, No. Peserta, ruang, kartu, kunci | **DONE** |
 | **C** | LJO siswa: jawaban 4 halaman, review, submit, skor, read-only, rekap, esai/survey, susulan | **DONE** |
 | **D** | Hasil Guru/Walas + pembuatan PH/PTS oleh guru + export | **DONE** |
-| **E** | E2E, build, dokumentasi, deploy staging | **BERJALAN** |
+| **E** | E2E, build, dokumentasi, deploy staging | **DONE** |
 
 ### 4.6 Backlog Pembina Ekstrakurikuler (rencana, belum dikerjakan)
 

@@ -152,3 +152,4 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 | 2026-12-02 | Perketat akses LJO: guru hanya kelas/mapel yang diampu, kartu peserta & jawaban difilter; 26 migrasi, 84 fungsi; E2E 149 PASS | Asisten |
 | 2026-12-02 | LJO Fase D: hasil Guru/Walas, filter mapel/kelas, rekap/export, guru buat PH/PTS kelasnya; 27 migrasi, 86 fungsi; E2E 160 PASS | Asisten |
 | 2026-12-02 | Guard mapel PH/PTS guru: hanya mapel yang diampu + filter UI; 28 migrasi, 87 fungsi; E2E 160 PASS | Asisten |
+| 2026-12-02 | LJO Fase E selesai: build/typecheck, E2E 160 PASS, dokumentasi, migrasi 28 terpasang, deploy `fa85b84` sukses | Asisten |

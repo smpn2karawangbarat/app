@@ -256,8 +256,8 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 - **Uji terakhir: 160 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
 - **Fase D LJO selesai**: halaman **Hasil Penilaian** (`/akademik/hasil`) untuk Admin/
   Operator/Kepsek, Guru (mapel/kelas diampu), Walas (semua mapel kelasnya); filter
-  mapel/kelas, rekap rata-rata, export; guru dapat membuat/mengelola PTS/PH kelasnya.
-  Migrasi `20261202190000`; 86 fungsi public.
+  mapel/kelas, rekap rata-rata, export; guru dapat membuat/mengelola PTS/PH kelasnya
+  (hanya mapel yang diampu). Migrasi `20261202190000` + `20261202200000`; 87 fungsi public.
 - **LJO (Kegiatan Penilaian)** Fase B selesai dan teruji; Fase C–D (LJO siswa, hasil
   guru/walas, PH/PTS oleh guru) belum diimplementasikan.
 - Data ruang staging masih 0; Admin perlu mengisi nama/kapasitas ruang nyata.

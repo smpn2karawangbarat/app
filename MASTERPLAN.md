@@ -1,0 +1,133 @@
+# MASTERPLAN - Ekosistem Digitalisasi Sekolah SMPN 2 Karawang Barat
+
+> Dokumen hidup. Agen AI WAJIB membaca file ini di awal setiap sesi dan memperbaruinya di akhir setiap fitur.
+> Status SELESAI hanya boleh bila ada bukti uji nyata (output perintah atau uji browser). Jangan mengarang hash commit.
+
+**Terakhir diperbarui:** 2026-12-01 (B-12 manajemen akun real; cabang kerja `tahap-b`)
+
+---
+
+## 1. Tujuan Proyek
+
+1. Mengintegrasikan administrasi sekolah, guru, siswa, pembelajaran, penilaian, dan LMS dalam satu portal.
+2. Mengurangi pekerjaan administrasi manual guru.
+3. Satu database terpusat (PostgreSQL/Supabase) yang dikendalikan sekolah.
+4. Dapodik sebagai referensi awal data master (tahap awal: import XLSX/CSV), dengan histori dan rollback.
+5. Sistem aman, modular, dapat dikembangkan jangka panjang, dan dapat di-clone ke sekolah lain tanpa data pribadi.
+
+## 2. Keputusan Arsitektur Tetap
+
+Jangan diubah tanpa alasan teknis dan persetujuan pemilik.
+
+| Komponen | Keputusan |
+|---|---|
+| Database | PostgreSQL via Supabase (RLS wajib) |
+| Frontend | React + Vite + TypeScript + Tailwind |
+| Hosting awal | GitHub Pages (staging), HashRouter |
+| Integrasi Dapodik awal | Import XLSX/CSV. API/Web Service hanya setelah riset dan izin terverifikasi |
+| e-Rapor | Hanya format ekspor/impor resmi (tanpa akses DB atau endpoint tebakan) |
+| Login | Username/NIP/NIPD/NISN -> email internal; siswa tanpa Google |
+| Kunci data | UUID internal; NISN/NIK/NIP bukan primary key |
+| Kepemilikan | Akun, repo, dan Supabase di bawah kendali sekolah |
+| Orang tua | Tahap 11, setelah guru dan siswa stabil |
+
+## 3. Papan Progres (satu-satunya sumber status)
+
+Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh | [BERJALAN] sedang dikerjakan | [MENUNGGU] butuh keputusan | [BELUM] belum dimulai
+
+| Tahap | Nama | Status | Bukti / Catatan |
+|---|---|---|---|
+| 0 | Riset dan audit kebutuhan | [SELESAI] | `docs/riset/01..03`, `docs/AUDIT-KONSISTENSI-TAHAP1.md` |
+| 1 | Fondasi: DB inti, Auth, Role, RLS, Audit | [SELESAI] | 13 migrasi, 16 tabel, 33 policy, 34 fungsi; E2E 75 PASS / 0 FAIL |
+| 2 | Import Dapodik (file) | [SEBAGIAN] | Wizard 8 entitas, rollback 7 hari kalender, uji dummy. Online: 2 sesi import (44 guru). Import produksi penuh belum |
+| 2a | Deploy staging | [SEBAGIAN] | GitHub Pages aktif; login 5 akun via API OK; uji browser interaktif masih perlu dicatat |
+| 3 | Administrasi Guru (rombel, penugasan, presensi, jurnal, wali kelas) | [BERJALAN] | Lihat rincian 3.1 |
+| 4 | Perangkat Pembelajaran | [BELUM] | |
+| 5 | Bank Soal | [BELUM] | |
+| 6 | Asesmen dan Penilaian | [BELUM] | |
+| 7 | LMS | [BELUM] | |
+| 8 | Jurnal Siswa | [BELUM] | |
+| 9 | Integrasi e-Rapor dan Dapodik lanjutan | [MENUNGGU] | Hanya setelah kelayakan dan izin terverifikasi |
+| 10 | Email belajar dan Google Auth | [BELUM] | |
+| 11 | Portal Orang Tua | [BELUM] | |
+| 12 | AI dan otomatisasi | [BELUM] | Hasil AI harus ditinjau guru |
+
+### 3.1 Rincian Tahap 3 (pekerjaan aktif)
+
+| Butir | Status | Catatan |
+|---|---|---|
+| Login Guru dan Siswa di browser staging | [SEBAGIAN] | Login via API + `current_user_context` berhasil; uji browser interaktif belum dicatat |
+| Penurunan role `wali_kelas` dari `homeroom_classroom_ids` | [SEBAGIAN] | Ada di `AuthContext.tsx`; belum diuji dengan data wali kelas nyata |
+| Halaman Rombel: daftar, anggota, pencarian | [SEBAGIAN] | `RombelPage.tsx`; belum diuji dengan data |
+| CRUD rombel dan anggota | [SEBAGIAN] | Kode ada (commit `b53547d`); belum teruji, termasuk validasi unik dan error ramah |
+| Data rombel/mapel/pembelajaran online | [BELUM] | Dashboard online: Rombel 0, Mapel 0, Pembelajaran 0 |
+| UI penugasan guru (`/pembelajaran`) + wali kelas | [BELUM] | Kunci unik (semester, rombel, mapel, guru); satu wali kelas per rombel per semester |
+| Akun nyata per peran | [SEBAGIAN] | B-12 selesai: CRUD akun + 5 akun staging (superadmin, admin, operator, guru, siswa); generator massal tersedia tetapi belum dijalankan di staging |
+| Login Tahun Pelajaran & Semester | [SELESAI] | `login_period_options`, `PeriodContext`, localStorage, header; smoke test |
+| Profil akun & menu pengguna | [SELESAI] | Modal Profil, `/profil`, Ubah Tampilan (WIP), Info Aplikasi |
+| Generator akun Guru/Siswa | [SELESAI] | RPC `admin_generate_person_accounts`, maks 50/batch, E2E |
+| Modal Rombel & pagination | [SELESAI] | Wali kelas clickable, Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
+| Presensi, Jurnal mengajar | [BELUM] | Setelah penugasan stabil |
+
+## 4. Registri Teknis (perbarui setiap perubahan)
+
+**Migrasi (urut, aditif, idempoten):** `090000` enums; `090100` core reference; `090200` academic structure; `090300` identity/auth; `090400` import dan audit; `090500` helpers dan RLS; `090600` RPC auth; `090700` import_apply; `090800` import_rollback; `090900` security_overview; `091000` normalisasi login (trim); `100000` manajemen akun B-12; `100500` identitas sekolah; `110000` periode login, generator akun, wali kelas. Terpasang di online: semua 14.
+
+**Fungsi backend utama:** `resolve_login_identifier`, `current_user_context`, `import_apply`, `import_rollback`, `security_overview`, helper RLS (`is_homeroom_of`, `teaches_classroom`, dll), `admin_create_account` dkk. (guard `require_superadmin`), `login_period_options`, `admin_set_homeroom`, `admin_generate_person_accounts`, `slugify_username`.
+
+**Halaman:** Dashboard, Login (pilih TP/Semester), data referensi (`DataPage`/`dataConfigs.tsx`, pagination), `RombelPage.tsx` (modal wali/anggota/pembelajaran), Import Wizard dan Riwayat, `UsersPage.tsx` (tab, profil, generator), `ProfilePage.tsx`, Audit, Keamanan, Ubah Tampilan (WIP).
+
+**Sumber kebenaran wali kelas:** `teaching_assignments.is_homeroom` (dipakai RLS dan `current_user_context`).
+
+## 5. Masalah dan Risiko Terbuka
+
+| # | Masalah | Tindakan |
+|---|---|---|
+| 1 | E2E lokal belum dijalankan setelah migrasi `091000` | Pemilik menjalankan dengan Docker; kirim jumlah PASS/FAIL |
+| 2 | `main` (`1ed0533`) tertinggal dari `tahap-b`; merge memicu deploy | Merge hanya bila build lulus dan fitur teruji |
+| 3 | Auto-commit editor menghasilkan pesan tidak deskriptif (`A`, `c`, `Update ...`) | Pakai branch kerja; agen menulis pesan jelas |
+| 4 | Hapus rombel (`delete`) dapat berdampak ke anggota lewat cascade | Verifikasi perilaku FK; cegah hapus bila ada anggota/penugasan |
+| 5 | NISN dan anggota rombel di sumber belum lengkap | Minta ekspor ulang dan file Anggota Rombel |
+| 6 | Jendela rollback 7 hari kalender belum disetujui sekolah | Minta keputusan resmi |
+| 7 | Identitas login yang hanya beda spasi bisa bentrok di migrasi produksi | Cek duplikat sebelum `db push` produksi |
+| 8 | Bundle lebih dari 900 kB (xlsx) | Code-splitting (prioritas rendah) |
+| 9 | Akun uji `@staging.sekolah.local` harus dinonaktifkan sebelum produksi | Checklist produksi |
+
+## 6. Protokol Agen (wajib)
+
+**Awal sesi:** baca file ini, `git log -10`, `git status`; sebutkan tahap aktif dan butir berikutnya.
+
+**Siklus per fitur:** rencana singkat -> implementasi kecil -> `npm run typecheck` dan `npm run build` -> uji (E2E lokal/browser) -> perbarui `MASTERPLAN.md`, `PROJECT_STATUS.md`, `FEATURE_MATRIX.md`, `DATABASE_STATUS.md`, `CHANGELOG.md` -> commit dengan pesan jelas -> push ke branch kerja -> cek fitur sebelumnya tidak rusak.
+
+**Otomatis (tanpa menunggu persetujuan):** perubahan frontend, migrasi aditif ditulis sebagai berkas, commit dan push ke branch kerja, pembaruan dokumen.
+
+**Wajib minta persetujuan:** data sensitif (password, kunci, NIK, KK, alamat, kontak, orang tua); pembuatan akun nyata massal; reset password; perintah yang menghapus atau menimpa data; import data produksi; menerapkan migrasi ke database online; menjalankan `seed.sql` atau E2E terhadap online (jangan set `E2E_ALLOW_REMOTE=1`); merge ke `main` bila build atau uji gagal.
+
+**Keamanan tetap:** service role key tidak boleh ada di frontend, repo, atau log; RLS adalah sumber kebenaran dan setiap fitur tulis butuh policy serta uji peran tak berwenang; kredensial hanya di berkas gitignored; jangan commit `.env*` atau `.test-accounts.local`; jangan hapus data historis.
+
+**Format laporan:** tahap, pekerjaan, berkas diubah, tabel/fungsi, hasil uji (output nyata), masalah, risiko, keputusan untuk pemilik, langkah berikutnya. Status: BELUM DIMULAI / SEDANG DIKERJAKAN / SELESAI / PERLU PERBAIKAN / MENUNGGU PERSETUJUAN.
+
+## 7. Kriteria Selesai Tahap
+
+- **Tahap 1 dan 2 (penutupan):** E2E lokal lulus pasca-`091000`; login 4 peran lulus di browser staging; import produksi diuji di salinan.
+- **Tahap 3:** Guru dan Siswa login di browser; rombel terisi dengan anggota; penugasan guru dan wali kelas berfungsi; RLS terbukti (guru hanya kelasnya, siswa hanya dirinya); Operator mengelola lewat UI tanpa SQL.
+- **Tahap 4 dan seterusnya:** setiap tahap wajib punya tujuan, ruang lingkup, tabel, UI, hak akses, uji, dokumentasi, dan kriteria selesai yang ditulis di bagian ini sebelum dikerjakan.
+
+## 8. Checklist Menuju Produksi
+
+- [ ] Putuskan target Supabase (proyek sama atau baru; baru: ikuti `CLONE_GUIDE.md`)
+- [ ] E2E lokal lulus; login 4 peran lulus di browser
+- [ ] Nonaktifkan akun uji, hapus `.test-accounts.local`
+- [ ] Jangan jalankan `seed.sql` di produksi
+- [ ] Buat akun nyata dengan identitas tanpa spasi, password acak, wajib ganti password
+- [ ] Ganti label STAGING di workflow dan UI
+- [ ] Cadangan database dan prosedur restore teruji
+- [ ] Persetujuan sekolah: kebijakan rollback dan data pribadi
+
+## 9. Log Pembaruan
+
+| Tanggal | Perubahan | Oleh |
+|---|---|---|
+| 2026-12-01 | Dokumen dibuat dari audit repo: Tahap 0 selesai; Tahap 1-2 sebagian teruji; Tahap 3 berjalan di `tahap-b` | Asisten |
+| 2026-12-01 | B-12: manajemen akun real (RPC + UI), 13 migrasi, sekolah SMPN 2 Karawang Barat; E2E 75 PASS; 5 akun staging login OK | Asisten |
+| 2026-12-01 | B-15..B-18: periode login, profil/menu, generator akun, modal Rombel & pagination; 14 migrasi; E2E 93 PASS; smoke test browser | Asisten |

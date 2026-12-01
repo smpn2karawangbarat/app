@@ -3,20 +3,21 @@ import { Search } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { PageHeader, Spinner, EmptyState, Alert } from '../components/ui'
 
-interface Member {
+interface Student {
   id: string
   full_name: string
   nisd: string
   status: string
-  is_active: boolean
 }
+
 interface Classroom {
   id: string
   name: string
   grade_level: number
   parallel: string
   student_count: number
-  academic_year: { id: string; code: string } | null
+  academic_year: { id: string; code: string; school_id: string } | null
+  homeroom_teacher_name: string | null
 }
 
 export default function RombelPage() {
@@ -25,27 +26,32 @@ export default function RombelPage() {
   const [listError, setListError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<Classroom | null>(null)
-  const [members, setMembers] = useState<Member[]>([])
+  const [members, setMembers] = useState<Student[]>([])
   const [membersLoading, setMembersLoading] = useState(false)
   const [memberError, setMemberError] = useState<string | null>(null)
 
   useEffect(() => {
-    let cancelled = false
-    async function load() {
+    async function fetchClassrooms() {
       setLoading(true)
       setListError(null)
       const { data, error: err } = await supabase
         .from('classrooms')
-        .select('id, name, grade_level, parallel, student_count, academic_year:academic_years(id, code)')
+        .select(`
+          id,
+          name,
+          grade_level,
+          parallel,
+          student_count,
+          academic_years(id, code, school_id),
+          homeroom_teacher_name
+        `)
         .order('name')
         .limit(2000)
-      if (cancelled) return
       if (err) setListError(err.message)
       else setClassrooms((data ?? []) as unknown as Classroom[])
       setLoading(false)
     }
-    void load()
-    return () => { cancelled = true }
+    void fetchClassrooms()
   }, [])
 
   async function open(c: Classroom) {
@@ -59,14 +65,13 @@ export default function RombelPage() {
       .eq('is_active', true)
     if (err) { setMemberError(err.message); setMembers([]) }
     else {
-      const m = (data ?? []).map((r) => {
-        const row = r as unknown as { id: string; is_active: boolean; student: { full_name: string; nisd: string; status: string } | null }
+      const m = (data ?? []).map((r: any) => {
+        const student = r.student
         return {
-          id: row.id,
-          full_name: row.student?.full_name ?? '-',
-          nisd: row.student?.nisd ?? '-',
-          status: row.student?.status ?? '-',
-          is_active: row.is_active,
+          id: student?.id ?? '',
+          full_name: student?.full_name ?? '-',
+          nisd: student?.nisd ?? '-',
+          status: student?.status ?? '-',
         }
       })
       setMembers(m)
@@ -82,10 +87,153 @@ export default function RombelPage() {
     )
   }, [classrooms, query])
 
+  const [showCreate, setShowCreate] = useState(false)
+  const [newClass, setNewClass] = useState({ name: '', grade_level: 0, parallel: '', school_id: '' })
+
+  const handleCreate = async () => {
+    if (!newClass.name || !newClass.parallel || newClass.grade_level <= 0 || !newClass.school_id) {
+      setListError('Semua field wajib diisi')
+      return
+    }
+    const { error } = await supabase
+      .from('classrooms')
+      .insert({
+        name: newClass.name,
+        grade_level: newClass.grade_level,
+        parallel: newClass.parallel,
+        student_count: 0,
+        class_type: 'Kelas',
+        curriculum: 'Kurikulum SMP Merdeka',
+        academic_year_id: newClass.school_id,
+      })
+    if (error) setListError(error.message)
+    else {
+      setShowCreate(false)
+      setNewClass({ name: '', grade_level: 0, parallel: '', school_id: '' })
+      async function refresh() {
+        const { data, error: err } = await supabase
+          .from('classrooms')
+          .select(`
+            id,
+            name,
+            grade_level,
+            parallel,
+            student_count,
+            academic_years(id, code, school_id),
+            homeroom_teacher_name
+          `)
+          .order('name')
+          .limit(2000)
+        if (!err) setClassrooms((data ?? []) as unknown as Classroom[])
+      }
+      void refresh()
+    }
+  }
+
+  const handleUpdate = async (c: Classroom) => {
+    const { error } = await supabase
+      .from('classrooms')
+      .update({ name: c.name, grade_level: c.grade_level, parallel: c.parallel, student_count: c.student_count })
+      .eq('id', c.id)
+    if (error) setListError(error.message)
+    else setSelected(null)
+  }
+
+  const handleDelete = async (c: Classroom) => {
+    const { error } = await supabase.from('classrooms').delete().eq('id', c.id)
+    if (error) setListError(error.message)
+    else setSelected(null)
+  }
+
+  const addMember = async (nisd: string) => {
+    if (!selected) return
+    const { data: student, error: sErr } = await supabase
+      .from('students')
+      .select('id, full_name, status')
+      .eq('nisd', nisd)
+      .single()
+    if (sErr) { setMemberError('Siswa dengan NIPD ' + nisd + ' tidak ditemukan'); return }
+    const { data: classroom, error: cErr } = await supabase
+      .from('classrooms')
+      .select('id')
+      .eq('name', selected.name)
+      .single()
+    if (cErr) { setMemberError('Rombel tidak ditemukan'); return }
+    const { data: existing } = await supabase
+      .from('class_memberships')
+      .select('id')
+      .eq('student_id', student.id)
+      .eq('classroom_id', classroom.id)
+      .single()
+    if (existing) {
+      setMemberError('Siswa sudah menjadi anggota rombel ini')
+      return
+    }
+    const { error: mErr } = await supabase
+      .from('class_memberships')
+      .insert({
+        school_id: selected.academic_year?.school_id || null,
+        student_id: student.id,
+        classroom_id: classroom.id,
+        academic_year_id: selected.academic_year?.id || null,
+        is_active: true,
+      })
+    if (mErr) setMemberError(mErr.message)
+    else {
+      async function refresh() {
+        const { data, error: err } = await supabase
+          .from('classrooms')
+          .select(`
+            id,
+            name,
+            grade_level,
+            parallel,
+            student_count,
+            academic_years(id, code, school_id),
+            homeroom_teacher_name
+          `)
+          .order('name')
+          .limit(2000)
+        if (!err) setClassrooms((data ?? []) as unknown as Classroom[])
+      }
+      void refresh()
+    }
+  }
+
+  const handleRemoveMember = async (m: Student) => {
+    if (!selected) return
+    const { error } = await supabase
+      .from('class_memberships')
+      .delete()
+      .eq('student_id', m.id)
+      .eq('classroom_id', selected.id)
+    if (error) setMemberError(error.message)
+    else {
+      async function refresh() {
+        const { data, error: err } = await supabase
+          .from('classrooms')
+          .select(`
+            id,
+            name,
+            grade_level,
+            parallel,
+            student_count,
+            academic_years(id, code, school_id),
+            homeroom_teacher_name
+          `)
+          .order('name')
+          .limit(2000)
+        if (!err) setClassrooms((data ?? []) as unknown as Classroom[])
+      }
+      void refresh()
+    }
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader title="Rombel & Anggota" description="Klik rombel untuk melihat anggota (baca-saja)." />
       {listError && <Alert tone="error">{listError}</Alert>}
+      {memberError && <Alert tone="error">{memberError}</Alert>}
       <div className="relative max-w-sm">
         <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
         <input className="input pl-9" placeholder="Cari rombel..." value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -102,6 +250,8 @@ export default function RombelPage() {
                 <th className="px-3 py-2">Paralel</th>
                 <th className="px-3 py-2">TP</th>
                 <th className="px-3 py-2">Jml Siswa</th>
+                <th className="px-3 py-2">Wali Kelas</th>
+                <th className="px-3 py-2 action-btn">Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -112,6 +262,10 @@ export default function RombelPage() {
                   <td className="px-3 py-2">{c.parallel}</td>
                   <td className="px-3 py-2">{c.academic_year?.code ?? '-'}</td>
                   <td className="px-3 py-2">{c.student_count}</td>
+                  <td className="px-3 py-2">{c.homeroom_teacher_name ?? '-'}</td>
+                  <td className="px-3 py-2">
+                    <button className="text-xs text-slate-600 underline" onClick={() => void open(c)}>Lihat</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -125,27 +279,58 @@ export default function RombelPage() {
             <button className="text-xs text-slate-500" onClick={() => setSelected(null)}>Tutup</button>
           </div>
           {memberError && <Alert tone="error">{memberError}</Alert>}
-          {membersLoading ? <Spinner /> : members.length === 0 ? (
-            <EmptyState title="Belum ada anggota" description="Impor Anggota Rombel terlebih dahulu." />
-          ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-slate-50 text-left">
-                  <th className="px-3 py-2">Nama</th>
-                  <th className="px-3 py-2">NIPD</th>
-                  <th className="px-3 py-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map((m) => (
-                  <tr key={m.id} className="border-b">
-                    <td className="px-3 py-2">{m.full_name}</td>
-                    <td className="px-3 py-2">{m.nisd}</td>
-                    <td className="px-3 py-2">{m.status}</td>
+          <div className="flex gap-2">
+            {selected.homeroom_teacher_name ? (
+              <div className="text-sm text-slate-500">
+                Wali Kelas: {selected.homeroom_teacher_name}
+              </div>
+            ) : (
+              <div className="text-sm text-slate-500">
+                Wali Kelas: Belum diketapkan
+              </div>
+            )}
+          </div>
+          <div>
+            {membersLoading ? <Spinner /> : members.length === 0 ? (
+              <EmptyState title="Belum ada anggota" description="Impor Anggota Rombel terlebih dahulu." />
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-slate-50 text-left">
+                    <th className="px-3 py-2">Nama</th>
+                    <th className="px-3 py-2">NIPD</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {members.map((m) => (
+                    <tr key={m.id} className="border-b">
+                      <td className="px-3 py-2">{m.full_name}</td>
+                      <td className="px-3 py-2">{m.nisd}</td>
+                      <td className="px-3 py-2">{m.status}</td>
+                      <td className="px-3 py-2">
+                        <button className="text-xs text-brand-600 underline" onClick={() => handleRemoveMember(m)}>Keluar</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+          <div className="mt-3">
+            <input className="input w-full" placeholder="NIPD siswa" defaultValue="" />
+            <button className="btn btn-sm btn-primary mt-1" onClick={() => alert('Fitur penambahan anggota akan segera hadir')}>Tambah Anggota</button>
+          </div>
+          {showCreate && (
+            <div className="mt-3">
+              <input className="input" placeholder="Nama rombel" defaultValue={newClass.name} onChange={(e) => setNewClass(prev => ({ ...prev, name: e.target.value }))} />
+              <input className="input" placeholder="Tingkat" type="number" defaultValue={String(newClass.grade_level)} onChange={(e) => setNewClass(prev => ({ ...prev, grade_level: Number(e.target.value) }))} />
+              <input className="input" placeholder="Paralel" defaultValue={newClass.parallel} onChange={(e) => setNewClass(prev => ({ ...prev, parallel: e.target.value }))} />
+              <input className="input" placeholder="School ID" defaultValue={newClass.school_id} onChange={(e) => setNewClass(prev => ({ ...prev, school_id: e.target.value }))} />
+              <button className="btn btn-sm btn-primary mt-1" onClick={handleCreate}>Buat Rombel</button>
+              <button className="btn btn-sm btn-ghost mt-1" onClick={() => setShowCreate(false)}>Batal</button>
+            </div>
           )}
         </div>
       )}

@@ -30,6 +30,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
 - Mode gelap masih **versi awal**; beberapa komponen pihak ketiga/tabel kompleks akan
   disempurnakan pada tahap berikutnya.
 - Preferensi bersifat per perangkat/browser, bukan pengaturan sekolah.
+- Data staging: **30 struktur rombel** (7.A–9.J, 2026/2027) dibuat agar halaman Rombel dapat
+  dicoba; wali/anggota/pembelajaran belum diisi karena menunggu sumber resmi.
 
 ## [0.4.0] - 2026-12-01 - Tahap B: Periode Login, Generator Akun, Modal Rombel, Pagination
 

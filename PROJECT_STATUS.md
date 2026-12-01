@@ -212,3 +212,7 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   ganti wali kelas, modal Anggota Rombel, modal Pembelajaran, pagination, dan menu pengguna.
 - Migrasi `20261201110000_accounts_periods_homeroom.sql` menambahkan opsi periode login,
   generator akun, dan penetapan wali kelas; belum dijalankan massal di staging.
+- Staging kini memiliki **30 struktur rombel** (7.A–9.J, 2026/2027). Wali kelas, anggota, dan
+  pembelajaran belum diisi karena menunggu sumber resmi (Anggota Rombel/Pembelajaran).
+- **Ubah Tampilan** (aksen, ukuran teks, kerapatan, mode gelap versi awal) tersedia di
+  `/pengaturan/tampilan`; preferensi per perangkat.

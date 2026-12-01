@@ -4,6 +4,32 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.10.0] - 2026-12-02 - LJO Fase D: Hasil Guru/Walas & PH/PTS Guru
+
+### Ditambahkan
+- **Halaman Hasil Penilaian** (`/akademik/hasil`):
+  - Filter kegiatan, mapel, kelas, pencarian; rekap jumlah siswa, sudah kirim, rata-rata.
+  - Tabel status per siswa/mapel: benar, nilai, maksimal, waktu kirim.
+  - Copy/Excel/PDF/Print.
+- **Akses hasil berjenjang**:
+  - Admin/Operator/Kepala Sekolah: semua.
+  - Guru: hanya mapel/kelas yang diampu (`assessment_results_rows` + RLS).
+  - Walas: semua mapel kelasnya.
+  - Siswa: hasil dirinya sendiri.
+- **Guru membuat PH/PTS**:
+  - Form Kegiatan Penilaian menyesuaikan peran: guru hanya PTS/PH, scope kelas terkunci,
+    kelas dibatasi yang diampu.
+  - Guru dapat menambah jadwal mapel, generate peserta, dan menghapus PH/PTS kelasnya.
+  - Guru **tidak** dapat membuat PSAS/PSAT, kegiatan sekolah, atau PTS kelas lain.
+- **RPC/helper baru**: `can_manage_assessment_event`, `assessment_results_rows`.
+
+### Diuji
+- `npm run typecheck` dan `npm run build`: LULUS.
+- `node scripts/test-e2e.mjs`: **160 PASS / 0 FAIL** (bagian 12: guru buat PTS, jadwal,
+  generate peserta, hasil guru/admin/siswa, tolak kegiatan sekolah/kelas lain).
+- Smoke test browser guru: form hanya PTS/PH, scope terkunci, kelas 7.A/7.B.
+- Migrasi total: **27**; tabel **29**; policy **56**; fungsi public **86**.
+
 ## [0.9.1] - 2026-12-02 - Perketat Akses LJO
 
 ### Diperbaiki

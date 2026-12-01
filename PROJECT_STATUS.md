@@ -3,7 +3,7 @@
 **Proyek:** SIM Sekolah (WebApp Digitalisasi Sekolah)
 **Sekolah percontohan:** SMPN 2 Karawang Barat
 **Tanggal status:** 2026-12-02
-**Tahap:** Tahap 1 & 2 selesai; Tahap B (CRUD Data Referensi + Akun) — **BERJALAN**, Fase A + LJO Fase B–C DONE
+**Tahap:** Tahap 1 & 2 selesai; Tahap B (CRUD Data Referensi + Akun) — **BERJALAN**, Fase A + LJO Fase B–D DONE
 **Status keseluruhan:** **STAGING / UJI COBA TERBATAS** — database online, hosting GitHub Pages, dan akun nyata Admin/Operator/Guru/Siswa sudah aktif. Import data produksi tetap menunggu persetujuan.
 
 ---
@@ -212,7 +212,7 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-27 Monitoring Pengguna | DONE | `user_presence` + `user_login_events`; heartbeat Layout saat pindah menu & 60 detik; halaman `/sistem/monitoring`; Admin/Operator/Kepsek semua, Guru/Walas sesuai tugas |
 | B-28 LJO Fase B: Kegiatan Penilaian admin | DONE | Tabel `assessment_events/subjects/answer_keys/participants`; halaman `/akademik/penilaian`; jadwal mapel + kunci admin-only; generate/impor No. Peserta; ruang/kursi/kehadiran; kartu peserta; E2E 132 PASS |
 | B-29 LJO Fase C: Lembar Jawaban siswa | DONE | `/ljo`: 40 soal/4 halaman, simpan draf, review + peringatan, submit sekali, skor otomatis, read-only, rekap, kartu digital, esai/survey, susulan; E2E 148 PASS. Fase D (hasil Guru/Walas) belum |
-| B-30 LJO Fase D: Hasil Guru/Walas + PH/PTS guru | TODO | Filter hasil per mapel/kelas, rekap, export; guru membuat PH/PTS kelasnya |
+| B-30 LJO Fase D: Hasil Guru/Walas + PH/PTS guru | DONE | `/akademik/hasil`; hasil terfilter per peran; filter mapel/kelas, rekap rata-rata, Copy/Excel/PDF/Print; guru dapat membuat/mengelola PTS/PH kelasnya; E2E 160 PASS |
 | B-17 Generator akun Guru/Siswa | DONE | RPC `admin_generate_person_accounts`; maks 50/batch; E2E; belum massal staging |
 | B-18 Modal Rombel + pagination | DONE | Wali kelas clickable (`admin_set_homeroom`), Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
 
@@ -253,11 +253,11 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   Cohort foto terverifikasi: kelas 7 = `2627`, kelas 8 = `2526`, kelas 9 = `2425`.
   Tahun pelajaran 2026/2027 dikoreksi menjadi `2026-07-01` s/d `2027-06-30`
   (sebelumnya `2027-07-01` sehingga cohort salah menjadi `2728`).
-- **Uji terakhir: 149 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
-- **Fase C LJO selesai**: siswa dapat memilih mapel aktif, mengerjakan 4 halaman, simpan draf,
-  review, submit sekali, melihat nilai read-only, rekap, kartu digital, esai/survey; Admin/
-  Walas/Guru dapat membuka susulan. Migrasi `20261202170000`; 82 fungsi public.
-- **Fase D belum**: halaman hasil lengkap untuk Guru/Walas dan pembuatan PH/PTS oleh guru.
+- **Uji terakhir: 160 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Fase D LJO selesai**: halaman **Hasil Penilaian** (`/akademik/hasil`) untuk Admin/
+  Operator/Kepsek, Guru (mapel/kelas diampu), Walas (semua mapel kelasnya); filter
+  mapel/kelas, rekap rata-rata, export; guru dapat membuat/mengelola PTS/PH kelasnya.
+  Migrasi `20261202190000`; 86 fungsi public.
 - **LJO (Kegiatan Penilaian)** Fase B selesai dan teruji; Fase C–D (LJO siswa, hasil
   guru/walas, PH/PTS oleh guru) belum diimplementasikan.
 - Data ruang staging masih 0; Admin perlu mengisi nama/kapasitas ruang nyata.

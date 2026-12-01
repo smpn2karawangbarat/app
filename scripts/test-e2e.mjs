@@ -1201,16 +1201,15 @@ async function main() {
       const guruEvent = await guru.rpc('assessment_event_save', {
         p_id: null,
         p_payload: {
-          type: 'PH',
-          scope: 'KELAS',
-          title: `PH Ilegal ${Date.now()}`,
+          type: 'PSAS',
+          scope: 'SEKOLAH',
+          title: `PSAS Ilegal ${Date.now()}`,
           academic_year_id: activeYear.id,
           semester_id: activeSemester.id,
-          classroom_id: CLASS_7A,
           status: 'draft',
         },
       })
-      check('Guru tidak dapat membuat kegiatan (wajib Admin/Operator)', Boolean(guruEvent.error), guruEvent.error?.message)
+      check('Guru tidak dapat membuat kegiatan sekolah (wajib Admin/Operator)', Boolean(guruEvent.error), guruEvent.error?.message)
 
       if (assessmentEventId) {
         const starts = new Date(Date.now() + 60 * 60 * 1000)
@@ -1524,6 +1523,164 @@ async function main() {
     if (ljoEventId) await admin.from('assessment_events').delete().eq('id', ljoEventId)
     if (makeupEventId) await admin.from('assessment_events').delete().eq('id', makeupEventId)
     check('LJO: kegiatan uji dibersihkan', true)
+  }
+
+  /* ------------------------------------------------------------------ */
+  section('12. LJO Fase D: hasil Guru/Walas + PH/PTS oleh guru')
+
+  let teacherEventId = null
+  try {
+    if (activeYear && activeSemester) {
+      const guruCtx = await guru.rpc('current_user_context')
+      const teacherId = guruCtx.data?.teacher_id
+      const { data: assignment } = teacherId
+        ? await admin
+            .from('teaching_assignments')
+            .select('classroom_id,subject_id')
+            .eq('teacher_id', teacherId)
+            .eq('classroom_id', CLASS_7A)
+            .limit(1)
+            .maybeSingle()
+        : { data: null }
+      check(
+        'Fase D: guru memiliki penugasan kelas/mapel',
+        Boolean(teacherId && assignment?.classroom_id && assignment?.subject_id),
+        JSON.stringify({ teacherId, assignment }),
+      )
+
+      if (teacherId && assignment?.classroom_id && assignment?.subject_id) {
+        const teacherEvent = await guru.rpc('assessment_event_save', {
+          p_id: null,
+          p_payload: {
+            type: 'PTS',
+            scope: 'KELAS',
+            title: `PTS Guru E2E ${Date.now()}`,
+            academic_year_id: activeYear.id,
+            semester_id: activeSemester.id,
+            classroom_id: assignment.classroom_id,
+            start_date: new Date().toISOString().slice(0, 10),
+            end_date: new Date().toISOString().slice(0, 10),
+            status: 'active',
+          },
+        })
+        teacherEventId = teacherEvent.data ?? null
+        check('Fase D: guru dapat membuat PTS kelasnya', Boolean(teacherEventId), teacherEvent.error?.message)
+
+        if (teacherEventId) {
+          const teacherSubject = await guru.rpc('assessment_subject_save', {
+            p_id: null,
+            p_payload: {
+              event_id: teacherEventId,
+              subject_id: assignment.subject_id,
+              starts_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+              ends_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+              question_count: 10,
+              per_page: 5,
+              max_score: 100,
+              answer_key: 'A,A,A,A,A,A,A,A,A,A',
+              key_mode: 'delimiter',
+            },
+          })
+          check('Fase D: guru dapat menambah jadwal mapel', Boolean(teacherSubject.data), teacherSubject.error?.message)
+
+          const generate = await guru.rpc('assessment_generate_participants', {
+            p_event_id: teacherEventId,
+            p_prefix: 'PTS-GURU',
+          })
+          check(
+            'Fase D: guru dapat generate peserta kelasnya',
+            generate.data?.ok === true && generate.data?.inserted >= 1,
+            JSON.stringify(generate.error ?? generate.data),
+          )
+
+          const overview = await guru.rpc('assessment_event_overview', {
+            p_academic_year_id: activeYear.id,
+            p_semester_id: activeSemester.id,
+          })
+          const teacherListed = (overview.data ?? []).find((e) => e.id === teacherEventId)
+          check(
+            'Fase D: kegiatan guru muncul + dapat dikelola',
+            Boolean(teacherListed?.can_manage),
+            JSON.stringify(overview.error ?? teacherListed),
+          )
+
+          const resultsGuru = await guru.rpc('assessment_results_rows', {
+            p_event_id: teacherEventId,
+            p_subject_id: null,
+            p_classroom_id: null,
+          })
+          check(
+            'Fase D: guru melihat hasil kelas/mapelnya',
+            !resultsGuru.error && (resultsGuru.data ?? []).length >= 1,
+            JSON.stringify(resultsGuru.error ?? (resultsGuru.data ?? []).length),
+          )
+
+          const resultsAdmin = await admin.rpc('assessment_results_rows', {
+            p_event_id: teacherEventId,
+            p_subject_id: null,
+            p_classroom_id: null,
+          })
+          check(
+            'Fase D: admin melihat hasil kegiatan guru',
+            !resultsAdmin.error && (resultsAdmin.data ?? []).length >= 1,
+            JSON.stringify(resultsAdmin.error ?? (resultsAdmin.data ?? []).length),
+          )
+
+          const resultsStudent = await siswa.rpc('assessment_results_rows', {
+            p_event_id: teacherEventId,
+            p_subject_id: null,
+            p_classroom_id: null,
+          })
+          const studentCtx = await siswa.rpc('current_user_context')
+          const ownRows = (resultsStudent.data ?? []).filter(
+            (r) => r.student_id === studentCtx.data?.student_id,
+          )
+          check(
+            'Fase D: siswa hanya melihat hasil dirinya',
+            !resultsStudent.error && (resultsStudent.data ?? []).length === 1 && ownRows.length === 1,
+            JSON.stringify(resultsStudent.error ?? (resultsStudent.data ?? []).length),
+          )
+
+          const illegalSchool = await guru.rpc('assessment_event_save', {
+            p_id: null,
+            p_payload: {
+              type: 'PSAS',
+              scope: 'SEKOLAH',
+              title: `PSAS Ilegal Guru ${Date.now()}`,
+              academic_year_id: activeYear.id,
+              semester_id: activeSemester.id,
+              status: 'draft',
+            },
+          })
+          check(
+            'Fase D: guru tidak dapat membuat kegiatan sekolah',
+            Boolean(illegalSchool.error),
+            illegalSchool.error?.message,
+          )
+
+          const illegalClass = await guru.rpc('assessment_event_save', {
+            p_id: null,
+            p_payload: {
+              type: 'PTS',
+              scope: 'KELAS',
+              title: `PTS Kelas Lain ${Date.now()}`,
+              academic_year_id: activeYear.id,
+              semester_id: activeSemester.id,
+              classroom_id: CLASS_7A === assignment.classroom_id ? '44444444-0000-0000-0000-000000000003' : CLASS_7A,
+              status: 'draft',
+            },
+          })
+          check(
+            'Fase D: guru tidak dapat membuat PTS kelas lain',
+            Boolean(illegalClass.error),
+            illegalClass.error?.message,
+          )
+        }
+      }
+    }
+  } finally {
+    if (teacherEventId) await admin.from('assessment_events').delete().eq('id', teacherEventId)
+    check('Fase D: kegiatan uji dibersihkan', true)
   }
 
   /* ------------------------------------------------------------------ */

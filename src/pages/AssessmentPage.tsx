@@ -43,6 +43,8 @@ interface EventRow {
   subject_count: number
   participant_count: number
   present_count: number
+  created_by: string | null
+  can_manage: boolean
   created_at: string
 }
 
@@ -174,6 +176,8 @@ export default function AssessmentPage() {
   } = usePeriod()
   const roles = context?.roles?.length ? context.roles : context ? [context.primary_role] : []
   const isAdmin = roles.some((r) => ['superadmin', 'operator'].includes(r))
+  const isTeacher = roles.some((r) => ['guru', 'wali_kelas'].includes(r))
+  const canCreate = isAdmin || isTeacher
   const canMakeup = roles.some((r) =>
     ['superadmin', 'operator', 'guru', 'wali_kelas'].includes(r),
   )
@@ -185,6 +189,7 @@ export default function AssessmentPage() {
   const [subjects, setSubjects] = useState<SubjectOption[]>([])
   const [classrooms, setClassrooms] = useState<ClassroomOption[]>([])
   const [rooms, setRooms] = useState<RoomOption[]>([])
+  const [taughtClassIds, setTaughtClassIds] = useState<string[]>([])
   const [subjectRows, setSubjectRows] = useState<SubjectRow[]>([])
   const [cards, setCards] = useState<CardRow[]>([])
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
@@ -253,6 +258,27 @@ export default function AssessmentPage() {
   }, [])
 
   useEffect(() => {
+    if (!context?.teacher_id || isAdmin) {
+      setTaughtClassIds([])
+      return
+    }
+    void (async () => {
+      try {
+        const rows = await fetchAllRows<{ classroom_id: string }>(
+          'teaching_assignments',
+          'classroom_id',
+          { filter: (q) => q.eq('teacher_id', context.teacher_id) },
+        )
+        setTaughtClassIds(
+          Array.from(new Set(rows.map((r) => r.classroom_id))).filter(Boolean),
+        )
+      } catch {
+        setTaughtClassIds([])
+      }
+    })()
+  }, [context?.teacher_id, isAdmin])
+
+  useEffect(() => {
     void loadEvents()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterYear, filterSemester])
@@ -286,6 +312,10 @@ export default function AssessmentPage() {
   const currentEvent = useMemo(
     () => events.find((e) => e.id === eventId) ?? null,
     [events, eventId],
+  )
+  const canManageCurrent = isAdmin || Boolean(currentEvent?.can_manage)
+  const allowedClassIds = Array.from(
+    new Set([...taughtClassIds, ...(context?.homeroom_classroom_ids ?? [])]),
   )
 
   const filtered = useMemo(() => {
@@ -522,7 +552,7 @@ export default function AssessmentPage() {
               <button className="btn-secondary" onClick={() => setParams({})}>
                 <ArrowLeft className="h-4 w-4" /> Daftar Kegiatan
               </button>
-              {isAdmin && (
+              {canManageCurrent && (
                 <button className="btn-secondary" onClick={() => openEditEvent(currentEvent)}>
                   <Pencil className="h-4 w-4" /> Edit Kegiatan
                 </button>
@@ -589,7 +619,7 @@ export default function AssessmentPage() {
               <p className="text-sm text-slate-500">
                 Kunci jawaban disimpan terpisah dan tidak pernah dikirim ke siswa.
               </p>
-              {isAdmin && (
+              {canManageCurrent && (
                 <button
                   className="btn-primary"
                   onClick={() => {
@@ -623,7 +653,7 @@ export default function AssessmentPage() {
                         <th className="th">Skor</th>
                         <th className="th">Esai</th>
                         <th className="th">Kunci</th>
-                        {isAdmin && <th className="th text-right">Aksi</th>}
+                        {canManageCurrent && <th className="th text-right">Aksi</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -646,7 +676,7 @@ export default function AssessmentPage() {
                           <td className="td">
                             {s.key_set ? <Badge tone="green">Terisi</Badge> : <Badge tone="amber">Belum</Badge>}
                           </td>
-                          {isAdmin && (
+                          {canManageCurrent && (
                             <td className="td text-right">
                               <button
                                 className="btn-secondary !px-2 !py-1 text-xs"
@@ -680,6 +710,7 @@ export default function AssessmentPage() {
             rooms={rooms}
             subjects={subjectRows}
             isAdmin={isAdmin}
+            canGenerate={canManageCurrent}
             canMakeup={canMakeup && Boolean(currentEvent)}
             onGenerate={() => {
               setFormError(null)
@@ -712,6 +743,8 @@ export default function AssessmentPage() {
             classrooms={classrooms}
             defaultYearId={filterYear || selectedAcademicYearId || ''}
             defaultSemesterId={filterSemester || selectedSemesterId || ''}
+            isAdmin={isAdmin}
+            allowedClassIds={allowedClassIds}
             busy={busy}
             error={formError}
             onClose={() => setEventFormOpen(false)}
@@ -766,7 +799,7 @@ export default function AssessmentPage() {
         title="Kegiatan Penilaian"
         description="Kelola PSAS, PSAT, PTS, PH, dan penilaian lain: jadwal mapel, jumlah soal, kunci jawaban, peserta, nomor peserta, ruang, dan kartu peserta."
         actions={
-          isAdmin ? (
+          canCreate ? (
             <button className="btn-primary" onClick={openCreateEvent}>
               <Plus className="h-4 w-4" /> Buat Kegiatan
             </button>
@@ -862,7 +895,7 @@ export default function AssessmentPage() {
         <EmptyState
           icon={<ClipboardList className="h-5 w-5" />}
           title="Belum ada kegiatan penilaian"
-          description="Buat kegiatan PSAS/PSAT/PTS/PH lalu tambahkan jadwal mapel dan peserta."
+          description="Admin/Operator dapat membuat PSAS/PSAT/PTS/PH; Guru dapat membuat PH/PTS untuk kelasnya."
         />
       ) : (
         <div className="card overflow-hidden">
@@ -914,7 +947,7 @@ export default function AssessmentPage() {
                       >
                         Kelola
                       </button>
-                      {isAdmin && (
+                      {(isAdmin || e.can_manage) && (
                         <>
                           <button
                             className="btn-secondary ml-1 !px-2 !py-1 text-xs"
@@ -955,6 +988,8 @@ export default function AssessmentPage() {
           classrooms={classrooms}
           defaultYearId={filterYear || selectedAcademicYearId || ''}
           defaultSemesterId={filterSemester || selectedSemesterId || ''}
+          isAdmin={isAdmin}
+          allowedClassIds={allowedClassIds}
           busy={busy}
           error={formError}
           onClose={() => setEventFormOpen(false)}
@@ -1257,6 +1292,8 @@ function EventFormModal({
   classrooms,
   defaultYearId,
   defaultSemesterId,
+  isAdmin,
+  allowedClassIds,
   busy,
   error,
   onClose,
@@ -1268,14 +1305,16 @@ function EventFormModal({
   classrooms: ClassroomOption[]
   defaultYearId: string
   defaultSemesterId: string
+  isAdmin: boolean
+  allowedClassIds: string[]
   busy: boolean
   error: string | null
   onClose: () => void
   onSave: (payload: Record<string, unknown>) => Promise<void>
 }) {
   const [form, setForm] = useState({
-    type: editing?.type ?? 'PSAS',
-    scope: editing?.scope ?? 'SEKOLAH',
+    type: editing?.type ?? (isAdmin ? 'PSAS' : 'PTS'),
+    scope: editing?.scope ?? (isAdmin ? 'SEKOLAH' : 'KELAS'),
     title: editing?.title ?? '',
     description: editing?.description ?? '',
     academic_year_id: editing?.academic_year_id ?? defaultYearId,
@@ -1288,7 +1327,14 @@ function EventFormModal({
   const [localError, setLocalError] = useState<string | null>(null)
 
   const yearSemesters = semesters.filter((s) => s.academic_year_id === form.academic_year_id)
-  const yearClassrooms = classrooms.filter((c) => c.academic_year_id === form.academic_year_id)
+  const yearClassrooms = classrooms.filter(
+    (c) =>
+      c.academic_year_id === form.academic_year_id &&
+      (isAdmin || allowedClassIds.includes(c.id)),
+  )
+  const typeOptions = isAdmin
+    ? (Object.keys(TYPE_LABELS) as EventType[])
+    : (['PTS', 'PH'] as EventType[])
 
   async function submit() {
     setLocalError(null)
@@ -1336,8 +1382,8 @@ function EventFormModal({
               value={form.type}
               onChange={(e) => setForm({ ...form, type: e.target.value as EventType })}
             >
-              {Object.entries(TYPE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
+              {typeOptions.map((k) => (
+                <option key={k} value={k}>{TYPE_LABELS[k]}</option>
               ))}
             </select>
           </div>
@@ -1348,10 +1394,16 @@ function EventFormModal({
               className="input"
               value={form.scope}
               onChange={(e) => setForm({ ...form, scope: e.target.value as 'SEKOLAH' | 'KELAS' })}
+              disabled={!isAdmin}
             >
               <option value="SEKOLAH">Semua siswa (PSAS/PSAT)</option>
               <option value="KELAS">Satu kelas (PH/PTS)</option>
             </select>
+            {!isAdmin && (
+              <p className="mt-1 text-[11px] text-slate-400">
+                Guru hanya dapat membuat PH/PTS untuk kelas yang diampu.
+              </p>
+            )}
           </div>
         </div>
         <div>
@@ -1482,6 +1534,7 @@ function ParticipantsTab({
   rooms,
   subjects,
   isAdmin,
+  canGenerate,
   canMakeup,
   onGenerate,
   onImport,
@@ -1492,6 +1545,7 @@ function ParticipantsTab({
   rooms: RoomOption[]
   subjects: SubjectRow[]
   isAdmin: boolean
+  canGenerate: boolean
   canMakeup: boolean
   onGenerate: () => void
   onImport: () => void
@@ -1526,14 +1580,16 @@ function ParticipantsTab({
             placeholder="Cari nama / NIPD / no peserta…"
           />
         </div>
-        {isAdmin && (
+        {canGenerate && (
           <div className="flex flex-wrap gap-2">
             <button className="btn-secondary" onClick={onGenerate}>
               <UserPlus className="h-4 w-4" /> Generate Peserta
             </button>
-            <button className="btn-secondary" onClick={onImport}>
-              <Upload className="h-4 w-4" /> Impor No. Peserta
-            </button>
+            {isAdmin && (
+              <button className="btn-secondary" onClick={onImport}>
+                <Upload className="h-4 w-4" /> Impor No. Peserta
+              </button>
+            )}
           </div>
         )}
       </div>

@@ -91,7 +91,7 @@
 
 | Modul | Status | Peran | Rute | Catatan |
 |---|---|---|---|---|
-| Penilaian / LJO | ✅ | Admin/Operator (tulis); Kepala Sekolah (baca); Siswa (kerjakan) | `/akademik/penilaian`, `/ljo` | `assessment_*` | Fase B admin + Fase C siswa; Fase D hasil Guru/Walas belum |
+| Penilaian / LJO | ✅ | Admin/Operator (tulis); Kepala Sekolah (baca); Guru/Walas (hasil + PH/PTS); Siswa (kerjakan) | `/akademik/penilaian`, `/akademik/hasil`, `/ljo` | `assessment_*` | Fase B–D selesai |
 | Jurnal Mengajar | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/jurnal` | — |
 | Presensi | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/presensi` | — |
 | CBT / Ujian | ⏸️ | Staf, Guru | `/akademik/cbt` | Digabung ke rencana LJO (**Kegiatan Penilaian**) |
@@ -121,6 +121,8 @@
 | Monitoring Pengguna | ✅ | ✅ | ✅ | ✅ terbatas | ✅ terbatas | 🚫 |
 | Kegiatan Penilaian | ✅ | ✅ | ✅ baca | ✅ baca | ✅ baca | 🚫 |
 | LJO | 🚫 | 🚫 | 🚫 | 🚫 | 🚫 | ✅ |
+| Hasil Penilaian | ✅ | ✅ | ✅ | ✅ terbatas | ✅ kelasnya | 🚫 |
+| PH/PTS oleh guru | ✅ | ✅ | 🚫 | ✅ kelasnya | ✅ kelasnya | 🚫 |
 | Ruang | ✅ | ✅ | ✅ baca | ✅ baca | ✅ baca | 🚫 |
 | Foto Profil | ✅ | ✅ | ✅ baca | ✅ baca | ✅ tulis kelasnya | ✅ baca diri |
 | Audit Log | ✅ | 🚫 | ✅ | 🚫 | 🚫 | 🚫 |
@@ -144,6 +146,8 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 | Kegiatan Penilaian | `src/pages/AssessmentPage.tsx` | `assessment_events`, `assessment_subjects`, `assessment_answer_keys`, `assessment_participants`, `rooms` | `assessment_event_save/delete/overview`, `assessment_subject_save/delete/list`, `assessment_generate_participants`, `assessment_import_participant_numbers`, `assessment_participant_cards` |
 | LJO siswa | `src/pages/LjoPage.tsx` | `assessment_participants`, `assessment_subjects`, `assessment_answers`, `assessment_answer_keys`, `assessment_makeups` | `ljo_student_overview`, `ljo_get_paper`, `ljo_save_answers`, `ljo_submit`, `ljo_results` |
 | Susulan LJO | `src/pages/AssessmentPage.tsx` | `assessment_makeups` | `ljo_open_makeup` |
+| Hasil Penilaian | `src/pages/AssessmentResultsPage.tsx` | `assessment_answers`, `assessment_participants`, `assessment_subjects`, `teaching_assignments` | `assessment_results_rows` |
+| PH/PTS guru | `src/pages/AssessmentPage.tsx` | `assessment_events`, `assessment_subjects`, `assessment_participants` | `assessment_event_save`, `assessment_subject_save`, `assessment_generate_participants`, `can_manage_assessment_event` |
 | Pembelajaran | `src/pages/PembelajaranPage.tsx` | `teaching_assignments`, `classrooms`, `subjects`, `teachers` | helper RLS |
 | Mata Pelajaran | `src/pages/MapelPage.tsx` | `subjects` | helper RLS |
 | Import | `src/pages/import/ImportWizard.tsx`, `src/lib/import-parser.ts`, `src/lib/import-config.ts` | semua entitas | `import_apply` |
@@ -183,9 +187,8 @@ Fitur berikut diverifikasi pada URL online:
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Catatan rilis:** rilis **0.9.0 (Tahap B — LJO Fase C)** menambahkan menu **LJO** untuk
-siswa: pilih mapel aktif, 40 soal/4 halaman, simpan draf, review, submit sekali, skor otomatis,
-read-only, rekap, kartu digital, esai/survey, dan susulan. Rilis 0.8.0 sebelumnya menambahkan
-Kegiatan Penilaian (Fase B); 0.7.0 menambahkan Ruang, Foto Profil, dan Monitoring Pengguna.
-Skema online: **26 migrasi, 29 tabel, 56 policy, 84 fungsi**. **Fase D** (hasil Guru/Walas
-dan PH/PTS oleh guru) belum dikerjakan.
+**Catatan rilis:** rilis **0.10.0 (Tahap B — LJO Fase D)** menambahkan halaman **Hasil
+Penilaian** untuk Admin/Operator/Kepsek, Guru (mapel/kelas diampu), dan Walas (semua mapel
+kelasnya), filter mapel/kelas, rekap, export, serta pembuatan **PTS/PH** oleh guru untuk
+kelasnya. Rilis 0.9.x menambahkan LJO siswa; 0.8.0 Kegiatan Penilaian; 0.7.0 Ruang/Foto/
+Monitoring. Skema online: **27 migrasi, 29 tabel, 56 policy, 86 fungsi**.

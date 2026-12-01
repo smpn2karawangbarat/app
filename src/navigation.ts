@@ -8,6 +8,7 @@ import {
   DoorOpen,
   BookOpen,
   ClipboardList,
+  Mail,
   Upload,
   History,
   PenLine,
@@ -70,6 +71,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Rombel & Anggota', to: '/rombel', icon: DoorOpen, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Mata Pelajaran', to: '/mapel', icon: BookOpen, status: 'ready', roles: STAFF },
       { label: 'Pembelajaran', to: '/pembelajaran', icon: ClipboardList, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
+      { label: 'Email Belajar', to: '/email-belajar', icon: Mail, status: 'ready', roles: ADMIN },
     ],
   },
   {
@@ -97,7 +99,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Kesiswaan',
     icon: Trophy,
     items: [
-      { label: 'Ekstrakurikuler', to: '/kesiswaan/ekskul', icon: Sparkles, status: 'wip', roles: STAFF },
+      { label: 'Ekstrakurikuler', to: '/kesiswaan/ekskul', icon: Sparkles, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Prestasi', to: '/kesiswaan/prestasi', icon: Trophy, status: 'wip', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Bimbingan Konseling', to: '/kesiswaan/bk', icon: Users, status: 'wip', roles: [...STAFF, 'guru', 'wali_kelas'] },
     ],

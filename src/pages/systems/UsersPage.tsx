@@ -161,6 +161,13 @@ export function UsersPage() {
   const [genBusy, setGenBusy] = useState(false)
   const [genResult, setGenResult] = useState<GenerateResult | null>(null)
   const [genError, setGenError] = useState<string | null>(null)
+  const [genProgress, setGenProgress] = useState<{
+    done: number
+    total: number
+    created: number
+    skipped: number
+    errors: number
+  } | null>(null)
 
   async function loadUsers() {
     setLoading(true)
@@ -259,6 +266,7 @@ export function UsersPage() {
 
   const genPageRows = genPagination.slice(genFiltered)
   const allPageSelected = genPageRows.length > 0 && genPageRows.every((r) => genSelected.has(r.id))
+  const allFilteredSelected = genFiltered.length > 0 && genFiltered.every((r) => genSelected.has(r.id))
 
   function openCreate() {
     setForm({
@@ -340,6 +348,18 @@ export function UsersPage() {
     })
   }
 
+  function toggleAllFiltered() {
+    setGenSelected((prev) => {
+      const next = new Set(prev)
+      if (allFilteredSelected) {
+        for (const r of genFiltered) next.delete(r.id)
+      } else {
+        for (const r of genFiltered) next.add(r.id)
+      }
+      return next
+    })
+  }
+
   async function copyText(text: string) {
     try {
       await navigator.clipboard.writeText(text)
@@ -411,24 +431,66 @@ export function UsersPage() {
     setGenBusy(true)
     setGenError(null)
     setGenResult(null)
+    setGenProgress(null)
     try {
       const ids = Array.from(genSelected)
       if (ids.length === 0) throw new Error('Pilih minimal satu data.')
-      if (ids.length > 50) throw new Error('Maksimal 50 akun per batch.')
       if (genPassword.length < 8) throw new Error('Password batch minimal 8 karakter.')
-      const { data, error: err } = await supabase.rpc('admin_generate_person_accounts', {
-        p_kind: genKind,
-        p_ids: ids,
-        p_password: genPassword,
+
+      // RPC membatasi 50 akun per panggilan demi keamanan/timeout. Frontend
+      // memecah otomatis sehingga "pilih semua" tetap satu klik.
+      const chunkSize = 50
+      let created = 0
+      let skipped = 0
+      let errors = 0
+      const allResults: GenerateResult['results'] = []
+      let chunkError: string | null = null
+
+      setGenProgress({ done: 0, total: ids.length, created: 0, skipped: 0, errors: 0 })
+
+      for (let i = 0; i < ids.length; i += chunkSize) {
+        const chunk = ids.slice(i, i + chunkSize)
+        const { data, error: err } = await supabase.rpc('admin_generate_person_accounts', {
+          p_kind: genKind,
+          p_ids: chunk,
+          p_password: genPassword,
+        })
+        if (err) {
+          chunkError = err.message
+          break
+        }
+        const res = data as GenerateResult
+        created += res.created
+        skipped += res.skipped
+        errors += res.errors
+        allResults.push(...res.results)
+        setGenProgress({
+          done: Math.min(i + chunk.length, ids.length),
+          total: ids.length,
+          created,
+          skipped,
+          errors,
+        })
+      }
+
+      setGenResult({
+        ok: true,
+        kind: genKind,
+        total: ids.length,
+        created,
+        skipped,
+        errors,
+        password: genPassword,
+        results: allResults,
       })
-      if (err) throw new Error(err.message)
-      setGenResult(data as GenerateResult)
+      if (chunkError) setGenError(friendlyError(chunkError))
       setGenSelected(new Set())
       await Promise.all([loadUsers(), loadTeachers(), loadStudents()])
     } catch (e) {
       setGenError(friendlyError(e instanceof Error ? e.message : String(e)))
     } finally {
       setGenBusy(false)
+      setGenProgress(null)
     }
   }
 
@@ -1010,16 +1072,30 @@ export function UsersPage() {
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <span>
-                {genSelected.size} dipilih · {genFiltered.length} tersedia
+                <b className="text-slate-700">{genSelected.size}</b> dipilih ·{' '}
+                {genFiltered.length} tersedia
               </span>
-              <button
-                type="button"
-                className="text-brand-600 hover:underline disabled:opacity-40"
-                onClick={toggleAllOnPage}
-                disabled={genPageRows.length === 0}
-              >
-                {allPageSelected ? 'Batal pilih halaman ini' : 'Pilih semua di halaman ini'}
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className="font-medium text-brand-600 hover:underline disabled:opacity-40"
+                  onClick={toggleAllFiltered}
+                  disabled={genFiltered.length === 0}
+                >
+                  {allFilteredSelected
+                    ? 'Batal pilih semua'
+                    : `Pilih semua hasil (${genFiltered.length})`}
+                </button>
+                {genSelected.size > 0 && (
+                  <button
+                    type="button"
+                    className="text-slate-500 hover:underline"
+                    onClick={() => setGenSelected(new Set())}
+                  >
+                    Kosongkan
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="max-h-[320px] overflow-auto rounded-lg border border-slate-200">
@@ -1070,6 +1146,38 @@ export function UsersPage() {
               onPageSizeChange={genPagination.setPageSize}
               itemLabel="data"
             />
+
+            {genProgress && (
+              <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">
+                    Memproses {genProgress.done} / {genProgress.total} akun…
+                  </span>
+                  <span className="text-xs">
+                    dibuat {genProgress.created} · dilewati {genProgress.skipped} · gagal{' '}
+                    {genProgress.errors}
+                  </span>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white">
+                  <div
+                    className="h-2 rounded-full bg-brand-600 transition-all"
+                    style={{
+                      width: `${genProgress.total ? Math.round((genProgress.done / genProgress.total) * 100) : 0}%`,
+                    }}
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-sky-700">
+                  Proses dijalankan bertahap 50 akun per permintaan agar stabil.
+                </p>
+              </div>
+            )}
+
+            {!genResult && genSelected.size > 50 && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Anda memilih {genSelected.size} akun. Generate akan berjalan otomatis dalam beberapa
+                batch dan bisa memakan waktu beberapa menit. Jangan tutup modal sampai selesai.
+              </p>
+            )}
 
             {genResult && (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">

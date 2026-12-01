@@ -904,6 +904,127 @@ async function main() {
   )
 
   /* ------------------------------------------------------------------ */
+  section('8. Email Belajar & Ekstrakurikuler (Tahap B)')
+
+  // 8.1 Email belajar sebagai login alternatif siswa
+  const learnStudent = '77777777-0000-0000-0000-000000000002'
+  const learnEmail = `bambang.${Date.now()}@belajar.id`
+  const learnPass = 'EmailE2E123!'
+  try {
+    const impEmail = await admin.rpc('admin_import_learning_emails', {
+      p_rows: [{ nisd: '2400000002', email: learnEmail }],
+    })
+    check(
+      'Import email belajar siswa',
+      impEmail.data?.created === 1 && impEmail.data?.errors === 0,
+      JSON.stringify(impEmail.error ?? impEmail.data),
+    )
+
+    const gen = await admin.rpc('admin_generate_person_accounts', {
+      p_kind: 'siswa',
+      p_ids: [learnStudent],
+      p_password: learnPass,
+    })
+    check('Generate akun siswa untuk uji email belajar', gen.data?.created === 1, JSON.stringify(gen.error ?? gen.data))
+
+    const { data: resolvedEmail, error: resolveErr } = await makeClient().rpc('resolve_login_identifier', {
+      p_identifier: learnEmail,
+    })
+    check('Email belajar menjadi identitas login', !resolveErr && Boolean(resolvedEmail), resolveErr?.message)
+    if (resolvedEmail) {
+      const c = makeClient()
+      const { error: signErr } = await c.auth.signInWithPassword({ email: resolvedEmail, password: learnPass })
+      check('Login memakai email belajar berhasil', !signErr, signErr?.message)
+      if (!signErr) {
+        const { data: ctx } = await c.rpc('current_user_context')
+        check('Konteks login email belajar adalah siswa yang benar', ctx?.student_id === learnStudent)
+      }
+    }
+    const { data: studentRow } = await admin.from('students').select('user_id').eq('id', learnStudent).single()
+    if (studentRow?.user_id) await admin.rpc('admin_delete_account', { p_user_id: studentRow.user_id })
+  } finally {
+    await admin.from('student_learning_emails').delete().eq('student_id', learnStudent)
+  }
+
+  // 8.2 Ekstrakurikuler + pembina + anggota + import/copy data
+  const ekskulName = `Basket E2E ${Date.now()}`
+  let ekskulId = null
+  try {
+    const save = await admin.rpc('ekskul_save', {
+      p_id: null,
+      p_name: ekskulName,
+      p_category: 'Olahraga',
+      p_pembina_teacher_id: BUDI_ID,
+      p_description: 'Uji E2E',
+      p_academic_year_id: '22222222-2222-2222-2222-222222222222',
+      p_is_active: true,
+    })
+    check('Admin dapat membuat ekskul + pembina', save.data?.ok === true, JSON.stringify(save.error ?? save.data))
+    ekskulId = save.data?.id ?? null
+
+    if (ekskulId) {
+      const guruSave = await guru.rpc('ekskul_save', {
+        p_id: ekskulId,
+        p_name: 'Hack Ekskul',
+        p_academic_year_id: '22222222-2222-2222-2222-222222222222',
+      })
+      check(
+        'Guru (bukan admin) tidak dapat mengubah data ekskul',
+        Boolean(guruSave.error?.message?.includes('FORBIDDEN')),
+        guruSave.error?.message ?? 'tidak ditolak',
+      )
+
+      const add = await guru.rpc('ekskul_add_member', {
+        p_ekskul_id: ekskulId,
+        p_identifier: '2400000001',
+      })
+      check(
+        'Pembina dapat menambah anggota ekskul',
+        add.data?.ok === true && add.data?.full_name === 'Ani Lestari',
+        JSON.stringify(add.error ?? add.data),
+      )
+
+      const list = await admin.rpc('ekskul_members', { p_ekskul_id: ekskulId })
+      check(
+        'Daftar anggota ekskul memuat nama, NISN/NIPD, dan kelas',
+        Array.isArray(list.data) &&
+          list.data.length === 1 &&
+          list.data[0].full_name === 'Ani Lestari' &&
+          Boolean(list.data[0].rombel),
+        JSON.stringify(list.error ?? list.data),
+      )
+
+      const overview = await admin.rpc('ekskul_overview', {
+        p_academic_year_id: '22222222-2222-2222-2222-222222222222',
+      })
+      const found = (overview.data ?? []).find((e) => e.id === ekskulId)
+      check(
+        'Ringkasan ekskul menghitung anggota',
+        found?.member_count === 1 && found?.pembina_name === 'Budi Santoso',
+        JSON.stringify(found ?? overview.error),
+      )
+
+      const impMembers = await admin.rpc('ekskul_import_members', {
+        p_ekskul_id: ekskulId,
+        p_rows: [{ nisd: '2400000002', name: 'Bambang Wijaya' }],
+      })
+      check(
+        'Import anggota ekskul dari NIPD',
+        impMembers.data?.created === 1 && impMembers.data?.errors === 0,
+        JSON.stringify(impMembers.error ?? impMembers.data),
+      )
+
+      const clear = await admin.rpc('ekskul_clear_members', { p_ekskul_id: ekskulId })
+      check('Hapus semua anggota ekskul', clear.data?.ok === true && clear.data?.deleted === 2, JSON.stringify(clear.error ?? clear.data))
+    }
+  } finally {
+    if (ekskulId) {
+      const del = await admin.rpc('ekskul_delete', { p_id: ekskulId })
+      check('Hapus ekskul uji', del.data?.ok === true, JSON.stringify(del.error ?? del.data))
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
   console.log('\n' + '='.repeat(64))
   console.log(`HASIL: ${passed} lulus, ${failed} gagal`)
   if (failed > 0) {

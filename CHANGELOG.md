@@ -4,6 +4,53 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.6.0] - 2026-12-01 - Tahap B: Email Belajar, Ekstrakurikuler, Generator Semua
+
+### Ditambahkan
+- **Generator akun massal**:
+  - Tombol **Pilih semua hasil (N)** (bukan hanya halaman) dan tombol Kosongkan.
+  - Opsi pagination **Semua** pada seluruh tabel/modal.
+  - Generate massal berjalan otomatis per 50 akun (chunk) dengan progress bar;
+    tetap satu klik, hasil agregat per akun, salin CSV.
+- **Email Belajar siswa** (`/email-belajar`, menu Data Referensi):
+  - Tabel `student_learning_emails` + RLS; email belajar sebagai **identitas login alternatif**.
+  - Import XLSX/CSV (NIPD, NISN, Email Belajar) + unduh template; hasil per baris.
+  - Trigger sinkronisasi ke `user_identities` saat email diimpor atau akun siswa dibuat,
+    sehingga login memakai email belajar berfungsi tanpa mengubah email auth internal.
+  - Login page menerima **Email Belajar** sebagai identifier.
+- **Ekstrakurikuler** (`/kesiswaan/ekskul`, menu Kesiswaan):
+  - Tabel `extracurriculars` + `extracurricular_members`, RLS: admin/operator atau Pembina
+    ekskul dapat mengelola anggota; staf/pembina/siswa terkait dapat membaca.
+  - Halaman mirip Rombel: daftar ekskul, kategori, **Pembina**, jumlah anggota; admin dapat
+    tambah/edit/hapus ekskul dan memilih pembina.
+  - Modal **Anggota Ekskul**: cari, pagination, tambah via NISN/NIPD, hapus anggota,
+    hapus semua, **Copy** (format e-Rapor: No, Nama Siswa, NISN, Rombel, Hapus),
+    **Excel**, dan **Import** anggota dari XLSX/CSV.
+  - RPC: `ekskul_overview`, `ekskul_save`, `ekskul_delete`, `ekskul_members`,
+    `ekskul_add_member`, `ekskul_remove_member`, `ekskul_clear_members`,
+    `ekskul_import_members`, helper `is_ekskul_pembina`.
+  - Staging diisi **9 ekskul** (Basket, Bulu Tangkis, Paduan Suara, Paskibra, PMR, Pramuka,
+    Tari, Tenis Meja, Voli) dengan pembina yang cocok; anggota ekskul belum diisi.
+- **Ubah Tampilan diperluas**:
+  - Aksen baru: **Indigo**, **Teal** (total 7 warna).
+  - Mode **Sistem** (mengikuti preferensi perangkat) selain Terang/Gelap.
+  - Perbaikan cakupan mode gelap (permukaan, tabel, input, badge, hover).
+
+### Diuji
+- `npm run typecheck` dan `npm run build`: LULUS.
+- `node scripts/test-e2e.mjs`: **106 PASS / 0 FAIL** (bagian 8: email belajar, import,
+  login via email, ekskul + pembina + anggota + import + izin).
+- Smoke test browser: halaman Email Belajar, Ekskul (buat ekskul + pembina, pagination “Semua”),
+  generator “Pilih semua hasil”, tema.
+- Staging: **15 migrasi**, **19 tabel**, **39 policy**, **51 fungsi**; 9 ekskul; 0 anggota ekskul;
+  0 email belajar (siap diimpor).
+
+### Catatan
+- Fitur Pembina Ekskul lanjutan (jurnal mingguan, jurnal lain, laporan, absensi, perkembangan,
+  deskripsi nilai e-Rapor) **dicatat di MasterPlan** sebagai backlog, belum diimplementasikan.
+- Anggota ekskul dan email belajar sengaja belum diisi massal; Admin/Operator/Pembina dapat
+  mengimpor melalui menu masing-masing.
+
 ## [0.5.0] - 2026-12-01 - Tahap B: Ubah Tampilan (Tema)
 
 ### Ditambahkan

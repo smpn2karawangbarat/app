@@ -53,6 +53,7 @@ layak dinyatakan **siap untuk pengujian import data sekolah** (bukan untuk langs
 - Setiap item yang belum tersedia berlabel **Dalam Pengembangan** dan tidak berpura-pura selesai.
 - Halaman data referensi (baca): Profil Sekolah, Tahun Pelajaran, Guru/PTK, Peserta Didik, Rombel & Anggota, Mata Pelajaran, Pembelajaran.
 - Halaman sistem: Pengguna & Role (CRUD), Audit Log, Keamanan & RLS.
+- Halaman **Email Belajar** (import email alternatif login) dan **Ekstrakurikuler** (ekskul, pembina, anggota, Copy/Excel/Import).
 - Guard rute berbasis role; akses tidak sah menampilkan "Akses ditolak" (dan tetap dijaga RLS).
 
 ### 3.2 Database
@@ -200,7 +201,10 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-13 Reset password | WIP | Reset oleh SuperAdmin selesai; reset mandiri belum |
 | B-15 Login Tahun Pelajaran & Semester | DONE | RPC `login_period_options`, `PeriodContext`, localStorage, header; smoke test |
 | B-16 Profil akun & menu pengguna | DONE | Modal Profil, `/profil`, menu Ubah Tampilan, Info Aplikasi |
-| B-19 Ubah Tampilan (tema) | DONE | Aksen warna, ukuran teks, kerapatan, terang/gelap; localStorage; smoke test; tanpa migrasi |
+| B-19 Ubah Tampilan (tema) | DONE | 7 aksen, ukuran teks, kerapatan, terang/gelap/sistem; localStorage; smoke test; tanpa migrasi |
+| B-20 Email Belajar | DONE | Tabel + import XLSX/CSV + identitas login alternatif; E2E |
+| B-21 Fondasi Ekstrakurikuler | DONE | Ekskul + Pembina + anggota + Copy/Excel/Import; 9 ekskul staging; E2E |
+| B-22 Generator pilih semua + Semua | DONE | Pilih semua hasil, pagination Semua, chunk 50 + progress; E2E |
 | B-17 Generator akun Guru/Siswa | DONE | RPC `admin_generate_person_accounts`; maks 50/batch; E2E; belum massal staging |
 | B-18 Modal Rombel + pagination | DONE | Wali kelas clickable (`admin_set_homeroom`), Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
 
@@ -212,7 +216,10 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   ganti wali kelas, modal Anggota Rombel, modal Pembelajaran, pagination, dan menu pengguna.
 - Migrasi `20261201110000_accounts_periods_homeroom.sql` menambahkan opsi periode login,
   generator akun, dan penetapan wali kelas; belum dijalankan massal di staging.
-- Staging kini memiliki **30 struktur rombel** (7.A–9.J, 2026/2027). Wali kelas, anggota, dan
-  pembelajaran belum diisi karena menunggu sumber resmi (Anggota Rombel/Pembelajaran).
+- Staging kini memiliki **30 rombel**, **1.285 anggota rombel**, **349 pembelajaran**, dan
+  **9 ekskul** (Basket, Bulu Tangkis, Paduan Suara, Paskibra, PMR, Pramuka, Tari, Tenis Meja, Voli)
+  dengan pembina. Anggota ekskul & email belajar masih **kosong** (siap diimpor lewat UI).
+- Generator dapat memilih **semua hasil** dan pagination **Semua**; proses dibagi otomatis 50 akun
+  per permintaan dengan progress. Akun massal nyata belum dijalankan di staging (menunggu keputusan).
 - **Ubah Tampilan** (aksen, ukuran teks, kerapatan, mode gelap versi awal) tersedia di
   `/pengaturan/tampilan`; preferensi per perangkat.

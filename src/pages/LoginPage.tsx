@@ -173,7 +173,7 @@ export default function LoginPage() {
 
             <div>
               <label className="label" htmlFor="username">
-                Username / NIP / NIPD / NISN
+                Username / NIP / NIPD / NISN / Email Belajar
               </label>
               <div className="relative">
                 <User className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />

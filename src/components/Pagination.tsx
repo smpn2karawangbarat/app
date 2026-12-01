@@ -17,13 +17,14 @@ export function Pagination({
   total,
   onPageChange,
   onPageSizeChange,
-  pageSizes = [10, 25, 50],
+  pageSizes = [10, 25, 50, -1],
   itemLabel = 'baris',
 }: PaginationProps) {
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const showAll = pageSize === -1
+  const totalPages = showAll ? 1 : Math.max(1, Math.ceil(total / pageSize))
   const current = Math.min(Math.max(1, page), totalPages)
-  const start = total === 0 ? 0 : (current - 1) * pageSize + 1
-  const end = Math.min(current * pageSize, total)
+  const start = total === 0 ? 0 : showAll ? 1 : (current - 1) * pageSize + 1
+  const end = showAll ? total : Math.min(current * pageSize, total)
 
   const pages = useMemo(() => {
     const list: number[] = []
@@ -52,7 +53,7 @@ export function Pagination({
           >
             {pageSizes.map((n) => (
               <option key={n} value={n}>
-                {n}/hal
+                {n === -1 ? 'Semua' : `${n}/hal`}
               </option>
             ))}
           </select>
@@ -124,14 +125,15 @@ export function Pagination({
 export function usePagination(total: number, initialPageSize = 15) {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(initialPageSize)
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const showAll = pageSize === -1
+  const totalPages = showAll ? 1 : Math.max(1, Math.ceil(total / pageSize))
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages)
   }, [page, totalPages])
 
-  const start = (Math.min(page, totalPages) - 1) * pageSize
-  const end = start + pageSize
+  const start = showAll ? 0 : (Math.min(page, totalPages) - 1) * pageSize
+  const end = showAll ? total : start + pageSize
 
   return {
     page: Math.min(page, totalPages),

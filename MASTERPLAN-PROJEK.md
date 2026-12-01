@@ -117,7 +117,10 @@ Status rinci Tahap B (sedang berjalan):
 | Profil akun & menu pengguna | DONE | LULUS | Modal Profil di UsersPage + `/profil`; menu Profil/Ubah Tampilan (WIP)/Info Aplikasi |
 | Generator akun Guru/Siswa | DONE | LULUS | `admin_generate_person_accounts` + modal generator; E2E; belum dijalankan massal di staging |
 | Modal Rombel & pagination | DONE | LULUS | Wali kelas clickable (`admin_set_homeroom`), Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
-| Ubah Tampilan (tema) | DONE | LULUS | Aksen warna, ukuran teks, kerapatan, terang/gelap (versi awal); localStorage; smoke test; tanpa migrasi |
+| Ubah Tampilan (tema) | DONE | LULUS | 7 aksen, ukuran teks, kerapatan, terang/gelap/sistem; localStorage; smoke test; tanpa migrasi |
+| Email Belajar siswa | DONE | LULUS | Tabel + import + sinkronisasi identity; login via email; E2E |
+| Ekstrakurikuler (fondasi) | DONE | LULUS | Ekskul + Pembina + anggota + Copy/Excel/Import; RLS; 9 ekskul staging; E2E |
+| Generator semua + pagination Semua | DONE | LULUS | Pilih semua hasil, opsi Semua, chunk 50 + progress; E2E |
 
 ---
 
@@ -160,7 +163,10 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-16 | Profil akun + menu pengguna (Profil/Ubah Tampilan/Info) | DONE | Modal Profil, `/profil`, Ubah Tampilan WIP, Info Aplikasi |
 | B-17 | Generator akun massal Guru/Siswa | DONE | `admin_generate_person_accounts`, maks 50/batch, E2E; belum massal staging |
 | B-18 | Modal Rombel: ganti wali, anggota, pembelajaran + pagination | DONE | `admin_set_homeroom`, modal, pagination; E2E 93 PASS |
-| B-19 | Ubah Tampilan (tema) | DONE | Aksen warna, ukuran teks, kerapatan, terang/gelap; localStorage; tanpa migrasi |
+| B-19 | Ubah Tampilan (tema) | DONE | 7 aksen, ukuran teks, kerapatan, terang/gelap/sistem; localStorage; tanpa migrasi |
+| B-20 | Email Belajar siswa (login alternatif) | DONE | Tabel `student_learning_emails`, import XLSX/CSV, sinkronisasi identitas; E2E |
+| B-21 | Fondasi Ekstrakurikuler + Pembina | DONE | Tabel ekskul/anggota, halaman, RLS, Copy/Excel/Import anggota; 9 ekskul staging |
+| B-22 | Generator pilih semua + pagination Semua | DONE | Pilih semua hasil, opsi Semua, generate chunked + progress; E2E |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
 
@@ -196,6 +202,13 @@ Setiap modul baru menambah tabel baru, tidak mengubah tabel inti yang sudah stab
 | Asesmen | assessments, assessment_items, student_answers, grades | TODO |
 | LMS | lms_courses, lms_materials, assignments, assignment_submissions | TODO |
 | Aktivitas Siswa | student_activities | TODO |
+| Email Belajar | student_learning_emails | DONE |
+| Ekstrakurikuler | extracurriculars, extracurricular_members | DONE (fondasi) |
+| Jurnal Ekskul | extracurricular_journals | TODO |
+| Absensi Ekskul | extracurricular_attendance | TODO |
+| Perkembangan Ekskul | extracurricular_progress | TODO |
+| Nilai/Deskripsi Ekskul | extracurricular_grades | TODO |
+| Laporan Ekskul | extracurricular_reports | TODO |
 | Orang Tua | guardians, guardian_links | HOLD |
 | Sync Agent | dapodik_sync_logs | HOLD |
 
@@ -204,6 +217,27 @@ Aturan skema modular:
 - Modul baru menggunakan FK ke tabel inti via UUID.
 - Semua tabel baru wajib: PK UUID, school_id, created_at, updated_at, RLS, index minimal 1, dan audit trigger.
 - Nama migrasi: YYYYMMDDHHMMSS_modul_deskripsi.sql.
+
+### 4.5 Backlog Pembina Ekstrakurikuler (rencana, belum dikerjakan)
+
+Fondasi data ekskul + pembina + anggota sudah selesai. Fitur berikut dicatat untuk tahap
+berikutnya dan **belum** diimplementasikan:
+
+| ID | Fitur | Tabel yang direncanakan | Status |
+|---|---|---|---|
+| E-01 | Data ekskul, pembina, anggota, copy/Excel/import | `extracurriculars`, `extracurricular_members` | DONE |
+| E-02 | Jurnal Kegiatan Mingguan ekskul | `extracurricular_journals` | TODO |
+| E-03 | Jurnal Kegiatan Lainnya (catatan bebas) | `extracurricular_journals` (jenis) | TODO |
+| E-04 | Laporan kegiatan ekskul | `extracurricular_reports` | TODO |
+| E-05 | Absensi kehadiran anggota | `extracurricular_attendance` | TODO |
+| E-06 | Perkembangan anggota | `extracurricular_progress` | TODO |
+| E-07 | Deskripsi nilai ekskul untuk e-Rapor | `extracurricular_grades` | TODO |
+| E-08 | Prestasi/sertifikat anggota | `extracurricular_achievements` | TODO |
+| E-09 | Portal/pembinaan orang tua ekskul | HOLD | HOLD |
+
+Akses: Pembina ekskul hanya boleh mengelola ekskul yang menjadi tanggung jawabnya
+(`extracurriculars.pembina_teacher_id = current_teacher_id()`), sedangkan Admin/Operator
+memiliki akses penuh. Semua tabel baru wajib RLS + audit.
 
 ---
 
@@ -235,6 +269,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-01 | (uncommitted) | B-12: manajemen akun real Admin/Operator/Guru/Siswa + rename sekolah SMPN 2 Karawang Barat | npm run build LULUS; node scripts/test-e2e.mjs 75 PASS / 0 FAIL; staging login 5 akun OK; 2 migrasi diterapkan | DONE |
 | 2026-12-01 | (uncommitted) | B-15..B-18: periode login, profil/menu, generator akun, modal Rombel & pagination | typecheck/build LULUS; E2E 93 PASS / 0 FAIL; smoke test browser lokal | DONE |
 | 2026-12-01 | (uncommitted) | B-19: Ubah Tampilan (aksen, ukuran teks, kerapatan, terang/gelap) | typecheck/build LULUS; smoke test browser (blue/dark/reset); tanpa migrasi | DONE |
+| 2026-12-01 | (uncommitted) | B-20..B-22: Email Belajar, fondasi Ekskul + Pembina, generator pilih semua | E2E 106 PASS / 0 FAIL; build LULUS; staging 15 migrasi, 19 tabel, 39 policy, 51 fungsi, 9 ekskul | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

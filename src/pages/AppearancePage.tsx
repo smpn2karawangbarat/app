@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Check, Moon, Palette, RotateCcw, Rows3, Sun, Type } from 'lucide-react'
+import { Check, Monitor, Moon, Palette, RotateCcw, Rows3, Sun, Type } from 'lucide-react'
 import { PageHeader, Badge } from '../components/ui'
 import {
   useTheme,
@@ -13,6 +13,8 @@ const ACCENT_META: { key: Accent; label: string; color: string }[] = [
   { key: 'emerald', label: 'Hijau', color: '#256b48' },
   { key: 'blue', label: 'Biru', color: '#2563eb' },
   { key: 'violet', label: 'Ungu', color: '#7c3aed' },
+  { key: 'indigo', label: 'Indigo', color: '#4f46e5' },
+  { key: 'teal', label: 'Teal', color: '#0d9488' },
   { key: 'rose', label: 'Merah', color: '#e11d48' },
   { key: 'slate', label: 'Abu', color: '#475569' },
 ]
@@ -31,6 +33,7 @@ const DENSITY_META: { key: Density; label: string; hint: string }[] = [
 const MODE_META: { key: ColorMode; label: string; hint: string; icon: typeof Sun }[] = [
   { key: 'light', label: 'Terang', hint: 'Latar terang', icon: Sun },
   { key: 'dark', label: 'Gelap', hint: 'Latar gelap (versi awal)', icon: Moon },
+  { key: 'system', label: 'Sistem', hint: 'Mengikuti pengaturan perangkat', icon: Monitor },
 ]
 
 function OptionCard({
@@ -89,7 +92,7 @@ export default function AppearancePage() {
             <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800">
               <Sun className="h-4 w-4 text-brand-600" /> Mode Tampilan
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {MODE_META.map((m) => {
                 const Icon = m.icon
                 return (

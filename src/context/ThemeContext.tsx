@@ -8,10 +8,10 @@ import {
   type ReactNode,
 } from 'react'
 
-export type Accent = 'emerald' | 'blue' | 'violet' | 'rose' | 'slate'
+export type Accent = 'emerald' | 'blue' | 'violet' | 'indigo' | 'teal' | 'rose' | 'slate'
 export type FontSize = 'sm' | 'md' | 'lg'
 export type Density = 'comfortable' | 'compact'
-export type ColorMode = 'light' | 'dark'
+export type ColorMode = 'light' | 'dark' | 'system'
 
 export interface Appearance {
   accent: Accent
@@ -29,10 +29,10 @@ export const DEFAULT_APPEARANCE: Appearance = {
   mode: 'light',
 }
 
-const ACCENTS: Accent[] = ['emerald', 'blue', 'violet', 'rose', 'slate']
+const ACCENTS: Accent[] = ['emerald', 'blue', 'violet', 'indigo', 'teal', 'rose', 'slate']
 const FONT_SIZES: FontSize[] = ['sm', 'md', 'lg']
 const DENSITIES: Density[] = ['comfortable', 'compact']
-const MODES: ColorMode[] = ['light', 'dark']
+const MODES: ColorMode[] = ['light', 'dark', 'system']
 
 function readSaved(): Appearance {
   try {
@@ -58,13 +58,21 @@ function readSaved(): Appearance {
   }
 }
 
+function resolveMode(mode: ColorMode): 'light' | 'dark' {
+  if (mode !== 'system') return mode
+  if (typeof window === 'undefined') return 'light'
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
 function applyAppearance(a: Appearance) {
   const el = document.documentElement
+  const resolved = resolveMode(a.mode)
   el.dataset.accent = a.accent
   el.dataset.font = a.fontSize
   el.dataset.density = a.density
-  el.dataset.mode = a.mode
-  el.style.colorScheme = a.mode
+  el.dataset.mode = resolved
+  el.dataset.modeSetting = a.mode
+  el.style.colorScheme = resolved
 }
 
 interface ThemeState {
@@ -85,6 +93,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       // Mode privat / localStorage diblokir: preferensi tetap berlaku sesi ini.
     }
+
+    if (appearance.mode !== 'system' || typeof window === 'undefined') return
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = () => applyAppearance(appearance)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
   }, [appearance])
 
   const setAppearance = useCallback((patch: Partial<Appearance>) => {

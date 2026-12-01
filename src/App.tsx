@@ -10,6 +10,8 @@ import ImportHistoryPage from './pages/import/ImportHistoryPage'
 import WipPage from './pages/WipPage'
 import ProfilePage from './pages/ProfilePage'
 import AppearancePage from './pages/AppearancePage'
+import EmailBelajarPage from './pages/EmailBelajarPage'
+import EkskulPage from './pages/EkskulPage'
 import {
   SekolahPage,
   TahunPelajaranPage,
@@ -111,6 +113,8 @@ const PAGE_ELEMENTS: Record<string, ReactNode> = {
   '/rombel': <RombelPage />,
   '/mapel': <MapelPage />,
   '/pembelajaran': <PembelajaranPage />,
+  '/email-belajar': <EmailBelajarPage />,
+  '/kesiswaan/ekskul': <EkskulPage />,
   '/import': <ImportWizard />,
   '/import/riwayat': <ImportHistoryPage />,
   '/sistem/pengguna': <UsersPage />,

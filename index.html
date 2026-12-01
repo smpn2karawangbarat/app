@@ -15,8 +15,13 @@
         if (a.fontSize) root.setAttribute('data-font', a.fontSize)
         if (a.density) root.setAttribute('data-density', a.density)
         if (a.mode) {
-          root.setAttribute('data-mode', a.mode)
-          root.style.colorScheme = a.mode
+          root.setAttribute('data-mode-setting', a.mode)
+          var mode = a.mode
+          if (mode === 'system') {
+            mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          }
+          root.setAttribute('data-mode', mode)
+          root.style.colorScheme = mode
         }
       } catch (_) {}
     </script>

@@ -69,9 +69,10 @@
 | Fitur | Status | Peran | Rute | Tabel/Fungsi | Catatan |
 |---|---|---|---|---|---|
 | Pengguna & Role (CRUD) | ✅ | SuperAdmin | `/sistem/pengguna` | `users`, `user_roles`, `user_identities` | Tabs Administrator/Guru/Siswa; klik nama → modal Profil; tambah/ubah/reset/role/aktif/hapus/tautkan; pagination |
-| Generator akun Guru/Siswa | ✅ | SuperAdmin | `/sistem/pengguna` | `teachers`, `students`, `auth.users` (via RPC) | Pilih data belum berakun, username NIP/NUPTK/NIPD/NISN, password batch, maks 50/batch, salin CSV |
+| Generator akun Guru/Siswa | ✅ | SuperAdmin | `/sistem/pengguna` | `teachers`, `students`, `auth.users` (via RPC) | Pilih semua hasil, pagination **Semua**, username NIP/NUPTK/NIPD/NISN, password batch, chunk 50 + progress, salin CSV |
+| Email Belajar siswa | ✅ | Admin/Operator | `/email-belajar` | `student_learning_emails`, `user_identities` | Import XLSX/CSV + template; email belajar = identitas login alternatif |
 | Profil Saya | ✅ | Semua | `/profil` | `users`, `user_identities`, `teachers`, `students` | Identitas login, data tertaut, periode kerja |
-| Ubah Tampilan | ✅ | Semua | `/pengaturan/tampilan` | localStorage | Aksen warna, ukuran teks, kerapatan, mode terang/gelap (versi awal); reset default |
+| Ubah Tampilan | ✅ | Semua | `/pengaturan/tampilan` | localStorage | 7 aksen, ukuran teks, kerapatan, mode terang/gelap/sistem; reset default |
 | Audit log (baca) | 🟡 | SuperAdmin, Kepala Sekolah | `/sistem/audit` | `audit_logs` | Aksi import/rollback |
 | Ringkasan keamanan & RLS | ✅ | SuperAdmin | `/sistem/keamanan` | `security_overview()` | 16 tabel, 29 policy |
 | RLS semua tabel | ✅ | — | — | 16 tabel | E2E |
@@ -90,7 +91,8 @@
 | Jurnal Mengajar | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/jurnal` | — |
 | Presensi | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/presensi` | — |
 | CBT / Ujian | ⏸️ | Staf, Guru | `/akademik/cbt` | — |
-| Ekstrakurikuler | ⏸️ | Staf | `/kesiswaan/ekskul` | — |
+| Ekstrakurikuler | ✅ | Staf, Guru, Wali Kelas | `/kesiswaan/ekskul` | `extracurriculars`, `extracurricular_members` | Fondasi: ekskul, pembina, anggota, Copy/Excel/Import |
+| Jurnal/Absensi/Nilai Ekskul | ⏸️ | Pembina Ekskul | — | — | Direncanakan di MasterPlan (E-02..E-08) |
 | Prestasi | ⏸️ | Staf, Guru, Wali Kelas | `/kesiswaan/prestasi` | — |
 | Bimbingan Konseling | ⏸️ | Staf, Guru, Wali Kelas | `/kesiswaan/bk` | — |
 | Materi & Tugas | ⏸️ | Semua | `/lms/materi` | — |
@@ -134,6 +136,8 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 | Rombel & modal | `src/pages/RombelPage.tsx` | `classrooms`, `class_memberships`, `teaching_assignments`, `subjects` | `admin_set_homeroom` |
 | Profil | `src/pages/ProfilePage.tsx` | `users`, `user_identities`, `teachers`, `students` | helper RLS |
 | Ubah Tampilan | `src/pages/AppearancePage.tsx`, `src/context/ThemeContext.tsx`, `src/index.css`, `tailwind.config.js` | localStorage (tanpa tabel) | — |
+| Email Belajar | `src/pages/EmailBelajarPage.tsx` | `student_learning_emails`, `user_identities`, `students` | `admin_import_learning_emails` |
+| Ekstrakurikuler | `src/pages/EkskulPage.tsx` | `extracurriculars`, `extracurricular_members`, `students`, `teachers` | `ekskul_overview`, `ekskul_save`, `ekskul_delete`, `ekskul_members`, `ekskul_add_member`, `ekskul_remove_member`, `ekskul_clear_members`, `ekskul_import_members` |
 | Audit | `SystemPages.tsx` | `audit_logs` | helper RLS |
 | Keamanan | `SystemPages.tsx` | katalog `pg_class`/`pg_policies` | `security_overview` |
 | Navigasi/guard | `src/navigation.ts`, `src/App.tsx`, `src/components/Layout.tsx` | — | — |
@@ -148,18 +152,21 @@ Fitur berikut diverifikasi pada URL online:
 | Area | Status online | Catatan |
 |---|---|---|
 | Koneksi frontend → Supabase sekolah | ✅ Berfungsi | URL/key di `.env` (gitignored); build ke GitHub Pages |
-| Skema database online | ✅ 14 migrasi diterapkan | 16 tabel, 33 policy RLS, 38 fungsi `public`; termasuk B-12, periode, generator, wali kelas |
+| Skema database online | ✅ 15 migrasi diterapkan | 19 tabel, 39 policy RLS, 51 fungsi `public`; termasuk email belajar, ekskul, generator, wali kelas |
 | RLS online | ✅ Terverifikasi | `security_overview()`: 16 tabel RLS aktif, semua berpolicy |
 | Login 5 akun online | ✅ Berhasil | superadmin, admin, operator, guru, siswa — `current_user_context` sesuai peran |
 | Identitas sekolah online | ✅ Benar | `SMPN 2 Karawang Barat`, NPSN `20217931` |
 | Manajemen akun online | ✅ Berfungsi | RPC B-12 + akun nyata; bukti di `scripts/provision-staging-accounts.mjs` |
 | Periode login online | ✅ Berfungsi | `login_period_options`: 2026/2027 + 20261/20262 |
-| Generator & wali kelas online | ✅ Tersedia | RPC `admin_generate_person_accounts`, `admin_set_homeroom`; belum dijalankan massal |
+| Generator & wali kelas online | ✅ Tersedia | RPC `admin_generate_person_accounts`, `admin_set_homeroom`; generator pilih semua/opsi Semua; belum dijalankan massal |
+| Email Belajar online | ✅ Tersedia | Tabel + RPC import; 0 email (siap diimpor) |
+| Ekstrakurikuler online | ✅ Tersedia | 9 ekskul + pembina; 0 anggota (siap diimpor) |
 | Hosting / URL publik | ✅ Tersedia | GitHub Pages: `https://smpn2karawangbarat.github.io/app/` |
 | Akun online | ✅ Nyata | Kredensial di `.test-accounts.local` (gitignored) |
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Catatan rilis:** rilis **0.4.0 (Tahap B)** mencakup periode login, generator akun,
-profil/menu pengguna, modal Rombel (wali/anggota/pembelajaran), dan pagination. URL publik
-mengikuti branch `main` (GitHub Pages); branch kerja `tahap-b` memuat pekerjaan yang sama.
+**Catatan rilis:** rilis **0.6.0 (Tahap B)** mencakup periode login, generator akun
+(pilih semua/opsi Semua), profil/menu pengguna, modal Rombel, Email Belajar, fondasi
+Ekstrakurikuler + Pembina, Ubah Tampilan, dan pagination. URL publik mengikuti branch `main`
+(GitHub Pages); branch kerja `tahap-b` memuat pekerjaan yang sama.

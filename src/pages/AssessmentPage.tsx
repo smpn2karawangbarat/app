@@ -278,29 +278,6 @@ export default function AssessmentPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId])
 
-  useEffect(() => {
-    const paths = Array.from(
-      new Set(cards.map((c) => c.photo_path).filter((p): p is string => Boolean(p))),
-    )
-    if (paths.length === 0) {
-      setPhotoUrls({})
-      return
-    }
-    let cancelled = false
-    void (async () => {
-      const { data } = await supabase.storage.from('student-photos').createSignedUrls(paths, 3600)
-      if (cancelled) return
-      const map: Record<string, string> = {}
-      for (const item of data ?? []) {
-        if (item.path && item.signedUrl) map[item.path] = item.signedUrl
-      }
-      setPhotoUrls(map)
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [cards])
-
   const currentEvent = useMemo(
     () => events.find((e) => e.id === eventId) ?? null,
     [events, eventId],
@@ -328,6 +305,32 @@ export default function AssessmentPage() {
   useEffect(() => {
     cardPagination.setPage(1)
   }, [cards.length, cardPagination.setPage])
+
+  // Hanya buat signed URL untuk foto pada halaman kartu yang sedang tampil.
+  useEffect(() => {
+    const start = (cardPagination.page - 1) * cardPagination.pageSize
+    const visible = cards.slice(start, start + cardPagination.pageSize)
+    const paths = Array.from(
+      new Set(visible.map((c) => c.photo_path).filter((p): p is string => Boolean(p))),
+    )
+    if (paths.length === 0) {
+      setPhotoUrls({})
+      return
+    }
+    let cancelled = false
+    void (async () => {
+      const { data } = await supabase.storage.from('student-photos').createSignedUrls(paths, 3600)
+      if (cancelled) return
+      const map: Record<string, string> = {}
+      for (const item of data ?? []) {
+        if (item.path && item.signedUrl) map[item.path] = item.signedUrl
+      }
+      setPhotoUrls(map)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [cards, cardPagination.page, cardPagination.pageSize])
 
   function openCreateEvent() {
     setEditingEvent(null)

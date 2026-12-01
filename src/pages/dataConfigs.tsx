@@ -179,9 +179,7 @@ export function GuruPage() {
 export function SiswaPage() {
   return <DataPage config={studentConfig} />
 }
-export function RombelPage() {
-  return <DataPage config={classroomConfig} />
-}
+export { default as RombelPage } from './RombelPage'
 export function MapelPage() {
   return <DataPage config={subjectConfig} />
 }

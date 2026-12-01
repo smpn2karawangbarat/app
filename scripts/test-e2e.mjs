@@ -58,6 +58,24 @@ const URL =
 const ANON_KEY = process.env.SUPABASE_ANON_KEY || dotenv.VITE_SUPABASE_ANON_KEY || status.ANON_KEY
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || status.SERVICE_ROLE_KEY
 
+// Penjaga: E2E menulis data uji (import, rollback, tenant sementara) sehingga
+// hanya boleh berjalan terhadap Supabase lokal, bukan proyek staging/produksi.
+const E2E_HOST = (() => {
+  try {
+    return new globalThis.URL(URL).hostname
+  } catch {
+    return ''
+  }
+})()
+const E2E_IS_LOCAL = ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(E2E_HOST)
+if (!E2E_IS_LOCAL && process.env.E2E_ALLOW_REMOTE !== '1') {
+  console.error(`FATAL: target E2E "${E2E_HOST || URL}" bukan Supabase lokal.`)
+  console.error('       E2E menulis dan menghapus data uji, jadi ditolak untuk proyek online.')
+  console.error('       Set SUPABASE_URL=http://127.0.0.1:54321 (lihat `supabase status`),')
+  console.error('       atau E2E_ALLOW_REMOTE=1 bila Anda benar-benar sengaja.')
+  process.exit(1)
+}
+
 if (!ANON_KEY) {
   console.error('ANON_KEY tidak ditemukan. Jalankan `supabase start` atau isi .env.')
   process.exit(1)

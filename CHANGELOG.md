@@ -4,6 +4,34 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.6.1] - 2026-12-01 - Validasi & Import Email Belajar
+
+### Ditambahkan
+- Format import Email Belajar mengikuti file sekolah:
+  **`No | NIPD | NAMA | KLS | EMAIL_BELAJAR`**.
+- Validasi server-side `learning_email_check`:
+  - Wajib domain **`@smp.belajar.id`**.
+  - Nama pada file harus cocok dengan siswa pemilik NIPD/NISN.
+  - Email harus cocok dengan nama siswa (nama depan wajib cocok; nama kedua menjadi
+    **peringatan** bila berbeda karena typo).
+  - Kosong / `-` / domain salah / email milik nama lain **dilewati** dan dilaporkan.
+- Template import diperbarui ke format file sekolah.
+- `fetchAllRows` untuk melewati batas 1.000 baris PostgREST:
+  DataPage, generator siswa, dan halaman Email Belajar kini membaca seluruh 1.286 siswa.
+
+### Diuji
+- `npm run typecheck` dan `npm run build`: LULUS.
+- `node scripts/test-e2e.mjs`: **109 PASS / 0 FAIL** (termasuk domain salah, email tertukar,
+  nama file tidak cocok).
+- Import file `EMAIL_BELAJAR.xlsx` ke staging:
+  **1.281 email tersimpan**, 31 peringatan typo nama, **4 dilewati** (2 baris `-` dan
+  2 email tertukar Sekar ↔ Aruna). 5 siswa belum punya email.
+
+### Catatan
+- Dua email tertukar (SEKAR KINANTI ISMAIL ↔ ARUNA PUTRI QAILA) sengaja **tidak diimpor**;
+  perbaiki baris pada file lalu import ulang.
+- Satu siswa tidak ada di file; dua siswa berisi `-`; semuanya belum memiliki email.
+
 ## [0.6.0] - 2026-12-01 - Tahap B: Email Belajar, Ekstrakurikuler, Generator Semua
 
 ### Ditambahkan

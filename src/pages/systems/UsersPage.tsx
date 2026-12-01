@@ -16,6 +16,7 @@ import {
   GraduationCap,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { fetchAllRows } from '../../lib/fetch-all'
 import { PageHeader, Spinner, Alert, EmptyState, Badge } from '../../components/ui'
 import { Modal } from '../../components/Modal'
 import { Pagination, usePagination } from '../../components/Pagination'
@@ -183,23 +184,27 @@ export function UsersPage() {
   }
 
   async function loadTeachers() {
-    const { data } = await supabase
-      .from('teachers')
-      .select('id, full_name, nuptk, nip')
-      .is('user_id', null)
-      .order('full_name')
-      .limit(2000)
-    setTeachers((data ?? []) as unknown as TeacherOption[])
+    try {
+      const data = await fetchAllRows<TeacherOption>('teachers', 'id, full_name, nuptk, nip', {
+        orderBy: { column: 'full_name' },
+        filter: (q) => q.is('user_id', null),
+      })
+      setTeachers(data)
+    } catch (e) {
+      setError(friendlyError(e instanceof Error ? e.message : String(e)))
+    }
   }
 
   async function loadStudents() {
-    const { data } = await supabase
-      .from('students')
-      .select('id, full_name, nisd, nisn')
-      .is('user_id', null)
-      .order('full_name')
-      .limit(3000)
-    setStudents((data ?? []) as unknown as StudentOption[])
+    try {
+      const data = await fetchAllRows<StudentOption>('students', 'id, full_name, nisd, nisn', {
+        orderBy: { column: 'full_name' },
+        filter: (q) => q.is('user_id', null),
+      })
+      setStudents(data)
+    } catch (e) {
+      setError(friendlyError(e instanceof Error ? e.message : String(e)))
+    }
   }
 
   useEffect(() => {

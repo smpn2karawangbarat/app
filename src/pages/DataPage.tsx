@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Search, AlertTriangle } from 'lucide-react'
-import { supabase } from '../lib/supabase'
 import { PageHeader, Spinner, EmptyState, Alert } from '../components/ui'
 import { Pagination, usePagination } from '../components/Pagination'
+import { fetchAllRows } from '../lib/fetch-all'
 
 export interface ColumnDef<T = Record<string, unknown>> {
   key: string
@@ -45,17 +45,19 @@ export default function DataPage<T extends Record<string, unknown>>({
     async function load() {
       setLoading(true)
       setError(null)
-      let q = supabase.from(config.table).select(config.select).limit(2000)
-      if (config.orderBy) q = q.order(config.orderBy.column, { ascending: config.orderBy.ascending ?? true })
-      const { data, error: err } = await q
-      if (cancelled) return
-      if (err) {
-        setError(err.message)
-        setRows([])
-      } else {
-        setRows((data ?? []) as unknown as T[])
+      try {
+        const data = await fetchAllRows<T>(config.table, config.select, {
+          orderBy: config.orderBy ?? { column: 'id' },
+        })
+        if (!cancelled) setRows(data)
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : String(err))
+          setRows([])
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
       }
-      setLoading(false)
     }
     void load()
     return () => {

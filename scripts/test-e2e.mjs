@@ -908,16 +908,44 @@ async function main() {
 
   // 8.1 Email belajar sebagai login alternatif siswa
   const learnStudent = '77777777-0000-0000-0000-000000000002'
-  const learnEmail = `bambang.${Date.now()}@belajar.id`
+  const stamp = Date.now()
+  const learnEmail = `bambang.wijaya${stamp}@smp.belajar.id`
   const learnPass = 'EmailE2E123!'
   try {
     const impEmail = await admin.rpc('admin_import_learning_emails', {
-      p_rows: [{ nisd: '2400000002', email: learnEmail }],
+      p_rows: [{ nisd: '2400000002', name: 'Bambang Wijaya', email: learnEmail }],
     })
     check(
-      'Import email belajar siswa',
+      'Import email belajar siswa (domain @smp.belajar.id + nama cocok)',
       impEmail.data?.created === 1 && impEmail.data?.errors === 0,
       JSON.stringify(impEmail.error ?? impEmail.data),
+    )
+
+    const badDomain = await admin.rpc('admin_import_learning_emails', {
+      p_rows: [{ nisd: '2400000002', name: 'Bambang Wijaya', email: `bambang.${stamp}@belajar.id` }],
+    })
+    check(
+      'Email domain selain @smp.belajar.id ditolak',
+      badDomain.data?.errors === 1 && badDomain.data?.created === 0,
+      JSON.stringify(badDomain.data ?? badDomain.error),
+    )
+
+    const swappedEmail = await admin.rpc('admin_import_learning_emails', {
+      p_rows: [{ nisd: '2400000002', name: 'Bambang Wijaya', email: `ani.lestari${stamp}@smp.belajar.id` }],
+    })
+    check(
+      'Email milik nama lain ditolak',
+      swappedEmail.data?.errors === 1 && swappedEmail.data?.created === 0,
+      JSON.stringify(swappedEmail.data ?? swappedEmail.error),
+    )
+
+    const nameMismatch = await admin.rpc('admin_import_learning_emails', {
+      p_rows: [{ nisd: '2400000002', name: 'Ani Lestari', email: learnEmail }],
+    })
+    check(
+      'Nama file tidak cocok dengan NIPD ditolak',
+      nameMismatch.data?.errors === 1 && nameMismatch.data?.created === 0,
+      JSON.stringify(nameMismatch.data ?? nameMismatch.error),
     )
 
     const gen = await admin.rpc('admin_generate_person_accounts', {

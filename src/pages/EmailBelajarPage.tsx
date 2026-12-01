@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx'
 import Papa from 'papaparse'
 import { Download, Mail, Search, Trash2, Upload } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { fetchAllRows } from '../lib/fetch-all'
 import { PageHeader, Spinner, Alert, EmptyState, Badge } from '../components/ui'
 import { Modal } from '../components/Modal'
 import { Pagination, usePagination } from '../components/Pagination'
@@ -25,11 +26,56 @@ interface EmailRow {
 interface ImportRow {
   nisd: string
   nisn: string
+  name: string
+  classCode: string
   email: string
+}
+
+interface CheckResult {
+  status: 'valid' | 'warning' | 'error'
+  message: string
 }
 
 function norm(v: unknown) {
   return String(v ?? '').replace(/\s+/g, ' ').trim()
+}
+
+function nameTokens(name: string): string[] {
+  return norm(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+}
+
+/** Validasi email belajar: domain wajib @smp.belajar.id + kecocokan nama. */
+export function checkLearningEmail(emailRaw: string, studentName: string): CheckResult {
+  const email = norm(emailRaw).toLowerCase()
+  if (!email || email === '-' || email === '—') {
+    return { status: 'error', message: 'Email kosong / strip — dilewati' }
+  }
+  if (!/^[a-z0-9._%+-]+@smp\.belajar\.id$/.test(email)) {
+    return { status: 'error', message: 'Domain harus @smp.belajar.id' }
+  }
+
+  const local = email.split('@')[0]
+  const flat = local.replace(/[^a-z]/g, '')
+  const tokens = nameTokens(studentName)
+  if (tokens.length === 0) {
+    return { status: 'error', message: 'Nama siswa kosong' }
+  }
+
+  const first = tokens.find((t) => t.length >= 3) ?? tokens[0]
+  if (!flat.includes(first.slice(0, 3))) {
+    return { status: 'error', message: `Email tidak cocok dengan nama (${first})` }
+  }
+
+  const second = tokens.find((t) => t.length >= 3 && t !== first)
+  if (second && !flat.includes(second.slice(0, 3))) {
+    return { status: 'warning', message: `Nama di email tidak persis sama (${second})` }
+  }
+
+  return { status: 'valid', message: 'Sesuai nama & domain' }
 }
 
 function parseMatrix(matrix: unknown[][]): ImportRow[] {
@@ -42,22 +88,22 @@ function parseMatrix(matrix: unknown[][]): ImportRow[] {
   )
   const find = (aliases: string[]) =>
     header.findIndex((h) => aliases.some((a) => h === a || h.includes(a)))
-  let iNisd = find(['nipd', 'nisd', 'nomor induk'])
-  let iNisn = find(['nisn'])
-  let iEmail = find(['email belajar', 'email', 'e-mail'])
-  if (iEmail < 0) iEmail = 2
-  if (iNisd < 0) iNisd = 0
-  if (iNisn < 0) iNisn = 1
+  const iNisd = find(['nipd', 'nisd', 'nomor induk'])
+  const iNisn = find(['nisn'])
+  const iName = find(['nama'])
+  const iClass = find(['kls', 'kelas', 'rombel'])
+  const iEmail = find(['email belajar', 'email_belajar', 'email', 'e-mail'])
   const start = (headerIndex >= 0 ? headerIndex : 0) + 1
   const rows: ImportRow[] = []
   for (let r = start; r < matrix.length; r++) {
     const row = matrix[r] ?? []
-    const nisd = norm(row[iNisd])
-    const nisn = norm(row[iNisn])
-    const email = norm(row[iEmail]).toLowerCase()
-    if (!email && !nisd && !nisn) continue
-    if (!email) continue
-    rows.push({ nisd, nisn, email })
+    const nisd = iNisd >= 0 ? norm(row[iNisd]) : ''
+    const nisn = iNisn >= 0 ? norm(row[iNisn]) : ''
+    const name = iName >= 0 ? norm(row[iName]) : ''
+    const classCode = iClass >= 0 ? norm(row[iClass]) : ''
+    const email = iEmail >= 0 ? norm(row[iEmail]).toLowerCase() : ''
+    if (!email && !nisd && !nisn && !name) continue
+    rows.push({ nisd, nisn, name, classCode, email })
   }
   return rows
 }
@@ -97,8 +143,10 @@ export default function EmailBelajarPage() {
   const [importResult, setImportResult] = useState<{
     created: number
     updated: number
+    warnings: number
     errors: number
     total: number
+    rejected: number
   } | null>(null)
 
   const emailByStudent = useMemo(() => {
@@ -106,6 +154,82 @@ export default function EmailBelajarPage() {
     for (const e of emails) map.set(e.student_id, e)
     return map
   }, [emails])
+
+  const byNisd = useMemo(() => {
+    const map = new Map<string, StudentRow>()
+    for (const s of students) map.set(s.nisd.trim(), s)
+    return map
+  }, [students])
+
+  const byNisn = useMemo(() => {
+    const map = new Map<string, StudentRow>()
+    for (const s of students) {
+      if (s.nisn) map.set(s.nisn.trim(), s)
+    }
+    return map
+  }, [students])
+
+  const emailOwners = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const e of emails) map.set(e.email.toLowerCase(), e.student_id)
+    return map
+  }, [emails])
+
+  const previewRows = useMemo(() => {
+    const seen = new Set<string>()
+    return importRows.map((row, idx) => {
+      const student =
+        (row.nisd && byNisd.get(row.nisd)) ||
+        (row.nisn && byNisn.get(row.nisn)) ||
+        null
+      const base = { ...row, rowNo: idx + 1 }
+      if (!student) {
+        return { ...base, status: 'error' as const, message: 'NIPD/NISN tidak ditemukan' }
+      }
+      if (
+        row.name &&
+        nameTokens(row.name).join(' ') !== nameTokens(student.full_name).join(' ')
+      ) {
+        return {
+          ...base,
+          status: 'error' as const,
+          message: 'Nama di file tidak cocok dengan NIPD',
+        }
+      }
+      const check = checkLearningEmail(row.email, student.full_name)
+      if (check.status === 'error') {
+        return { ...base, status: 'error' as const, message: check.message }
+      }
+      const key = row.email.toLowerCase()
+      if (seen.has(key)) {
+        return { ...base, status: 'error' as const, message: 'Email duplikat di file' }
+      }
+      seen.add(key)
+      const owner = emailOwners.get(key)
+      if (owner && owner !== student.id) {
+        return {
+          ...base,
+          status: 'error' as const,
+          message: 'Email sudah dipakai siswa lain',
+        }
+      }
+      return { ...base, status: check.status, message: check.message }
+    })
+  }, [importRows, byNisd, byNisn, emailOwners])
+
+  const previewCounts = useMemo(
+    () => ({
+      valid: previewRows.filter((r) => r.status === 'valid').length,
+      warning: previewRows.filter((r) => r.status === 'warning').length,
+      error: previewRows.filter((r) => r.status === 'error').length,
+    }),
+    [previewRows],
+  )
+
+  const importableRows = useMemo(
+    () => previewRows.filter((r) => r.status !== 'error'),
+    [previewRows],
+  )
 
   async function load() {
     setLoading(true)
@@ -158,10 +282,10 @@ export default function EmailBelajarPage() {
 
   function downloadTemplate() {
     const ws = XLSX.utils.aoa_to_sheet([
-      ['NIPD', 'NISN', 'Email Belajar'],
-      ['2400000001', '', 'siswa@belajar.id'],
+      ['No', 'NIPD', 'NAMA', 'KLS', 'EMAIL_BELAJAR'],
+      ['1', '2400000001', 'Nama Siswa Contoh', '7.A', 'nama.siswa2173@smp.belajar.id'],
     ])
-    ws['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 30 }]
+    ws['!cols'] = [{ wch: 5 }, { wch: 16 }, { wch: 32 }, { wch: 10 }, { wch: 36 }]
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Email Belajar')
     XLSX.writeFile(wb, 'template-import-email-belajar.xlsx')
@@ -186,27 +310,49 @@ export default function EmailBelajarPage() {
   }
 
   async function submitImport() {
-    if (importRows.length === 0) return
+    if (importableRows.length === 0) {
+      setImportError('Tidak ada baris valid untuk diimpor. Periksa pratinjau validasi.')
+      return
+    }
     setImportBusy(true)
     setImportError(null)
     setImportResult(null)
     let created = 0
     let updated = 0
+    let warnings = 0
     let errors = 0
     try {
       const chunkSize = 200
-      for (let i = 0; i < importRows.length; i += chunkSize) {
-        const chunk = importRows.slice(i, i + chunkSize)
+      for (let i = 0; i < importableRows.length; i += chunkSize) {
+        const chunk = importableRows.slice(i, i + chunkSize).map((r) => ({
+          nisd: r.nisd,
+          nisn: r.nisn,
+          name: r.name,
+          email: r.email,
+        }))
         const { data, error: err } = await supabase.rpc('admin_import_learning_emails', {
           p_rows: chunk,
         })
         if (err) throw new Error(err.message)
-        const res = data as { created: number; updated: number; errors: number }
+        const res = data as {
+          created: number
+          updated: number
+          warnings?: number
+          errors: number
+        }
         created += res.created
         updated += res.updated
+        warnings += res.warnings ?? 0
         errors += res.errors
       }
-      setImportResult({ created, updated, errors, total: importRows.length })
+      setImportResult({
+        created,
+        updated,
+        warnings,
+        errors,
+        total: previewRows.length,
+        rejected: previewCounts.error,
+      })
       await load()
     } catch (e) {
       setImportError(e instanceof Error ? e.message : String(e))
@@ -229,7 +375,7 @@ export default function EmailBelajarPage() {
     <div>
       <PageHeader
         title="Email Belajar Siswa"
-        description="Email belajar (mis. belajar.id) sebagai identitas login alternatif siswa. Import dari XLSX/CSV; email otomatis aktif sebagai identitas login saat siswa punya akun."
+        description="Email belajar alternatif login siswa. Format import: No, NIPD, NAMA, KLS, EMAIL_BELAJAR. Wajib domain @smp.belajar.id; baris kosong/strip/format salah dilewati; email dicek terhadap NIPD & nama agar tidak tertukar."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button className="btn-secondary" onClick={downloadTemplate}>
@@ -356,16 +502,17 @@ export default function EmailBelajarPage() {
       {showImport && (
         <Modal
           title="Import Email Belajar"
-          description="Format: NIPD, NISN (opsional), Email Belajar. Email dipakai sebagai identitas login alternatif."
+          description="Format: No, NIPD, NAMA, KLS, EMAIL_BELAJAR. Wajib @smp.belajar.id. Baris kosong/strip/format salah dan email yang tidak cocok nama/NIPD dilewati."
           onClose={() => setShowImport(false)}
-          size="lg"
+          size="xl"
         >
           <div className="space-y-3">
             {importError && <Alert tone="error">{importError}</Alert>}
             {importResult && (
               <Alert tone="success" title="Import selesai">
                 {importResult.total} baris: {importResult.created} baru, {importResult.updated}{' '}
-                diperbarui, {importResult.errors} gagal.
+                diperbarui, {importResult.warnings} peringatan nama, {importResult.errors} gagal
+                RPC, {importResult.rejected} dilewati validasi.
               </Alert>
             )}
             <div>
@@ -379,31 +526,52 @@ export default function EmailBelajarPage() {
               />
               {importFileName && (
                 <p className="mt-1 text-xs text-slate-500">
-                  {importFileName} · {importRows.length} baris email terbaca
+                  {importFileName} · {importRows.length} baris terbaca ·{' '}
+                  <span className="text-emerald-700">{previewCounts.valid} valid</span> ·{' '}
+                  <span className="text-amber-700">{previewCounts.warning} peringatan</span> ·{' '}
+                  <span className="text-red-600">{previewCounts.error} dilewati</span>
                 </p>
               )}
             </div>
             {importRows.length > 0 && (
-              <div className="max-h-52 overflow-auto rounded-lg border border-slate-200">
-                <table className="min-w-full text-xs">
-                  <thead className="sticky top-0 bg-slate-50">
-                    <tr>
-                      <th className="th">NIPD</th>
-                      <th className="th">NISN</th>
-                      <th className="th">Email</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {importRows.slice(0, 50).map((r, i) => (
-                      <tr key={i} className="border-t border-slate-100">
-                        <td className="td font-mono">{r.nisd || '—'}</td>
-                        <td className="td font-mono">{r.nisn || '—'}</td>
-                        <td className="td font-mono">{r.email}</td>
+              <>
+                <div className="max-h-64 overflow-auto rounded-lg border border-slate-200">
+                  <table className="min-w-full text-xs">
+                    <thead className="sticky top-0 bg-slate-50">
+                      <tr>
+                        <th className="th">No</th>
+                        <th className="th">NIPD</th>
+                        <th className="th">Nama</th>
+                        <th className="th">Email</th>
+                        <th className="th">Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {previewRows.slice(0, 100).map((r) => (
+                        <tr key={r.rowNo} className="border-t border-slate-100">
+                          <td className="td">{r.rowNo}</td>
+                          <td className="td font-mono">{r.nisd || '—'}</td>
+                          <td className="td">{r.name || '—'}</td>
+                          <td className="td font-mono">{r.email || '—'}</td>
+                          <td className="td">
+                            {r.status === 'valid' ? (
+                              <Badge tone="green">Valid</Badge>
+                            ) : r.status === 'warning' ? (
+                              <Badge tone="amber">{r.message}</Badge>
+                            ) : (
+                              <Badge tone="red">{r.message}</Badge>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Pratinjau 100 baris pertama. Semua baris valid/peringatan akan diimpor; baris
+                  merah dilewati.
+                </p>
+              </>
             )}
             <div className="flex justify-end gap-2 pt-1">
               <button type="button" className="btn-secondary" onClick={() => setShowImport(false)}>
@@ -413,10 +581,10 @@ export default function EmailBelajarPage() {
                 type="button"
                 className="btn-primary"
                 onClick={() => void submitImport()}
-                disabled={importBusy || importRows.length === 0}
+                disabled={importBusy || importableRows.length === 0}
               >
                 {importBusy ? <Spinner /> : <Upload className="h-4 w-4" />} Import{' '}
-                {importRows.length || ''} Email
+                {importableRows.length || ''} Email
               </button>
             </div>
           </div>

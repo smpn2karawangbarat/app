@@ -4,6 +4,49 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.4.0] - 2026-12-01 - Tahap B: Periode Login, Generator Akun, Modal Rombel, Pagination
+
+### Ditambahkan
+- **Login**: pilihan Sekolah (read-only), Tahun Pelajaran, dan Semester. RPC
+  `login_period_options()` dapat dipanggil anon (hanya data periode), pilihan disimpan di
+  `localStorage`, dan periode kerja tampil di header.
+- **Pengguna & Role**: tab **Administrator / Guru / Siswa**; klik nama membuka **modal Profil**;
+  tombol **Generator** membuat akun massal guru/siswa dari NIP/NUPTK/NIPD/NISN dengan password
+  batch acak (maks 50/batch, hasil per akun, salin CSV); pagination daftar akun & generator.
+- **Menu pengguna**: Profil, **Ubah Tampilan** (halaman “Dalam Pengembangan”), Info Aplikasi,
+  Keluar; halaman **Profil Saya** (`/profil`).
+- **Rombel**:
+  - Nama **Wali Kelas** dapat diklik → modal ganti wali (RPC `admin_set_homeroom`).
+    Satu wali per kelas/semester; memakai `teaching_assignments.is_homeroom`; membuat penugasan
+    “Wali Kelas” (JJM 0) bila guru belum mengajar di kelas tersebut.
+  - Aksi **Anggota Rombel** → modal daftar anggota (cari, pagination, tambah via NIPD/keluarkan
+    untuk admin).
+  - Aksi **Pembelajaran** → modal daftar pembelajaran kelas (filter semester, pagination,
+    mapel/kode/guru/JJM, badge wali).
+- **Pagination** reusable diterapkan pada DataPage (Guru/Siswa/Mapel/dll), Akun, Rombel, dan
+  modal anggota/pembelajaran/generator.
+- Migrasi `20261201110000_accounts_periods_homeroom.sql`: `login_period_options`,
+  `slugify_username`, `admin_set_homeroom`, `admin_generate_person_accounts`, dan penyiapan
+  periode 2026/2027 + semester 20261/20262.
+
+### Diubah
+- `LoginPage`, `Layout`, `App` (rute `/profil` & `/pengaturan/tampilan`), `UsersPage`,
+  `RombelPage`, `DataPage`, `main.tsx` (PeriodProvider).
+- Komponen bersama: `Modal`, `Pagination`/`usePagination`, `PeriodContext`.
+
+### Diuji
+- `npm run typecheck` dan `npm run build`: LULUS.
+- `node scripts/test-e2e.mjs`: **93 PASS / 0 FAIL** (bagian 7: periode anon, wali kelas &
+  penolakan guru, generator siswa/guru + login + skip + pembersihan, batas 50/batch).
+- Smoke test browser lokal: login (Sekolah/TP/Semester), dashboard periode, tab akun, modal
+  profil, generator, ganti wali kelas (lalu dipulihkan), modal Anggota Rombel, modal
+  Pembelajaran, pagination, menu Profil/Ubah Tampilan/Info Aplikasi.
+
+### Catatan
+- **Ubah Tampilan** sengaja WIP (rencana tema/aksen/ukuran teks).
+- Generator **belum dijalankan massal di staging**; menunggu persetujuan pembuatan akun nyata
+  massal (sesuai aturan proyek). Fitur sudah diuji dengan data dummy lokal.
+
 ## [0.3.0] - 2026-12-01 - Tahap B: Manajemen Akun Real (B-12)
 
 ### Ditambahkan

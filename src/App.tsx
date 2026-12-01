@@ -8,6 +8,7 @@ import DashboardPage from './pages/DashboardPage'
 import ImportWizard from './pages/import/ImportWizard'
 import ImportHistoryPage from './pages/import/ImportHistoryPage'
 import WipPage from './pages/WipPage'
+import ProfilePage from './pages/ProfilePage'
 import {
   SekolahPage,
   TahunPelajaranPage,
@@ -175,6 +176,25 @@ export default function App() {
               }
             />
           ))}
+          <Route
+            path="/profil"
+            element={
+              <Guard path="/profil">
+                <ProfilePage />
+              </Guard>
+            }
+          />
+          <Route
+            path="/pengaturan/tampilan"
+            element={
+              <Guard path="/pengaturan/tampilan">
+                <WipPage
+                  title="Ubah Tampilan"
+                  description="Rencana pengembangan: pilihan tema terang/gelap, warna aksen sekolah, ukuran teks, dan tata letak sidebar. Fitur ini sengaja ditandai Dalam Pengembangan agar tidak diklaim selesai sebelum diuji."
+                />
+              </Guard>
+            }
+          />
         </Route>
       </Route>
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Search, AlertTriangle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { PageHeader, Spinner, EmptyState, Alert } from '../components/ui'
+import { Pagination, usePagination } from '../components/Pagination'
 
 export interface ColumnDef<T = Record<string, unknown>> {
   key: string
@@ -73,6 +74,11 @@ export default function DataPage<T extends Record<string, unknown>>({
     )
   }, [rows, query, config.searchKeys, config.columns])
 
+  const pagination = usePagination(filtered.length, 15)
+  useEffect(() => {
+    pagination.setPage(1)
+  }, [query, pagination.setPage])
+
   return (
     <div>
       <PageHeader
@@ -131,7 +137,7 @@ export default function DataPage<T extends Record<string, unknown>>({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filtered.map((row, idx) => (
+                {pagination.slice(filtered).map((row, idx) => (
                   <tr key={String((row as Record<string, unknown>).id ?? idx)} className="hover:bg-slate-50/60">
                     {config.columns.map((c) => (
                       <td key={c.key} className={`td ${c.className ?? ''}`}>
@@ -143,6 +149,14 @@ export default function DataPage<T extends Record<string, unknown>>({
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            total={filtered.length}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+            itemLabel="baris"
+          />
         </div>
       )}
     </div>

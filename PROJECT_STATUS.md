@@ -193,13 +193,21 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-02 Form Buat Rombel (pilih Tahun Pelajaran, validasi) | WIP | Kode ada; belum diuji ulang |
 | B-03 Form Edit Rombel | WIP | Kode ada; belum diuji ulang |
 | B-04 Hapus Rombel + konfirmasi | FIX | Belum ada dialog konfirmasi |
-| B-05 Tambah Anggota Rombel (input NIPD) | FIX | Masih `alert(...)` |
-| B-06 Keluarkan Anggota + update `student_count` | WIP | Belum diuji |
+| B-05 Tambah Anggota Rombel (input NIPD) | DONE | Modal Anggota Rombel; validasi NIPD & duplikat; smoke test |
+| B-06 Keluarkan Anggota + update `student_count` | DONE | Konfirmasi + update `student_count`; smoke test |
 | B-07 Halaman Pembelajaran | DONE | File orphan dihapus; halaman nyata dari `dataConfigs`; build LULUS; E2E 58 PASS |
 | B-12 Manajemen akun & role | DONE | `UsersPage.tsx` CRUD + 7 RPC `admin_*`; E2E 75 PASS; 5 akun staging login OK |
 | B-13 Reset password | WIP | Reset oleh SuperAdmin selesai; reset mandiri belum |
+| B-15 Login Tahun Pelajaran & Semester | DONE | RPC `login_period_options`, `PeriodContext`, localStorage, header; smoke test |
+| B-16 Profil akun & menu pengguna | DONE | Modal Profil, `/profil`, menu Ubah Tampilan (WIP), Info Aplikasi |
+| B-17 Generator akun Guru/Siswa | DONE | RPC `admin_generate_person_accounts`; maks 50/batch; E2E; belum massal staging |
+| B-18 Modal Rombel + pagination | DONE | Wali kelas clickable (`admin_set_homeroom`), Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
 
 **Catatan lingkungan pengembangan:**
 - `.env` pengembangan kini menunjuk Supabase lokal (`http://127.0.0.1:54321`) agar E2E dapat berjalan.
 - Build deploy tetap memakai `.env.production.local` (Supabase online `ivqytkymppcvhbnvexsj`).
 - `supabase db reset` di mesin ini butuh waktu >120 detik; REST lokal merespons 200 dan E2E lulus penuh.
+- E2E terakhir: **93 PASS / 0 FAIL**; smoke test browser mencakup login+periode, tab/profil/generator akun,
+  ganti wali kelas, modal Anggota Rombel, modal Pembelajaran, pagination, dan menu pengguna.
+- Migrasi `20261201110000_accounts_periods_homeroom.sql` menambahkan opsi periode login,
+  generator akun, dan penetapan wali kelas; belum dijalankan massal di staging.

@@ -11,9 +11,9 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **13 file** (`supabase/migrations/20261201090000` … `20261201100500`) |
+| Migrasi | **14 file** (`supabase/migrations/20261201090000` … `20261201110000`) |
 | Tabel `public` | **16** |
-| Fungsi `public` | **34** (helper RLS, import, rollback, keamanan, manajemen akun B-12) |
+| Fungsi `public` | **38** (helper RLS, import, rollback, keamanan, akun B-12, periode/generator/wali kelas) |
 | RLS aktif | **16 / 16 tabel** |
 | Policy RLS | **33** |
 | Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
@@ -39,6 +39,7 @@
 | `20261201091000_tahapA_login_normalize.sql` | Normalisasi pencarian login (trim/lower) |
 | `20261201100000_account_management.sql` | **B-12**: `require_superadmin`, `admin_create_account`, `admin_update_account`, `admin_set_password`, `admin_set_account_active`, `admin_set_account_role`, `admin_delete_account`, `admin_link_account` + audit |
 | `20261201100500_school_identity.sql` | Ganti sekolah placeholder menjadi SMPN 2 Karawang Barat (NPSN 20217931) |
+| `20261201110000_accounts_periods_homeroom.sql` | `login_period_options`, `slugify_username`, `admin_set_homeroom`, `admin_generate_person_accounts`; penyiapan 2026/2027 + 20261/20262 |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -261,15 +262,15 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 16 tabel terverifikasi |
-| Migrasi diterapkan | **13 dari 13** via `supabase db push` |
+| Migrasi diterapkan | **14 dari 14** via `supabase db push` |
 | Tabel online | 16 (terverifikasi) |
 | Policy RLS online | 33 (terverifikasi) |
-| Fungsi `public` online | 34 (termasuk 8 fungsi manajemen akun B-12) |
+| Fungsi `public` online | 38 (termasuk akun B-12, periode login, generator, wali kelas) |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (16 tabel, 33 policy RLS, 34 fungsi
-`public`) yang identik dengan database lokal. Migrasi B-12 dan identitas sekolah diterapkan
-tanpa menghapus data akademik.
+**Kesimpulan:** database online memiliki skema lengkap (16 tabel, 33 policy RLS, 38 fungsi
+`public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
+generator akun, dan wali kelas diterapkan tanpa menghapus data akademik.
 
 **Verifikasi:**
 
@@ -277,7 +278,7 @@ tanpa menghapus data akademik.
 -- Hasil query langsung ke proyek online:
 -- 16 tabel public
 -- 33 policy RLS
--- 34 fungsi public
+-- 38 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -302,3 +303,20 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Uji | E2E bagian 6: 17 pengujian; total **75 PASS / 0 FAIL** |
 | Staging | `admin`, `operator`, `guru`, `siswa`, `superadmin` login OK; guru/siswa tertaut record |
 | Identitas sekolah | `SMPN 2 Karawang Barat`, NPSN `20217931` |
+
+---
+
+## 12. Periode Login, Generator Akun, dan Wali Kelas (2026-12-01)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261201110000_accounts_periods_homeroom.sql` |
+| Periode login | `login_period_options()` — security definer, dapat dipanggil `anon`, hanya mengembalikan sekolah/tahun/semester. |
+| Penyiapan periode | Memastikan `2026/2027` ada; semester `20261` (aktif) dan `20262`; menjadikan 2026/2027 + Ganjil aktif untuk sekolah proyek. |
+| Wali kelas | `admin_set_homeroom(classroom, semester, teacher)` — hanya `is_admin()`; satu wali per kelas/semester; memakai `teaching_assignments.is_homeroom`; membuat subject `WALI-KELAS` + penugasan JJM 0 bila guru belum mengajar di kelas. |
+| Generator akun | `admin_generate_person_accounts(kind, ids[], password)` — superadmin; maks 50/batch; username dari NIP/NUPTK/NIPD/NISN, fallback slug nama; skip akun yang sudah ada; hasil `created/skipped/error` per baris. |
+| Helper | `slugify_username(text)` untuk fallback username. |
+| UI | `LoginPage`, `PeriodContext`, `UsersPage` (tab/profil/generator), `RombelPage` (modal wali/anggota/pembelajaran), `ProfilePage`, `Pagination`, `Modal`. |
+| Audit | `SET_HOMEROOM`; pembuatan akun generator memakai audit `CREATE_USER` per akun. |
+| Uji | E2E bagian 7; total **93 PASS / 0 FAIL**; smoke test browser lokal. |
+| Staging | Migrasi diterapkan; `login_period_options` mengembalikan 2026/2027 + 20261/20262. Generator belum dijalankan massal di staging. |

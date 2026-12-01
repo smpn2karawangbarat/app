@@ -1,7 +1,17 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { School, User, Lock, LogIn, ShieldCheck, Info } from 'lucide-react'
+import {
+  School,
+  User,
+  Lock,
+  LogIn,
+  ShieldCheck,
+  Info,
+  CalendarDays,
+  KeyRound,
+} from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { usePeriod } from '../context/PeriodContext'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { Alert, Spinner } from '../components/ui'
 
@@ -22,11 +32,31 @@ const SHOW_DEMO_ACCOUNTS =
 
 export default function LoginPage() {
   const { signInWithUsername, error } = useAuth()
+  const {
+    loading: periodLoading,
+    error: periodError,
+    school,
+    academicYears,
+    selectedAcademicYearId,
+    selectedSemesterId,
+    selectedAcademicYear,
+    selectedSemester,
+    semestersForYear,
+    setAcademicYear,
+    setSemester,
+  } = usePeriod()
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
+  const [forgot, setForgot] = useState(false)
+
+  const schoolName =
+    school?.name ?? (import.meta.env.VITE_SCHOOL_NAME as string | undefined) ?? 'Sekolah Anda'
+  const semesterOptions = selectedAcademicYearId
+    ? semestersForYear(selectedAcademicYearId)
+    : []
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -58,9 +88,7 @@ export default function LoginPage() {
             </div>
             <div>
               <div className="text-lg font-bold">SIM Sekolah</div>
-              <div className="text-sm text-white/80">
-                {(import.meta.env.VITE_SCHOOL_NAME as string | undefined) ?? 'Sekolah Anda'}
-              </div>
+              <div className="text-sm text-white/80">{schoolName}</div>
             </div>
           </div>
           <h1 className="mt-10 max-w-md text-3xl font-bold leading-tight lg:text-4xl">
@@ -106,13 +134,43 @@ export default function LoginPage() {
             </div>
           )}
 
+          {periodError && (
+            <div className="mb-4">
+              <Alert tone="warning" title="Periode belum dapat dimuat">
+                {periodError}. Anda tetap dapat login; hubungi Operator untuk melengkapi tahun
+                pelajaran/semester.
+              </Alert>
+            </div>
+          )}
+
           {(localError || error) && (
             <div className="mb-4">
               <Alert tone="error">{localError || error}</Alert>
             </div>
           )}
 
+          {forgot && (
+            <div className="mb-4">
+              <Alert tone="info" title="Lupa password?">
+                Hubungi <b>Operator</b> atau <b>SuperAdmin</b> sekolah. Mereka dapat mereset
+                password dari menu <b>Sistem → Pengguna &amp; Role</b>.
+              </Alert>
+            </div>
+          )}
+
           <form onSubmit={onSubmit} className="space-y-4">
+            <div>
+              <label className="label" htmlFor="school">
+                Sekolah
+              </label>
+              <div className="relative">
+                <School className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <select id="school" className="input appearance-none bg-slate-50 pl-9" disabled>
+                  <option>{schoolName}</option>
+                </select>
+              </div>
+            </div>
+
             <div>
               <label className="label" htmlFor="username">
                 Username / NIP / NIPD / NISN
@@ -148,6 +206,70 @@ export default function LoginPage() {
                   required
                 />
               </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="academic-year">
+                  Tahun Pelajaran
+                </label>
+                <div className="relative">
+                  <CalendarDays className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <select
+                    id="academic-year"
+                    className="input pl-9"
+                    value={selectedAcademicYearId ?? ''}
+                    onChange={(e) => setAcademicYear(e.target.value)}
+                    disabled={periodLoading || academicYears.length === 0}
+                  >
+                    {academicYears.length === 0 && <option value="">Belum ada data</option>}
+                    {academicYears.map((y) => (
+                      <option key={y.id} value={y.id}>
+                        {y.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="label" htmlFor="semester">
+                  Semester
+                </label>
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <select
+                    id="semester"
+                    className="input pl-9"
+                    value={selectedSemesterId ?? ''}
+                    onChange={(e) => setSemester(e.target.value)}
+                    disabled={periodLoading || semesterOptions.length === 0}
+                  >
+                    {semesterOptions.length === 0 && <option value="">Belum ada data</option>}
+                    {semesterOptions.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {selectedAcademicYear?.code ?? ''} {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-400">
+                {periodLoading
+                  ? 'Memuat periode…'
+                  : selectedAcademicYear && selectedSemester
+                    ? `${selectedAcademicYear.code} · ${selectedSemester.name}`
+                    : 'Periode belum dipilih'}
+              </span>
+              <button
+                type="button"
+                className="font-medium text-brand-600 hover:underline"
+                onClick={() => setForgot((v) => !v)}
+              >
+                Lupa Password?
+              </button>
             </div>
 
             <button type="submit" className="btn-primary w-full" disabled={submitting}>

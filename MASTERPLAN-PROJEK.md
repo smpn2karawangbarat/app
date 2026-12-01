@@ -113,6 +113,10 @@ Status rinci Tahap B (sedang berjalan):
 | Rombel - buat | FIX | BELUM | academic_year_id diisi school_id (salah semantik) |
 | Pembelajaran | DONE | LULUS | File orphan src/pages/PembelajaranPage.tsx dihapus; halaman nyata berasal dari dataConfigs; build LULUS; E2E 58 PASS |
 | Pengguna & Role (akun real) | DONE | LULUS | UsersPage CRUD + RPC security definer; sekolah SMPN 2 Karawang Barat; build LULUS; E2E 75 PASS; login 4 peran staging OK |
+| Login periode (TP/Semester) | DONE | LULUS | `login_period_options` + `PeriodContext`; pilihan di localStorage; header; smoke test browser |
+| Profil akun & menu pengguna | DONE | LULUS | Modal Profil di UsersPage + `/profil`; menu Profil/Ubah Tampilan (WIP)/Info Aplikasi |
+| Generator akun Guru/Siswa | DONE | LULUS | `admin_generate_person_accounts` + modal generator; E2E; belum dijalankan massal di staging |
+| Modal Rombel & pagination | DONE | LULUS | Wali kelas clickable (`admin_set_homeroom`), Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
 
 ---
 
@@ -141,8 +145,8 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-02 | Form Buat Rombel - pilih Tahun Pelajaran (bukan School ID), validasi tingkat 7-9 dan paralel A-J | WIP | Uji: buat rombel baru -> tampil di daftar |
 | B-03 | Form Edit Rombel - ubah nama/tingkat/paralel dengan validasi unique | WIP | Uji: edit -> berubah dan tidak bentrok unique |
 | B-04 | Hapus Rombel - dengan dialog konfirmasi dan peringatan cascade anggota | FIX | Uji: hapus rombel kosong dan rombel berisi |
-| B-05 | Tambah Anggota Rombel - input NIPD tersambung, tampilkan error jika siswa tidak ada / sudah anggota | FIX | Uji: tambah anggota valid + duplikat ditolak |
-| B-06 | Keluarkan Anggota - konfirmasi dan update student_count | WIP | Uji: keluarkan -> hilang dari daftar |
+| B-05 | Tambah Anggota Rombel - input NIPD tersambung, tampilkan error jika siswa tidak ada / sudah anggota | DONE | Modal Anggota Rombel; validasi NIPD + duplikat; smoke test |
+| B-06 | Keluarkan Anggota - konfirmasi dan update student_count | DONE | Konfirmasi + update `student_count`; smoke test |
 | B-07 | Halaman Pembelajaran - bersihkan file orphan PembelajaranPage.tsx | DONE | Halaman nyata ada di dataConfigs; orphan dihapus; build LULUS; E2E 58 PASS |
 | B-08 | CRUD Mata Pelajaran | TODO | Tambah/ubah/nonaktifkan mapel |
 | B-09 | CRUD Tahun Pelajaran dan Semester | TODO | Tambah tahun/semester + set aktif |
@@ -151,6 +155,10 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-12 | CRUD Pengguna dan Role | DONE | `admin_create_account` dkk. + `UsersPage` CRUD; E2E 75 PASS; login 4 peran staging OK |
 | B-13 | Reset password mandiri / oleh operator | WIP | Reset oleh SuperAdmin (RPC + UI) selesai; reset mandiri (self-service) belum |
 | B-14 | Trigger audit generik untuk seluruh DML | TODO | Semua perubahan tercatat di audit_logs |
+| B-15 | Login dengan Tahun Pelajaran & Semester | DONE | `login_period_options`, `PeriodContext`, localStorage, header |
+| B-16 | Profil akun + menu pengguna (Profil/Ubah Tampilan/Info) | DONE | Modal Profil, `/profil`, Ubah Tampilan WIP, Info Aplikasi |
+| B-17 | Generator akun massal Guru/Siswa | DONE | `admin_generate_person_accounts`, maks 50/batch, E2E; belum massal staging |
+| B-18 | Modal Rombel: ganti wali, anggota, pembelajaran + pagination | DONE | `admin_set_homeroom`, modal, pagination; E2E 93 PASS |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
 
@@ -223,6 +231,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-01 | (uncommitted) | B-01: hapus kolom fiktif, wali kelas via teaching_assignments, +3 uji E2E | npm run build LULUS; node scripts/test-e2e.mjs 58 PASS / 0 FAIL | DONE |
 | 2026-12-01 | (uncommitted) | B-07: hapus file orphan src/pages/PembelajaranPage.tsx | npm run build LULUS; node scripts/test-e2e.mjs 58 PASS / 0 FAIL | DONE |
 | 2026-12-01 | (uncommitted) | B-12: manajemen akun real Admin/Operator/Guru/Siswa + rename sekolah SMPN 2 Karawang Barat | npm run build LULUS; node scripts/test-e2e.mjs 75 PASS / 0 FAIL; staging login 5 akun OK; 2 migrasi diterapkan | DONE |
+| 2026-12-01 | (uncommitted) | B-15..B-18: periode login, profil/menu, generator akun, modal Rombel & pagination | typecheck/build LULUS; E2E 93 PASS / 0 FAIL; smoke test browser lokal | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

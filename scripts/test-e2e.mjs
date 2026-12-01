@@ -696,6 +696,214 @@ async function main() {
   }
 
   /* ------------------------------------------------------------------ */
+  section('7. Periode login, wali kelas, dan generator akun (Tahap B)')
+
+  // 7.1 Opsi periode untuk halaman login (anon)
+  const { data: periodOpts, error: periodErr } = await makeClient().rpc('login_period_options')
+  check(
+    'Opsi periode dapat dibaca tanpa login',
+    !periodErr && periodOpts?.school?.name === 'SMPN 2 Karawang Barat',
+    periodErr?.message ?? periodOpts?.school?.name,
+  )
+  check(
+    'Tahun pelajaran 2026/2027 tersedia',
+    (periodOpts?.academic_years ?? []).some((y) => y.code === '2026/2027'),
+    JSON.stringify(periodOpts?.academic_years?.map((y) => y.code)),
+  )
+  check(
+    'Semester 20261 & 20262 tersedia',
+    (periodOpts?.semesters ?? []).some((s) => s.code === '20261') &&
+      (periodOpts?.semesters ?? []).some((s) => s.code === '20262'),
+    JSON.stringify(periodOpts?.semesters?.map((s) => s.code)),
+  )
+  check(
+    'Semester aktif adalah Ganjil 20261',
+    periodOpts?.active_semester_id === periodOpts?.semesters?.find((s) => s.code === '20261')?.id,
+  )
+
+  // 7.2 Wali kelas: guru ditolak, admin dapat menetapkan (termasuk membuat
+  // penugasan WALI-KELAS bila guru belum mengajar di kelas tersebut).
+  const CLASS_8A = '44444444-0000-0000-0000-000000000003'
+  const CLASS_7A = '44444444-0000-0000-0000-000000000001'
+  const SEM_20261 = '33333333-3333-3333-3333-333333333333'
+  const BUDI_ID = '66666666-0000-0000-0000-000000000001'
+  const RINA_ID = '66666666-0000-0000-0000-000000000003'
+
+  const guruHomeroom = await guru.rpc('admin_set_homeroom', {
+    p_classroom_id: CLASS_8A,
+    p_semester_id: SEM_20261,
+    p_teacher_id: BUDI_ID,
+  })
+  check(
+    'Guru tidak dapat mengganti wali kelas',
+    Boolean(guruHomeroom.error?.message?.includes('FORBIDDEN')),
+    guruHomeroom.error?.message ?? 'tidak ditolak',
+  )
+
+  let createdHomeroomId = null
+  let createdWalikelasSubject = false
+  try {
+    const setHomeroom = await admin.rpc('admin_set_homeroom', {
+      p_classroom_id: CLASS_8A,
+      p_semester_id: SEM_20261,
+      p_teacher_id: BUDI_ID,
+    })
+    check(
+      'SuperAdmin dapat menetapkan wali kelas',
+      setHomeroom.data?.ok === true,
+      JSON.stringify(setHomeroom.error ?? setHomeroom.data),
+    )
+    createdHomeroomId = setHomeroom.data?.assignment_id ?? null
+    createdWalikelasSubject = setHomeroom.data?.created_assignment === true
+
+    const { data: homeroomRow } = await admin
+      .from('teaching_assignments')
+      .select('id, teacher_id, is_homeroom, subject:subjects(code)')
+      .eq('classroom_id', CLASS_8A)
+      .eq('semester_id', SEM_20261)
+      .eq('is_homeroom', true)
+      .maybeSingle()
+    check(
+      'Wali kelas tersimpan di teaching_assignments',
+      homeroomRow?.teacher_id === BUDI_ID && homeroomRow?.is_homeroom === true,
+      JSON.stringify(homeroomRow),
+    )
+    check(
+      'Penugasan WALI-KELAS dibuat bila guru belum mengajar di kelas',
+      createdWalikelasSubject && homeroomRow?.subject?.code === 'WALI-KELAS',
+      JSON.stringify(homeroomRow?.subject),
+    )
+
+    // Ganti ke guru lain pada kelas yang sudah punya pembelajaran (7.A).
+    const change = await admin.rpc('admin_set_homeroom', {
+      p_classroom_id: CLASS_7A,
+      p_semester_id: SEM_20261,
+      p_teacher_id: RINA_ID,
+    })
+    check('Wali kelas dapat diganti ke guru lain', change.data?.ok === true, JSON.stringify(change.error ?? change.data))
+    const { data: changedRow } = await admin
+      .from('teaching_assignments')
+      .select('id, teacher_id, is_homeroom')
+      .eq('classroom_id', CLASS_7A)
+      .eq('semester_id', SEM_20261)
+      .eq('is_homeroom', true)
+      .maybeSingle()
+    check('Hanya satu wali kelas aktif per kelas/semester', changedRow?.teacher_id === RINA_ID, JSON.stringify(changedRow))
+    // Kembalikan wali kelas 7.A ke Budi (seed).
+    await admin.rpc('admin_set_homeroom', {
+      p_classroom_id: CLASS_7A,
+      p_semester_id: SEM_20261,
+      p_teacher_id: BUDI_ID,
+    })
+  } finally {
+    if (createdHomeroomId) {
+      await admin.from('teaching_assignments').delete().eq('id', createdHomeroomId)
+    }
+    if (createdWalikelasSubject) {
+      await admin.from('subjects').delete().eq('code', 'WALI-KELAS')
+    }
+  }
+
+  // 7.3 Generator akun siswa
+  const batchPass = 'BatchE2E123!'
+  const { data: genStudent } = await admin
+    .from('students')
+    .select('id, full_name, nisd')
+    .is('user_id', null)
+    .order('nisd')
+    .limit(1)
+    .maybeSingle()
+  if (genStudent) {
+    const gen = await admin.rpc('admin_generate_person_accounts', {
+      p_kind: 'siswa',
+      p_ids: [genStudent.id],
+      p_password: batchPass,
+    })
+    check(
+      'Generator membuat akun siswa dari NIPD',
+      gen.data?.created === 1 && gen.data?.results?.[0]?.username === genStudent.nisd,
+      JSON.stringify(gen.error ?? gen.data),
+    )
+    const generatedUsername = gen.data?.results?.[0]?.username
+    let generatedUserId = null
+    if (generatedUsername) {
+      const generatedClient = await signIn(generatedUsername, batchPass)
+      const { data: ctx } = await generatedClient.rpc('current_user_context')
+      check('Akun hasil generator dapat login', ctx?.student_id === genStudent.id, ctx?.full_name)
+      const again = await admin.rpc('admin_generate_person_accounts', {
+        p_kind: 'siswa',
+        p_ids: [genStudent.id],
+        p_password: batchPass,
+      })
+      check(
+        'Generator melewati siswa yang sudah punya akun',
+        again.data?.skipped === 1 && again.data?.created === 0,
+        JSON.stringify(again.data ?? again.error),
+      )
+      const { data: studentRow } = await admin
+        .from('students')
+        .select('user_id')
+        .eq('id', genStudent.id)
+        .single()
+      generatedUserId = studentRow?.user_id ?? null
+    }
+    if (generatedUserId) await admin.rpc('admin_delete_account', { p_user_id: generatedUserId })
+    const { data: afterGen } = await admin.from('students').select('user_id').eq('id', genStudent.id).single()
+    check('Akun hasil generator siswa dibersihkan', afterGen?.user_id === null, JSON.stringify(afterGen))
+  }
+
+  // 7.4 Generator akun guru
+  const { data: genTeacher } = await admin
+    .from('teachers')
+    .select('id, full_name, nip, nuptk')
+    .is('user_id', null)
+    .order('full_name')
+    .limit(1)
+    .maybeSingle()
+  if (genTeacher) {
+    const gen = await admin.rpc('admin_generate_person_accounts', {
+      p_kind: 'guru',
+      p_ids: [genTeacher.id],
+      p_password: batchPass,
+    })
+    check(
+      'Generator membuat akun guru dari NIP/NUPTK',
+      gen.data?.created === 1 &&
+        Boolean(gen.data?.results?.[0]?.username),
+      JSON.stringify(gen.error ?? gen.data),
+    )
+    let generatedUserId = null
+    const generatedUsername = gen.data?.results?.[0]?.username
+    if (generatedUsername) {
+      const generatedClient = await signIn(generatedUsername, batchPass)
+      const { data: ctx } = await generatedClient.rpc('current_user_context')
+      check('Akun guru hasil generator tertaut ke teacher', ctx?.teacher_id === genTeacher.id, ctx?.full_name)
+      const { data: teacherRow } = await admin
+        .from('teachers')
+        .select('user_id')
+        .eq('id', genTeacher.id)
+        .single()
+      generatedUserId = teacherRow?.user_id ?? null
+    }
+    if (generatedUserId) await admin.rpc('admin_delete_account', { p_user_id: generatedUserId })
+    const { data: afterGen } = await admin.from('teachers').select('user_id').eq('id', genTeacher.id).single()
+    check('Akun guru hasil generator dibersihkan', afterGen?.user_id === null, JSON.stringify(afterGen))
+  }
+
+  // 7.5 Batas batch generator
+  const tooManyIds = Array.from({ length: 51 }, () => randomUUID())
+  const tooMany = await admin.rpc('admin_generate_person_accounts', {
+    p_kind: 'siswa',
+    p_ids: tooManyIds,
+    p_password: batchPass,
+  })
+  check(
+    'Generator menolak lebih dari 50 akun per batch',
+    Boolean(tooMany.error?.message?.includes('MAKSIMAL_50')),
+    tooMany.error?.message ?? 'tidak ditolak',
+  )
+
+  /* ------------------------------------------------------------------ */
   console.log('\n' + '='.repeat(64))
   console.log(`HASIL: ${passed} lulus, ${failed} gagal`)
   if (failed > 0) {

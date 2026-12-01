@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
 import {
   Menu,
@@ -9,11 +9,16 @@ import {
   ShieldCheck,
   School,
   CircleDot,
+  UserRound,
+  Palette,
+  Info,
 } from 'lucide-react'
 import { NAV_GROUPS, canAccess } from '../navigation'
 import { useAuth } from '../context/AuthContext'
+import { usePeriod } from '../context/PeriodContext'
 import { ROLE_LABELS } from '../lib/types'
 import { Badge } from './ui'
+import { Modal } from './Modal'
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { context } = useAuth()
@@ -75,7 +80,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="border-t border-slate-200 px-4 py-3 text-[11px] text-slate-400">
         <div className="flex items-center gap-1.5">
           <CircleDot className="h-3 w-3 text-emerald-500" />
-          Tahap 1 — Fondasi & Import
+          Tahap B — Data Referensi & Akun
         </div>
       </div>
     </div>
@@ -84,8 +89,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export default function Layout() {
   const { context, signOut } = useAuth()
+  const { selectedAcademicYear, selectedSemester } = usePeriod()
+  const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
   const location = useLocation()
 
   const currentLabel = useMemo(() => {
@@ -133,8 +141,15 @@ export default function Layout() {
 
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold text-slate-900">{currentLabel}</div>
-            <div className="truncate text-xs text-slate-500">
-              {context?.school_name} · NPSN {context?.school_npsn}
+            <div className="flex items-center gap-2 truncate text-xs text-slate-500">
+              <span className="truncate">
+                {context?.school_name} · NPSN {context?.school_npsn}
+              </span>
+              {selectedAcademicYear && (
+                <span className="hidden shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700 sm:inline">
+                  {selectedAcademicYear.code} · {selectedSemester?.name ?? '—'}
+                </span>
+              )}
             </div>
           </div>
 
@@ -176,6 +191,40 @@ export default function Layout() {
                   <button
                     onClick={() => {
                       setMenuOpen(false)
+                      navigate('/profil')
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  >
+                    <UserRound className="h-4 w-4" />
+                    Profil
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false)
+                      navigate('/pengaturan/tampilan')
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  >
+                    <Palette className="h-4 w-4" />
+                    Ubah Tampilan
+                    <span className="ml-auto rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                      WIP
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false)
+                      setInfoOpen(true)
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  >
+                    <Info className="h-4 w-4" />
+                    Info Aplikasi
+                  </button>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false)
                       void signOut()
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-red-600 hover:bg-red-50"
@@ -196,10 +245,52 @@ export default function Layout() {
         <footer className="mx-auto w-full max-w-7xl px-4 pb-6 text-center text-xs text-slate-400 sm:px-6">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Data dilindungi RLS Supabase · Tahap 1
+            Data dilindungi RLS Supabase · Tahap B
           </span>
         </footer>
       </div>
+
+      {infoOpen && (
+        <Modal
+          title="Info Aplikasi"
+          description="Sistem Informasi Sekolah — staging"
+          onClose={() => setInfoOpen(false)}
+          size="sm"
+        >
+          <div className="space-y-2 text-sm text-slate-600">
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-400">Aplikasi</span>
+              <span className="font-medium text-slate-800">SIM Sekolah</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-400">Sekolah</span>
+              <span className="text-right font-medium text-slate-800">
+                {context?.school_name ?? '—'}
+              </span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-400">NPSN</span>
+              <span className="font-medium text-slate-800">{context?.school_npsn ?? '—'}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-400">Periode kerja</span>
+              <span className="font-medium text-slate-800">
+                {selectedAcademicYear
+                  ? `${selectedAcademicYear.code} · ${selectedSemester?.name ?? '—'}`
+                  : '—'}
+              </span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-400">Versi</span>
+              <span className="font-medium text-slate-800">0.4.0 (Tahap B)</span>
+            </div>
+            <p className="pt-2 text-xs text-slate-500">
+              Data dilindungi Row Level Security Supabase. Perubahan tampilan (tema) direncanakan
+              pada tahap berikutnya.
+            </p>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

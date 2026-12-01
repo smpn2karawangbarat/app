@@ -41,7 +41,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       )
       return
     }
-    setContext((data as UserContext) ?? null)
+    const ctx = (data as UserContext) ?? null
+    if (ctx && ctx.homeroom_classroom_ids?.length && !ctx.roles?.includes('wali_kelas')) {
+      ctx.roles = [...(ctx.roles || []), 'wali_kelas']
+    }
+    setContext(ctx)
     setError(null)
   }, [])
 

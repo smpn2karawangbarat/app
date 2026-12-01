@@ -174,3 +174,24 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | Siswa | siswa | siswa@staging.sekolah.local | (lihat `.test-accounts.local`) |
 
 **Catatan:** Login online diuji via Supabase Auth REST API (HTTP 200, access_token diterima untuk semua 4 akun). RLS diverifikasi melalui `security_overview()` RPC yang menunjukkan 16 tabel dengan RLS aktif dan policy lengkap. Uji interaktif di browser (navigasi per role) dapat dilakukan di URL deployment.
+
+---
+
+## 10. Tahap B - CRUD Data Referensi (sedang berjalan, mulai 2026-12-01)
+
+**Status tahap: WIP.** Backlog rinci ada di `MASTERPLAN-PROJEK.md` bagian 4.2.
+
+| Item | Status | Bukti |
+|---|---|---|
+| B-01 Perbaiki query Rombel (kolom fiktif `homeroom_teacher_name`) | DONE | Build LULUS; E2E 58 PASS; wali kelas dari `teaching_assignments` |
+| B-02 Form Buat Rombel (pilih Tahun Pelajaran, validasi) | WIP | Kode ada; belum diuji ulang |
+| B-03 Form Edit Rombel | WIP | Kode ada; belum diuji ulang |
+| B-04 Hapus Rombel + konfirmasi | FIX | Belum ada dialog konfirmasi |
+| B-05 Tambah Anggota Rombel (input NIPD) | FIX | Masih `alert(...)` |
+| B-06 Keluarkan Anggota + update `student_count` | WIP | Belum diuji |
+| B-07 Halaman Pembelajaran | FIX | `src/pages/PembelajaranPage.tsx` kosong (hanya BOM) tetapi menimpa `dataConfigs` |
+
+**Catatan lingkungan pengembangan:**
+- `.env` pengembangan kini menunjuk Supabase lokal (`http://127.0.0.1:54321`) agar E2E dapat berjalan.
+- Build deploy tetap memakai `.env.production.local` (Supabase online `ivqytkymppcvhbnvexsj`).
+- `supabase db reset` di mesin ini butuh waktu >120 detik; REST lokal merespons 200 dan E2E lulus penuh.

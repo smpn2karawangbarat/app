@@ -248,6 +248,37 @@ async function main() {
   check('Siswa ditolak membaca security_overview', Boolean(siswaSecurityError))
 
   /* ------------------------------------------------------------------ */
+  section('3b. Rombel & wali kelas (B-01)')
+  const { data: classroomRows, error: classroomErr } = await admin
+    .from('classrooms')
+    .select('id, name, student_count, academic_years(id, code, school_id)')
+    .order('name')
+  check(
+    'Daftar rombel dapat dibaca tanpa kolom fiktif',
+    !classroomErr && (classroomRows ?? []).length === SEED_COUNTS.classrooms,
+    classroomErr?.message ?? `${classroomRows?.length ?? 0} rombel`,
+  )
+  const { error: bogusColumnErr } = await admin
+    .from('classrooms')
+    .select('homeroom_teacher_name')
+    .limit(1)
+  check(
+    'Kolom homeroom_teacher_name tidak ada di skema',
+    Boolean(bogusColumnErr),
+    bogusColumnErr?.message ?? 'kolom ditemukan',
+  )
+  const { data: homeroomRows, error: homeroomErr } = await admin
+    .from('teaching_assignments')
+    .select('classroom_id, teacher:teachers(full_name)')
+    .eq('is_homeroom', true)
+  const homeroomCount = (homeroomRows ?? []).filter((r) => r.classroom_id && r.teacher?.full_name).length
+  check(
+    'Wali kelas dapat diambil dari teaching_assignments',
+    !homeroomErr && homeroomCount >= 1,
+    homeroomErr?.message ?? `${homeroomCount} wali kelas`,
+  )
+
+  /* ------------------------------------------------------------------ */
   section('4. Import & rollback per entitas (data dummy)')
 
   // 4.1 Sekolah

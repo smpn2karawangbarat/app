@@ -32,7 +32,7 @@
 | Tahun Pelajaran (baca) | 🟡 | Staf | `/tahun-pelajaran` | `academic_years`, `semesters` | Edit belum ada |
 | Guru / PTK (baca) | 🟡 | Staf, Guru, Wali Kelas | `/guru` | `teachers` | Guru melihat sesuai kewenangan |
 | Peserta Didik (baca) | 🟡 | Staf, Guru, Wali Kelas | `/siswa` | `students` | Siswa via dashboard saja |
-| Rombel & Anggota (baca) | 🟡 | Staf, Guru, Wali Kelas | `/rombel` | `classrooms`, `class_memberships` | — |
+| Rombel & Anggota (baca) | 🟡 | Staf, Guru, Wali Kelas | `/rombel` | `classrooms`, `class_memberships`, `teaching_assignments` | — |
 | Mata Pelajaran (baca) | 🟡 | Staf | `/mapel` | `subjects` | — |
 | Pembelajaran (baca) | 🟡 | Staf, Guru, Wali Kelas | `/pembelajaran` | `teaching_assignments` | — |
 | CRUD manual data referensi | ⏸️ | Admin/Operator | — | — | Gunakan import sementara |

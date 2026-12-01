@@ -1,0 +1,281 @@
+# MASTERPLAN PROJEK EKOSISTEM DIGITALISASI SEKOLAH
+
+**SMPN 2 Karawang Barat**
+
+> Dokumen ini adalah sumber kebenaran tunggal untuk arah proyek.
+> Setiap AI Agent WAJIB membaca file ini sebelum mengerjakan tugas apa pun,
+> dan WAJIB memperbaruinya setiap kali menyelesaikan satu unit pekerjaan.
+
+| Field | Nilai |
+|---|---|
+| Versi dokumen | 1.0 |
+| Tanggal dibuat | 2026-12-01 |
+| Terakhir diperbarui | 2026-12-01 |
+| Pemilik proyek | Sekolah (SMPN 2 Karawang Barat) |
+| Branch aktif | tahap-b |
+| Commit terakhir | b53547d |
+| Status keseluruhan | STAGING / UJI COBA TERBATAS |
+
+---
+
+## 0. CARA MEMBACA DAN MEMPERBARUI DOKUMEN INI
+
+1. Sebelum bekerja: baca bagian 3 (Status Tahap), bagian 4 (Backlog Modular), dan bagian 7 (Aturan Kerja).
+2. Setelah bekerja:
+   - Ubah status item yang dikerjakan di bagian 4 (TODO -> WIP -> DONE).
+   - Tambahkan baris di bagian 6 (Riwayat Progres) dengan tanggal, commit, dan bukti uji.
+   - Perbarui bagian 3 jika ada tahap yang maju/mundur.
+   - Perbarui PROJECT_STATUS.md, FEATURE_MATRIX.md, DATABASE_STATUS.md, CHANGELOG.md agar konsisten.
+3. Jangan menandai DONE tanpa bukti uji (lihat bagian 5 Definisi Selesai).
+4. Jangan mengubah keputusan arsitektur di bagian 2 tanpa persetujuan sekolah.
+
+Legenda status (teks):
+- TODO = Belum dimulai
+- WIP  = Sedang dikerjakan
+- DONE = Selesai dan teruji
+- FIX  = Perlu perbaikan
+- HOLD = Ditunda / menunggu persetujuan
+- OOS  = Di luar lingkup tahap ini (out of scope)
+
+---
+
+## 1. TUJUAN AWAL PROYEK (NORTH STAR)
+
+Tujuan yang tidak boleh bergeser selama pengembangan:
+
+1. Mengintegrasikan administrasi sekolah, guru, siswa, pembelajaran, penilaian, dan LMS dalam satu portal.
+2. Mengurangi pekerjaan administrasi manual guru.
+3. Menggunakan satu database terpusat (PostgreSQL) yang saling terhubung.
+4. Menjadikan Dapodik sebagai referensi awal dan sumber pembaruan data master, dengan mekanisme sinkronisasi aman dan berjejak.
+5. Memastikan sekolah memiliki kendali atas akun, database, kode sumber, dan infrastruktur.
+6. Sistem dapat berkembang modular: setiap fitur dan tabel dapat ditambah/diubah tanpa membongkar skema inti.
+7. Sistem dapat direplikasi (clone) ke sekolah lain tanpa membawa data pribadi SMPN 2 Karawang Barat.
+
+Definisi berhasil (jangka panjang): sistem benar-benar dipakai, aman, terintegrasi, dapat dikembangkan, dan tetap dalam kendali sekolah.
+
+---
+
+## 2. KEPUTUSAN ARSITEKTUR YANG MENGIKAT
+
+Keputusan berikut sudah final. AI Agent tidak boleh mengubahnya tanpa alasan teknis tertulis dan persetujuan sekolah.
+
+| Komponen | Keputusan |
+|---|---|
+| Pemilik akun dan database | Sekolah |
+| Repo GitHub | Organisasi resmi sekolah (smpn2karawangbarat/app) |
+| Database | PostgreSQL (Supabase) |
+| Frontend | React + TypeScript + Vite + Tailwind |
+| Auth | Supabase Auth + user_identities (login username tanpa Google untuk siswa) |
+| Hosting awal | GitHub Pages (https://smpn2karawangbarat.github.io/app/) |
+| Integrasi Dapodik tahap awal | Import XLSX/CSV (bukan API) |
+| Integrasi Dapodik lanjutan | Local Sync Agent / Web Service - hanya setelah kelayakan terverifikasi |
+| Integrasi e-Rapor | Hanya via format ekspor/impor resmi (Option A) |
+| Fitur orang tua | Tahap 2 (setelah guru dan siswa stabil) |
+| Strategi pengembangan | Satu fitur per iterasi, tiap iterasi punya tes |
+
+Larangan keras:
+- DILARANG mengarang endpoint Dapodik/e-Rapor.
+- DILARANG menyimpan token/API key di frontend.
+- DILARANG menghapus data historis akademik.
+- DILARANG menimpa database produksi saat pengujian.
+- DILARANG menyalin data pribadi SMPN 2 ke instalasi sekolah lain.
+
+---
+
+## 3. STATUS TAHAP (RINGKAS)
+
+| Tahap | Nama | Status | Bukti Utama |
+|---|---|---|---|
+| 0 | Riset dan audit (3 dokumen) | DONE | docs/riset/01..03, docs/AUDIT-KONSISTENSI-TAHAP1.md |
+| 1 | Fondasi: DB inti, auth, role, RLS, import | DONE | 10 migrasi, 16 tabel, 29 policy, E2E 55 PASS |
+| 2 | Deployment online dan uji coba terbatas | DONE | GitHub Pages, Supabase online, 4 akun uji |
+| 3 | Tahap B - CRUD Data Referensi (Rombel, Pembelajaran, dst.) | WIP | Branch tahap-b, commit b53547d |
+| 4 | Administrasi Guru (presensi, jurnal, wali kelas) | TODO | - |
+| 5 | Perangkat Pembelajaran | TODO | - |
+| 6 | Bank Soal | TODO | - |
+| 7 | Asesmen dan Penilaian | TODO | - |
+| 8 | LMS | TODO | - |
+| 9 | Jurnal Siswa | TODO | - |
+| 10 | Integrasi e-Rapor dan Dapodik lanjutan | HOLD | Menunggu kelayakan dan izin |
+| 11 | Email Belajar dan Google Auth | HOLD | Menunggu kebijakan usia/kebijakan sekolah |
+| 12 | Portal Orang Tua | HOLD | Tahap 2 |
+| 13 | AI dan otomatisasi lanjutan | HOLD | - |
+
+Status rinci Tahap B (sedang berjalan):
+
+| Modul | Kondisi kode | Kondisi uji | Catatan |
+|---|---|---|---|
+| Rombel - daftar | DONE | LULUS | Kolom fiktif dihapus; wali kelas diambil dari teaching_assignments. Build lulus; E2E 58 PASS |
+| Rombel - detail anggota | WIP | BELUM | Baca-saja berfungsi secara logika, belum diuji |
+| Rombel - tambah anggota | FIX | BELUM | Masih alert(), input NIPD belum tersambung |
+| Rombel - edit | WIP | BELUM | Form edit tersedia; belum uji |
+| Rombel - hapus | FIX | BELUM | Tanpa konfirmasi; riskan cascade ke anggota |
+| Rombel - buat | FIX | BELUM | academic_year_id diisi school_id (salah semantik) |
+| Pembelajaran | FIX | BELUM | src/pages/PembelajaranPage.tsx kosong tetapi menimpa dataConfigs - halaman rusak |
+
+---
+
+## 4. BACKLOG MODULAR (fitur dan database)
+
+Setiap item di bawah adalah unit kerja yang dapat dikerjakan secara mandiri.
+AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen, lalu lanjut.
+
+### 4.1 Fondasi (Selesai)
+
+| ID | Item | Status |
+|---|---|---|
+| F-01 | Skema inti (schools, academic_years, semesters, teachers, students, classrooms, subjects, class_memberships, teaching_assignments) | DONE |
+| F-02 | Auth dan identitas (users, user_identities, roles, user_roles, RPC login) | DONE |
+| F-03 | RLS + helper akses | DONE |
+| F-04 | Mesin import 8 entitas + rollback | DONE |
+| F-05 | Audit log import | DONE |
+| F-06 | UI: layout, sidebar, header, dashboard per peran | DONE |
+| F-07 | Deployment staging (GitHub Pages + Supabase online) | DONE |
+
+### 4.2 Tahap B - CRUD Data Referensi (Sedang Berjalan)
+
+| ID | Item | Status | Kriteria Selesai |
+|---|---|---|---|
+| B-01 | Perbaiki skema/query Rombel - tambahkan view atau join wali kelas tanpa kolom non-eksis | DONE | Query rombel mengembalikan data; build lulus; E2E 58 PASS (3 uji baru) |
+| B-02 | Form Buat Rombel - pilih Tahun Pelajaran (bukan School ID), validasi tingkat 7-9 dan paralel A-J | WIP | Uji: buat rombel baru -> tampil di daftar |
+| B-03 | Form Edit Rombel - ubah nama/tingkat/paralel dengan validasi unique | WIP | Uji: edit -> berubah dan tidak bentrok unique |
+| B-04 | Hapus Rombel - dengan dialog konfirmasi dan peringatan cascade anggota | FIX | Uji: hapus rombel kosong dan rombel berisi |
+| B-05 | Tambah Anggota Rombel - input NIPD tersambung, tampilkan error jika siswa tidak ada / sudah anggota | FIX | Uji: tambah anggota valid + duplikat ditolak |
+| B-06 | Keluarkan Anggota - konfirmasi dan update student_count | WIP | Uji: keluarkan -> hilang dari daftar |
+| B-07 | Halaman Pembelajaran - implementasi PembelajaranPage.tsx nyata (bukan file kosong) | FIX | Halaman terbuka dan daftar pembelajaran tampil |
+| B-08 | CRUD Mata Pelajaran | TODO | Tambah/ubah/nonaktifkan mapel |
+| B-09 | CRUD Tahun Pelajaran dan Semester | TODO | Tambah tahun/semester + set aktif |
+| B-10 | CRUD Guru (tanpa data sensitif) | TODO | Tambah guru manual (NUPTK opsional, tandai needs_review) |
+| B-11 | CRUD Siswa (tanpa data sensitif) | TODO | Tambah siswa manual (NIPD wajib, NISN opsional) |
+| B-12 | CRUD Pengguna dan Role | TODO | Buat akun guru/siswa/operator, assign role |
+| B-13 | Reset password mandiri / oleh operator | TODO | Endpoint + UI |
+| B-14 | Trigger audit generik untuk seluruh DML | TODO | Semua perubahan tercatat di audit_logs |
+
+### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
+
+| ID | Modul | Status |
+|---|---|---|
+| C-01 | Presensi | TODO |
+| C-02 | Jurnal Mengajar dan Jurnal Kelas | TODO |
+| C-03 | Administrasi Wali Kelas | TODO |
+| C-04 | Perangkat Pembelajaran (CP, TP, ATP, RPP, LKPD) | TODO |
+| C-05 | Bank Soal | TODO |
+| C-06 | Asesmen dan Penilaian | TODO |
+| C-07 | LMS (materi, tugas, gradebook) | TODO |
+| C-08 | Jurnal Siswa | TODO |
+| C-09 | Ekspor e-Rapor (format resmi) | HOLD |
+| C-10 | Portal Orang Tua | HOLD |
+| C-11 | Google Workspace / email belajar | HOLD |
+| C-12 | Local Sync Agent Dapodik | HOLD |
+| C-13 | AI (kisi-kisi, soal, analisis) | HOLD |
+
+### 4.4 Rencana Tabel Database Modular
+
+Setiap modul baru menambah tabel baru, tidak mengubah tabel inti yang sudah stabil.
+
+| Modul | Tabel yang (akan) ditambahkan | Status |
+|---|---|---|
+| Import (selesai) | dapodik_imports, import_issues | DONE |
+| Audit (selesai) | audit_logs | DONE |
+| Presensi | attendance_sessions, attendance_records | TODO |
+| Jurnal Guru | teaching_journals | TODO |
+| Jurnal Kelas | class_journals | TODO |
+| Perangkat Pembelajaran | learning_documents | TODO |
+| Bank Soal | question_banks, questions, question_options | TODO |
+| Asesmen | assessments, assessment_items, student_answers, grades | TODO |
+| LMS | lms_courses, lms_materials, assignments, assignment_submissions | TODO |
+| Aktivitas Siswa | student_activities | TODO |
+| Orang Tua | guardians, guardian_links | HOLD |
+| Sync Agent | dapodik_sync_logs | HOLD |
+
+Aturan skema modular:
+- Tabel inti (bagian 4.1) tidak boleh diubah strukturnya untuk mendukung modul baru.
+- Modul baru menggunakan FK ke tabel inti via UUID.
+- Semua tabel baru wajib: PK UUID, school_id, created_at, updated_at, RLS, index minimal 1, dan audit trigger.
+- Nama migrasi: YYYYMMDDHHMMSS_modul_deskripsi.sql.
+
+---
+
+## 5. DEFINISI SELESAI (Definition of Done)
+
+Sebuah item hanya boleh ditandai DONE jika semua terpenuhi:
+
+1. Kode - TypeScript strict lulus (npm run build).
+2. Uji otomatis - node scripts/test-e2e.mjs tetap 55 PASS / 0 FAIL atau lebih.
+3. Uji baru - item yang baru dikerjakan punya minimal 1 uji baru di scripts/test-e2e.mjs (atau skrip terpisah) yang gagal sebelum perbaikan dan lulus sesudahnya.
+4. RLS diperiksa - jika menyentuh tabel baru, policy RLS + uji isolasi antar sekolah ditambahkan.
+5. Dokumentasi diperbarui - PROJECT_STATUS.md, FEATURE_MATRIX.md, DATABASE_STATUS.md, CHANGELOG.md, dan MasterPlan ini (bagian 3, 4, 6).
+6. Tidak ada regresi - fitur sebelumnya tetap berfungsi.
+7. Commit Git dengan pesan feat(stageX): ... / fix(...): ...
+8. Bukti tercatat - perintah uji dan hasil di bagian 6.
+
+---
+
+## 6. RIWAYAT PROGRES (Change Log Proyek)
+
+AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu item.
+
+| Tanggal | Commit | Item | Bukti Uji | Status |
+|---|---|---|---|---|
+| 2026-12-01 | - (initial) | MasterPlan dibuat | - | DONE |
+| 2026-12-01 | b53547d | B-01 awal: halaman Rombel + form CRUD | Belum diuji; query homeroom_teacher_name bermasalah | FIX |
+| 2026-12-01 | (uncommitted) | B-01: hapus kolom fiktif, wali kelas via teaching_assignments, +3 uji E2E | npm run build LULUS; node scripts/test-e2e.mjs 58 PASS / 0 FAIL | DONE |
+| - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
+
+---
+
+## 7. ATURAN KERJA AI AGENT (WAJIB DIPATUHI)
+
+1. Baca MasterPlan ini dulu. Ketahui item mana yang TODO/WIP/DONE sebelum mulai.
+2. Ambil satu item per iterasi. Jangan mengerjakan 3 modul sekaligus.
+3. Jangan mengarang API/endpoint Dapodik atau e-Rapor.
+4. Jangan mengubah skema inti untuk mendukung modul baru - tambahkan tabel baru.
+5. Jangan menghapus data historis.
+6. Jangan menimpa database produksi saat pengujian.
+7. Selalu uji sebelum menyatakan selesai. Jika belum diuji, tulis WIP atau FIX.
+8. Selalu perbarui MasterPlan ini + 4 dokumen status lainnya.
+9. Selalu commit dengan pesan yang jelas.
+10. Jika butuh keputusan besar (mis. mengubah arsitektur, menambah dependensi berat), tanyakan dulu.
+11. Gunakan data dummy untuk pengembangan.
+12. Jangan menampilkan data pribadi siswa di log/laporan.
+
+---
+
+## 8. CARA MEMULAI SESI BARU (untuk AI Agent berikutnya)
+
+Saat sesi dimulai:
+
+1. Baca MASTERPLAN-PROJEK.md ini (bagian 3 dan 4).
+2. Baca PROJECT_STATUS.md dan DATABASE_STATUS.md untuk detail teknis.
+3. Jalankan git status dan git log -5 untuk melihat kondisi terkini.
+4. Jalankan npm run build dan node scripts/test-e2e.mjs untuk memastikan baseline hijau.
+5. Pilih item pertama yang berstatus WIP atau FIX (prioritas perbaikan) atau TODO berikutnya.
+6. Kerjakan sampai memenuhi Definisi Selesai (bagian 5).
+7. Perbarui bagian 6 dan 4 dokumen status.
+8. Lanjut ke item berikutnya.
+
+---
+
+## 9. RUANG LINGKUP YANG DILARANG DI TAHAP INI
+
+Tanpa persetujuan tertulis sekolah, AI Agent tidak boleh:
+
+- Menambahkan integrasi API Dapodik/e-Rapor langsung.
+- Menambahkan modul Presensi/Penilaian/LMS sebelum Tahap B selesai.
+- Mengubah schools.npsn atau tabel referensi inti.
+- Menambahkan data pribadi sensitif (NIK, KK, alamat detail, kontak, KIP/KPS) ke skema.
+- Mengubah strategi auth (menambah Google OAuth, dsb.).
+- Mendeploy ke URL baru tanpa persetujuan.
+
+---
+
+## 10. PERSETUJUAN YANG MASIH DITUNGGU DARI SEKOLAH
+
+1. Kebijakan jendela rollback import: 7 hari kalender (saat ini) vs 7 hari kerja.
+2. Kebijakan retensi data pribadi dan akses orang tua.
+3. Persetujuan menjalankan import data produksi (setelah file valid tersedia).
+4. Rencana migrasi hosting dari GitHub Pages ke infrastruktur sekolah (jangka menengah).
+
+---
+
+Akhir dokumen. Versi 1.0.

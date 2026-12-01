@@ -4,6 +4,21 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.2.1] - 2026-12-01 - Tahap B: perbaikan query Rombel (B-01)
+
+### Diperbaiki
+- `src/pages/RombelPage.tsx` tidak lagi memilih kolom fiktif `homeroom_teacher_name`
+  (kolom ini tidak ada di skema `classrooms`) yang menyebabkan daftar rombel gagal dimuat.
+- Nama wali kelas kini diambil dari `teaching_assignments` (`is_homeroom = true`) -> `teachers.full_name`
+  melalui helper `fetchHomerooms()` yang dijalankan saat halaman dimuat.
+- Tabel daftar dan panel detail memakai peta `homerooms`; teks fallback diperbaiki ("Belum ditetapkan").
+
+### Pengujian
+- `npm run build`: LULUS.
+- `node scripts/test-e2e.mjs`: 58 PASS / 0 FAIL (sebelumnya 55); +3 uji baru bagian "3b. Rombel & wali kelas".
+- `.env` pengembangan direset ke Supabase lokal (`http://127.0.0.1:54321`); build deploy tetap memakai
+  `.env.production.local` (Supabase online).
+
 ## [0.2.0] — 2026-12-01 — Tahap 2: Deployment Online (selesai)
 
 ### Ditambahkan

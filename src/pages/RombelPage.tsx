@@ -17,7 +17,6 @@ interface Classroom {
   parallel: string
   student_count: number
   academic_year: { id: string; code: string; school_id: string } | null
-  homeroom_teacher_name: string | null
 }
 
 export default function RombelPage() {
@@ -29,6 +28,20 @@ export default function RombelPage() {
   const [members, setMembers] = useState<Student[]>([])
   const [membersLoading, setMembersLoading] = useState(false)
   const [memberError, setMemberError] = useState<string | null>(null)
+  const [homerooms, setHomerooms] = useState<Record<string, string>>({})
+
+  async function fetchHomerooms() {
+    const { data } = await supabase
+      .from('teaching_assignments')
+      .select('classroom_id, teacher:teachers(full_name)')
+      .eq('is_homeroom', true)
+    const map: Record<string, string> = {}
+    for (const row of (data ?? []) as any[]) {
+      const name = row.teacher?.full_name
+      if (row.classroom_id && name) map[row.classroom_id] = name
+    }
+    setHomerooms(map)
+  }
 
   useEffect(() => {
     async function fetchClassrooms() {
@@ -42,16 +55,17 @@ export default function RombelPage() {
           grade_level,
           parallel,
           student_count,
-          academic_years(id, code, school_id),
-          homeroom_teacher_name
+          academic_years(id, code, school_id)
         `)
         .order('name')
         .limit(2000)
       if (err) setListError(err.message)
       else setClassrooms((data ?? []) as unknown as Classroom[])
+      await fetchHomerooms()
       setLoading(false)
     }
     void fetchClassrooms()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   async function open(c: Classroom) {
@@ -119,8 +133,7 @@ export default function RombelPage() {
             grade_level,
             parallel,
             student_count,
-            academic_years(id, code, school_id),
-            homeroom_teacher_name
+            academic_years(id, code, school_id)
           `)
           .order('name')
           .limit(2000)
@@ -189,8 +202,7 @@ export default function RombelPage() {
             grade_level,
             parallel,
             student_count,
-            academic_years(id, code, school_id),
-            homeroom_teacher_name
+            academic_years(id, code, school_id)
           `)
           .order('name')
           .limit(2000)
@@ -218,8 +230,7 @@ export default function RombelPage() {
             grade_level,
             parallel,
             student_count,
-            academic_years(id, code, school_id),
-            homeroom_teacher_name
+            academic_years(id, code, school_id)
           `)
           .order('name')
           .limit(2000)
@@ -262,7 +273,7 @@ export default function RombelPage() {
                   <td className="px-3 py-2">{c.parallel}</td>
                   <td className="px-3 py-2">{c.academic_year?.code ?? '-'}</td>
                   <td className="px-3 py-2">{c.student_count}</td>
-                  <td className="px-3 py-2">{c.homeroom_teacher_name ?? '-'}</td>
+                  <td className="px-3 py-2">{homerooms[c.id] ?? '-'}</td>
                   <td className="px-3 py-2">
                     <button className="text-xs text-slate-600 underline" onClick={() => void open(c)}>Lihat</button>
                   </td>
@@ -280,15 +291,9 @@ export default function RombelPage() {
           </div>
           {memberError && <Alert tone="error">{memberError}</Alert>}
           <div className="flex gap-2">
-            {selected.homeroom_teacher_name ? (
-              <div className="text-sm text-slate-500">
-                Wali Kelas: {selected.homeroom_teacher_name}
-              </div>
-            ) : (
-              <div className="text-sm text-slate-500">
-                Wali Kelas: Belum diketapkan
-              </div>
-            )}
+            <div className="text-sm text-slate-500">
+              Wali Kelas: {homerooms[selected.id] ?? 'Belum ditetapkan'}
+            </div>
           </div>
           <div>
             {membersLoading ? <Spinner /> : members.length === 0 ? (

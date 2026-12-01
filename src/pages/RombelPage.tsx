@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Search,
-  Users,
-  BookOpen,
-  UserCog,
-  GraduationCap,
-  ClipboardList,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
+  ArrowUpDown,
+  BookOpen,
+  ClipboardList,
+  GraduationCap,
+  Search,
+  UserCog,
+  Users,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
@@ -65,7 +68,6 @@ interface AssignmentRow {
 export default function RombelPage() {
   const { context } = useAuth()
   const {
-    academicYears,
     semesters,
     selectedAcademicYear,
     selectedAcademicYearId,
@@ -81,14 +83,12 @@ export default function RombelPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [query, setQuery] = useState('')
-  const [yearFilter, setYearFilter] = useState<string>(selectedAcademicYearId ?? 'all')
+  const [tingkatFilter, setTingkatFilter] = useState('all')
+  const [sortKey, setSortKey] = useState<'name' | 'grade' | 'homeroom'>('name')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [homeroomFor, setHomeroomFor] = useState<Classroom | null>(null)
   const [membersFor, setMembersFor] = useState<Classroom | null>(null)
   const [assignmentsFor, setAssignmentsFor] = useState<Classroom | null>(null)
-
-  useEffect(() => {
-    setYearFilter(selectedAcademicYearId ?? 'all')
-  }, [selectedAcademicYearId])
 
   async function loadClassrooms() {
     setLoading(true)
@@ -157,8 +157,9 @@ export default function RombelPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return classrooms.filter((c) => {
-      if (yearFilter !== 'all' && c.academic_year?.id !== yearFilter) return false
+    const out = classrooms.filter((c) => {
+      if (selectedAcademicYearId && c.academic_year?.id !== selectedAcademicYearId) return false
+      if (tingkatFilter !== 'all' && String(c.grade_level) !== tingkatFilter) return false
       if (!q) return true
       return (
         c.name.toLowerCase().includes(q) ||
@@ -166,12 +167,56 @@ export default function RombelPage() {
         c.parallel.toLowerCase().includes(q)
       )
     })
-  }, [classrooms, query, yearFilter])
+    out.sort((a, b) => {
+      const av =
+        sortKey === 'name'
+          ? a.name
+          : sortKey === 'grade'
+            ? String(a.grade_level).padStart(2, '0')
+            : homeroomOf(a)?.teacher_name ?? ''
+      const bv =
+        sortKey === 'name'
+          ? b.name
+          : sortKey === 'grade'
+            ? String(b.grade_level).padStart(2, '0')
+            : homeroomOf(b)?.teacher_name ?? ''
+      const cmp = av.localeCompare(bv, 'id', { numeric: true, sensitivity: 'base' })
+      return sortDir === 'asc' ? cmp : -cmp
+    })
+    return out
+  }, [
+    classrooms,
+    query,
+    tingkatFilter,
+    selectedAcademicYearId,
+    sortKey,
+    sortDir,
+    homerooms,
+    semesters,
+    selectedSemester,
+  ])
 
   const pagination = usePagination(filtered.length, 15)
   useEffect(() => {
     pagination.setPage(1)
-  }, [query, yearFilter, pagination.setPage])
+  }, [query, tingkatFilter, sortKey, sortDir, pagination.setPage])
+
+  function toggleSort(key: 'name' | 'grade' | 'homeroom') {
+    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSortKey(key)
+      setSortDir('asc')
+    }
+  }
+
+  function SortIcon({ column }: { column: 'name' | 'grade' | 'homeroom' }) {
+    if (sortKey !== column) return <ArrowUpDown className="ml-1 inline h-3.5 w-3.5 text-slate-400" />
+    return sortDir === 'asc' ? (
+      <ArrowUp className="ml-1 inline h-3.5 w-3.5 text-brand-600" />
+    ) : (
+      <ArrowDown className="ml-1 inline h-3.5 w-3.5 text-brand-600" />
+    )
+  }
 
   function homeroomOf(c: Classroom): HomeroomInfo | null {
     const candidates = homerooms.filter((h) => h.classroom_id === c.id)
@@ -221,17 +266,15 @@ export default function RombelPage() {
           />
         </div>
         <select
-          className="input max-w-[220px]"
-          value={yearFilter}
-          onChange={(e) => setYearFilter(e.target.value)}
-          aria-label="Filter tahun pelajaran"
+          className="input max-w-[180px]"
+          value={tingkatFilter}
+          onChange={(e) => setTingkatFilter(e.target.value)}
+          aria-label="Filter tingkat"
         >
-          <option value="all">Semua tahun pelajaran</option>
-          {academicYears.map((y) => (
-            <option key={y.id} value={y.id}>
-              {y.code}
-            </option>
-          ))}
+          <option value="all">Semua tingkat</option>
+          <option value="7">Tingkat 7</option>
+          <option value="8">Tingkat 8</option>
+          <option value="9">Tingkat 9</option>
         </select>
         <TableExportToolbar
           title="Rombel & Anggota"
@@ -267,12 +310,24 @@ export default function RombelPage() {
             <table className="min-w-full divide-y divide-slate-100">
               <thead className="bg-slate-50">
                 <tr>
-                  <th className="th">Rombel</th>
-                  <th className="th">Tingkat</th>
+                  <th className="th">
+                    <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('name')}>
+                      Rombel <SortIcon column="name" />
+                    </button>
+                  </th>
+                  <th className="th">
+                    <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('grade')}>
+                      Tingkat <SortIcon column="grade" />
+                    </button>
+                  </th>
                   <th className="th">Paralel</th>
                   <th className="th">TP</th>
                   <th className="th">Jml Siswa</th>
-                  <th className="th">Wali Kelas</th>
+                  <th className="th">
+                    <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('homeroom')}>
+                      Wali Kelas <SortIcon column="homeroom" />
+                    </button>
+                  </th>
                   <th className="th text-right">Aksi</th>
                 </tr>
               </thead>

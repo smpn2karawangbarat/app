@@ -168,6 +168,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-21 | Fondasi Ekstrakurikuler + Pembina | DONE | Tabel ekskul/anggota, halaman, RLS, Copy/Excel/Import anggota; 9 ekskul staging, Basket 16 anggota |
 | B-22 | Generator pilih semua + pagination Semua | DONE | Pilih semua hasil, opsi Semua, generate chunked + progress; E2E |
 | B-23 | Perbaikan daftar akun, Peserta Didik, Rombel guru, email longgar, export | DONE | Total 1.333; kelas/filter/sort/export; guru hanya kelas diampu; email 2+ token valid; Copy/Excel/PDF/Print |
+| B-24 | Email kelas + filter/sort/export, Pembelajaran & Mapel, Rombel tingkat, modal resizable | DONE | NIPD >1.000 terbaca; filter/sort/export; modal drag-resize |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
 
@@ -274,6 +275,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-01 | (uncommitted) | B-20 lanjutan: validasi domain/nama email, format file sekolah, import 1.281 email | E2E 109 PASS / 0 FAIL; build LULUS; 31 warning, 4 dilewati (2 strip, 2 tertukar) | DONE |
 | 2026-12-02 | (uncommitted) | Hotfix permission denied tabel baru: grant DML + default privileges | SELECT/DELETE langsung OK; staging 1.283 email; 18 migrasi | DONE |
 | 2026-12-02 | (uncommitted) | B-23: total akun 1.333, Peserta Didik kelas/filter/sort/export, Rombel guru, email longgar | typecheck/build LULUS; query staging terverifikasi; 20 migrasi | DONE |
+| 2026-12-02 | (uncommitted) | B-24: Email NIPD >1.000, kelas/filter/sort/export; Pembelajaran & Mapel; Rombel tingkat; modal resizable | typecheck/build LULUS; smoke test browser; E2E 109 PASS | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

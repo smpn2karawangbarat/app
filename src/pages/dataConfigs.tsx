@@ -103,44 +103,6 @@ const classroomConfig: DataPageConfig<Row> = {
   ],
 }
 
-const subjectConfig: DataPageConfig<Row> = {
-  title: 'Mata Pelajaran',
-  description: '13 mapel unik berdasarkan audit sumber (kode standar Dapodik).',
-  table: 'subjects',
-  select: '*',
-  orderBy: { column: 'code' },
-  searchKeys: ['code', 'name'],
-  columns: [
-    { key: 'code', label: 'Kode' },
-    { key: 'name', label: 'Nama Mapel' },
-    { key: 'curriculum', label: 'Kurikulum' },
-  ],
-}
-
-const assignmentConfig: DataPageConfig<Row> = {
-  title: 'Pembelajaran',
-  description: 'Relasi rombel–mapel–guru per semester. Kunci: semester + rombel + mapel + guru.',
-  table: 'teaching_assignments',
-  select:
-    'id, jjm, is_homeroom, curriculum_status, teacher_nuptk_raw, teacher_name_raw, ' +
-    'classroom:classrooms(name), subject:subjects(code,name), teacher:teachers(full_name,nuptk), semester:semesters(code,name)',
-  orderBy: { column: 'id' },
-  searchKeys: ['classroom.name', 'subject.name', 'teacher.full_name', 'semester.code'],
-  columns: [
-    { key: 'semester.code', label: 'Semester' },
-    { key: 'classroom.name', label: 'Rombel' },
-    { key: 'subject.name', label: 'Mapel' },
-    { key: 'subject.code', label: 'Kode' },
-    { key: 'teacher.full_name', label: 'Guru' },
-    {
-      key: 'is_homeroom',
-      label: 'Wali Kelas',
-      render: (r) => (r.is_homeroom ? <Badge tone="green">Induk</Badge> : <Badge>—</Badge>),
-    },
-    { key: 'jjm', label: 'JJM' },
-  ],
-}
-
 export function SekolahPage() {
   return <DataPage config={schoolConfig} />
 }
@@ -152,9 +114,5 @@ export function GuruPage() {
 }
 export { default as SiswaPage } from './SiswaPage'
 export { default as RombelPage } from './RombelPage'
-export function MapelPage() {
-  return <DataPage config={subjectConfig} />
-}
-export function PembelajaranPage() {
-  return <DataPage config={assignmentConfig} />
-}
+export { default as MapelPage } from './MapelPage'
+export { default as PembelajaranPage } from './PembelajaranPage'

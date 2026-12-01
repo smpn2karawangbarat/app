@@ -17,6 +17,7 @@
 | Dashboard per peran | ✅ | Semua | `/` | Admin/Guru/Siswa diuji |
 | Sidebar berkelompok + ikon | ✅ | Semua | — | `src/navigation.ts` |
 | Header + menu pengguna | ✅ | Semua | — | Periode kerja; menu Profil, Ubah Tampilan, Info Aplikasi, Keluar |
+| Modal resizable (drag) | ✅ | Semua | — | `Modal.tsx`: resize both, overflow auto, maks 95vw/90vh |
 | Label "Dalam Pengembangan" | ✅ | Semua | rute WIP | `WipPage.tsx` |
 | Guard rute berbasis role | ✅ | Semua | — | `src/App.tsx`; siswa ditolak di `/sekolah` |
 | Responsif (mobile/desktop) | ✅ | Semua | — | Tailwind breakpoint |
@@ -32,9 +33,9 @@
 | Tahun Pelajaran (baca) | 🟡 | Staf | `/tahun-pelajaran` | `academic_years`, `semesters` | Edit belum ada |
 | Guru / PTK (baca) | 🟡 | Staf, Guru, Wali Kelas | `/guru` | `teachers` | Guru melihat sesuai kewenangan |
 | Peserta Didik | ✅ | Staf, Guru, Wali Kelas | `/siswa` | `students`, `class_memberships`, `classrooms` | Kolom Kelas, filter kelas, sort Nama/Kelas AZ-ZA, pagination, Copy/Excel/PDF/Print |
-| Rombel & Anggota | ✅ | Staf, Guru, Wali Kelas | `/rombel` | `classrooms`, `class_memberships`, `teaching_assignments` | Pagination; modal Anggota Rombel; modal Pembelajaran; wali clickable; Copy/Excel/PDF/Print; guru hanya kelas yang diampu. Buat/edit/hapus rombel belum |
-| Mata Pelajaran (baca) | 🟡 | Staf | `/mapel` | `subjects` | — |
-| Pembelajaran (baca) | 🟡 | Staf, Guru, Wali Kelas | `/pembelajaran` | `teaching_assignments` | — |
+| Rombel & Anggota | ✅ | Staf, Guru, Wali Kelas | `/rombel` | `classrooms`, `class_memberships`, `teaching_assignments` | Filter Tingkat (bukan TP); sort Rombel/Tingkat/Wali; Copy/Excel/PDF/Print; guru hanya kelas diampu |
+| Mata Pelajaran | ✅ | Staf | `/mapel` | `subjects` | Sort Kode/Nama Mapel; Copy/Excel/PDF/Print |
+| Pembelajaran | ✅ | Staf, Guru, Wali Kelas | `/pembelajaran` | `teaching_assignments` | Filter Kelas/Mapel/Guru; sort Kelas/Mapel/Kode/Guru; Copy/Excel/PDF/Print |
 | CRUD manual data referensi | ⏸️ | Admin/Operator | — | — | Gunakan import sementara |
 
 ---
@@ -70,7 +71,7 @@
 |---|---|---|---|---|---|
 | Pengguna & Role (CRUD) | ✅ | SuperAdmin | `/sistem/pengguna` | `users`, `user_roles`, `user_identities` | Total 1.333 akun (bukan 1.000); tabs; modal Profil; CRUD/role/aktif/hapus/tautkan; pagination |
 | Generator akun Guru/Siswa | ✅ | SuperAdmin | `/sistem/pengguna` | `teachers`, `students`, `auth.users` (via RPC) | Pilih semua hasil, pagination **Semua**, username NIP/NUPTK/NIPD/NISN, password batch, chunk 50 + progress, salin CSV |
-| Email Belajar siswa | ✅ | Admin/Operator | `/email-belajar` | `student_learning_emails`, `user_identities` | Format `No/NIPD/NAMA/KLS/EMAIL_BELAJAR`; domain `@smp.belajar.id`; 2+ token nama = valid, 1 token = warning, 0 = ditolak; nama file beda = warning |
+| Email Belajar siswa | ✅ | Admin/Operator | `/email-belajar` | `student_learning_emails`, `user_identities`, `class_memberships` | Kelas, filter kelas, sort Nama/Kelas; Copy/Excel/PDF/Print; validasi 2+ token valid, 1 warning, 0 ditolak; NIPD di atas 1.000 kini terbaca |
 | Profil Saya | ✅ | Semua | `/profil` | `users`, `user_identities`, `teachers`, `students` | Identitas login, data tertaut, periode kerja |
 | Ubah Tampilan | ✅ | Semua | `/pengaturan/tampilan` | localStorage | 7 aksen, ukuran teks, kerapatan, mode terang/gelap/sistem; reset default |
 | Audit log (baca) | 🟡 | SuperAdmin, Kepala Sekolah | `/sistem/audit` | `audit_logs` | Aksi import/rollback |
@@ -129,6 +130,9 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 | Login | `src/pages/LoginPage.tsx`, `src/context/AuthContext.tsx` | `users`, `user_identities`, `user_roles` | `resolve_login_identifier`, `current_user_context` |
 | Dashboard | `src/pages/DashboardPage.tsx` | `teachers`, `students`, `classrooms`, `subjects`, `teaching_assignments`, `dapodik_imports` | helper RLS |
 | Data referensi | `src/pages/DataPage.tsx`, `src/pages/dataConfigs.tsx` | 7 tabel referensi | helper RLS |
+| Peserta Didik | `src/pages/SiswaPage.tsx` | `students`, `class_memberships`, `classrooms` | helper RLS |
+| Pembelajaran | `src/pages/PembelajaranPage.tsx` | `teaching_assignments`, `classrooms`, `subjects`, `teachers` | helper RLS |
+| Mata Pelajaran | `src/pages/MapelPage.tsx` | `subjects` | helper RLS |
 | Import | `src/pages/import/ImportWizard.tsx`, `src/lib/import-parser.ts`, `src/lib/import-config.ts` | semua entitas | `import_apply` |
 | Riwayat/rollback | `src/pages/import/ImportHistoryPage.tsx` | `dapodik_imports`, `import_issues` | `import_rollback` |
 | Pengguna & generator | `src/pages/systems/UsersPage.tsx` | `users`, `user_roles`, `user_identities`, `teachers`, `students`, `auth.users` | `admin_create_account`, `admin_update_account`, `admin_set_password`, `admin_set_account_active`, `admin_set_account_role`, `admin_delete_account`, `admin_link_account`, `admin_generate_person_accounts` |

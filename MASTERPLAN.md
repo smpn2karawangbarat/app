@@ -141,3 +141,4 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 | 2026-12-01 | Validasi email belajar (domain/nama/NIPD), format file sekolah, fetchAll 1.000+ baris; import 1.281 email staging; E2E 109 PASS | Asisten |
 | 2026-12-02 | Hotfix permission denied tabel baru: grant DML + default privileges; SELECT/DELETE OK; 18 migrasi | Asisten |
 | 2026-12-02 | B-23: total akun 1.333, Peserta Didik kelas/filter/sort/export, Rombel guru, email longgar; 20 migrasi | Asisten |
+| 2026-12-02 | B-24: Email NIPD >1.000, kelas/filter/sort/export; Pembelajaran/Mapel filter-sort-export; Rombel tingkat; modal resizable | Asisten |

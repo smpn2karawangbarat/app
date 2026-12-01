@@ -206,6 +206,7 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-21 Fondasi Ekstrakurikuler | DONE | Ekskul + Pembina + anggota + Copy/Excel/Import; 9 ekskul staging; E2E |
 | B-22 Generator pilih semua + Semua | DONE | Pilih semua hasil, pagination Semua, chunk 50 + progress; E2E |
 | B-23 Daftar akun, Peserta Didik, Rombel guru, email longgar, export | DONE | Total akun 1.333 (fetchAll); Peserta Didik kelas/filter/sort/export; guru hanya kelas diampu; email 2+ token valid; Copy/Excel/PDF/Print |
+| B-24 Email kelas, filter/sort/export Pembelajaran & Mapel, Rombel tingkat, modal resizable | DONE | Email NIPD >1.000 terbaca (fetchAll) + kelas/filter/sort/export; Pembelajaran filter kelas/mapel/guru + sort/export; Mapel sort/export; Rombel filter tingkat + sort; modal drag-resize |
 | B-17 Generator akun Guru/Siswa | DONE | RPC `admin_generate_person_accounts`; maks 50/batch; E2E; belum massal staging |
 | B-18 Modal Rombel + pagination | DONE | Wali kelas clickable (`admin_set_homeroom`), Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
 
@@ -232,6 +233,11 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   punya penugasan sehingga kosong. Admin/Operator/Kepala Sekolah melihat semua.
 - **Email Belajar** dilonggarkan: 2+ token nama valid, 1 token warning, 0 ditolak; nama file
   berbeda menjadi warning. ADELIA INTAN MAULID valid dan tersimpan.
+- **Email Belajar NIPD/NISN tidak ditemukan** diperbaiki: `.limit(4000)` tetap dipotong
+  PostgREST ke 1.000; halaman kini memakai `fetchAllRows` (1.286 siswa & 1.283 email).
+- **Email Belajar** kini punya Kelas, filter kelas, sort Nama/Kelas, dan export.
+- **Pembelajaran** filter Kelas/Mapel/Guru + sort + export; **Mapel** sort + export;
+  **Rombel** filter Tingkat (bukan TP) + sort; **modal dapat di-resize** (drag).
 - Generator dapat memilih **semua hasil** dan pagination **Semua**; proses dibagi otomatis 50 akun
   per permintaan dengan progress. Akun massal nyata belum dijalankan di staging (menunggu keputusan).
 - **Ubah Tampilan** (aksen, ukuran teks, kerapatan, mode gelap versi awal) tersedia di

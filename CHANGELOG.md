@@ -4,6 +4,39 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.6.4] - 2026-12-02 - Email Kelas, Filter/Sort/Export Pembelajaran & Mapel, Modal Resizable
+
+### Diperbaiki
+- **Email Belajar: “NIPD/NISN tidak ditemukan”** padahal siswa ada.
+  Penyebab: halaman masih memakai `.limit(4000)`, yang tetap dipotong PostgREST ke
+  **1.000 baris**. Sekarang memakai `fetchAllRows` (1.286 siswa + 1.283 email), sehingga
+  NIPD di atas 1.000 dikenali dan email Adelia/rombongan akhir tampil.
+- **Email Belajar** kini punya:
+  - Kolom **Kelas** (dari `class_memberships`).
+  - **Filter kelas** + Tanpa kelas.
+  - **Sort Nama** dan **Kelas** (AZ/ZA).
+  - **Copy / Excel / PDF / Print**.
+- **Pembelajaran** (`/pembelajaran`): halaman khusus dengan **Filter Kelas/Mapel/Nama Guru**,
+  **Sort Kelas/Mapel/Kode/Nama Guru**, dan **Copy/Excel/PDF/Print**.
+- **Mata Pelajaran** (`/mapel`): **Sort Kode/Nama Mapel** + **Copy/Excel/PDF/Print**.
+- **Rombel**:
+  - Filter **Tahun Pelajaran dihapus**; diganti **Filter Tingkat** (7/8/9).
+  - **Sort Rombel, Tingkat, Wali Kelas**.
+  - **Copy/Excel/PDF/Print** (sudah ada) tetap tersedia.
+- **Modal Box dapat di-resize** (drag sudut kanan bawah) seperti aplikasi Dapodik;
+  tinggi/lebar mengikuti kebutuhan, maksimal 95vw/90vh.
+
+### Diuji
+- `npm run typecheck` dan `npm run build`: LULUS.
+- E2E database: **109 PASS / 0 FAIL** (perubahan UI tidak mengubah skema).
+- Smoke test browser:
+  - Email Belajar menampilkan kolom/filter/sort/export.
+  - Pembelajaran filter kelas/mapel/guru + sort + export.
+  - Mapel sort + export.
+  - Rombel hanya Filter Tingkat; sort Rombel/Tingkat/Wali.
+  - Modal `resize: both`, `overflow: auto`, maxWidth 95vw/90vh.
+- Total migrasi tetap **20** (perubahan ini frontend saja).
+
 ## [0.6.3] - 2026-12-02 - Daftar Akun, Peserta Didik, Rombel Guru, Email Longgar, Export
 
 ### Diperbaiki

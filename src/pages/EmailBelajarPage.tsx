@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
 import Papa from 'papaparse'
-import { Download, Mail, Search, Trash2, Upload } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Mail, Search, Trash2, Upload } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { usePeriod } from '../context/PeriodContext'
 import { fetchAllRows } from '../lib/fetch-all'
 import { PageHeader, Spinner, Alert, EmptyState, Badge } from '../components/ui'
 import { Modal } from '../components/Modal'
 import { Pagination, usePagination } from '../components/Pagination'
+import { TableExportToolbar } from '../components/TableExportToolbar'
 
 interface StudentRow {
   id: string
@@ -22,6 +24,15 @@ interface EmailRow {
   email: string
   is_active: boolean
 }
+
+interface MembershipRow {
+  student_id: string
+  academic_year_id: string
+  is_active: boolean
+  classroom: { id: string; name: string } | null
+}
+
+type SortKey = 'name' | 'kelas'
 
 interface ImportRow {
   nisd: string
@@ -138,13 +149,18 @@ async function parseFile(file: File): Promise<ImportRow[]> {
 }
 
 export default function EmailBelajarPage() {
+  const { school, selectedAcademicYearId, selectedAcademicYear, selectedSemester } = usePeriod()
   const [students, setStudents] = useState<StudentRow[]>([])
   const [emails, setEmails] = useState<EmailRow[]>([])
+  const [memberships, setMemberships] = useState<MembershipRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'has' | 'empty'>('all')
+  const [classFilter, setClassFilter] = useState('all')
+  const [sortKey, setSortKey] = useState<SortKey>('name')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [showImport, setShowImport] = useState(false)
   const [importRows, setImportRows] = useState<ImportRow[]>([])
   const [importFileName, setImportFileName] = useState('')
@@ -164,6 +180,48 @@ export default function EmailBelajarPage() {
     for (const e of emails) map.set(e.student_id, e)
     return map
   }, [emails])
+
+  const classByStudent = useMemo(() => {
+    const map = new Map<string, string>()
+    const preferred = new Map<string, string>()
+    for (const m of memberships) {
+      if (!m.classroom?.name) continue
+      if (selectedAcademicYearId && m.academic_year_id === selectedAcademicYearId) {
+        if (!preferred.has(m.student_id)) preferred.set(m.student_id, m.classroom.name)
+      } else if (!map.has(m.student_id)) {
+        map.set(m.student_id, m.classroom.name)
+      }
+    }
+    for (const [id, name] of preferred) map.set(id, name)
+    return map
+  }, [memberships, selectedAcademicYearId])
+
+  const classOptions = useMemo(() => {
+    const names = new Set<string>()
+    for (const m of memberships) {
+      if (!m.classroom?.name) continue
+      if (selectedAcademicYearId && m.academic_year_id !== selectedAcademicYearId) continue
+      names.add(m.classroom.name)
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, 'id'))
+  }, [memberships, selectedAcademicYearId])
+
+  function toggleSort(key: SortKey) {
+    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSortKey(key)
+      setSortDir('asc')
+    }
+  }
+
+  function SortIcon({ column }: { column: SortKey }) {
+    if (sortKey !== column) return <ArrowUpDown className="ml-1 inline h-3.5 w-3.5 text-slate-400" />
+    return sortDir === 'asc' ? (
+      <ArrowUp className="ml-1 inline h-3.5 w-3.5 text-brand-600" />
+    ) : (
+      <ArrowDown className="ml-1 inline h-3.5 w-3.5 text-brand-600" />
+    )
+  }
 
   const byNisd = useMemo(() => {
     const map = new Map<string, StudentRow>()
@@ -244,22 +302,32 @@ export default function EmailBelajarPage() {
   async function load() {
     setLoading(true)
     setError(null)
-    const [sRes, eRes] = await Promise.all([
-      supabase
-        .from('students')
-        .select('id,full_name,nisd,nisn,user_id')
-        .order('full_name')
-        .limit(4000),
-      supabase
-        .from('student_learning_emails')
-        .select('id,student_id,email,is_active')
-        .limit(4000),
-    ])
-    if (sRes.error) setError(sRes.error.message)
-    else setStudents((sRes.data ?? []) as unknown as StudentRow[])
-    if (eRes.error) setError(eRes.error.message)
-    else setEmails((eRes.data ?? []) as unknown as EmailRow[])
-    setLoading(false)
+    try {
+      const [studentRows, emailRows, membershipRows] = await Promise.all([
+        fetchAllRows<StudentRow>(
+          'students',
+          'id,full_name,nisd,nisn,user_id',
+          { orderBy: { column: 'full_name' } },
+        ),
+        fetchAllRows<EmailRow>(
+          'student_learning_emails',
+          'id,student_id,email,is_active',
+          { orderBy: { column: 'email' } },
+        ),
+        fetchAllRows<MembershipRow>(
+          'class_memberships',
+          'student_id,academic_year_id,is_active,classroom:classrooms(id,name)',
+          { filter: (q) => q.eq('is_active', true) },
+        ),
+      ])
+      setStudents(studentRows)
+      setEmails(emailRows)
+      setMemberships(membershipRows)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -268,27 +336,47 @@ export default function EmailBelajarPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return students.filter((s) => {
+    const out = students.filter((s) => {
       const email = emailByStudent.get(s.id)
+      const kelas = classByStudent.get(s.id) ?? ''
       if (filter === 'has' && !email) return false
       if (filter === 'empty' && email) return false
+      if (classFilter === '__none__' && kelas) return false
+      if (classFilter !== 'all' && classFilter !== '__none__' && kelas !== classFilter) return false
       if (!q) return true
       return (
         s.full_name.toLowerCase().includes(q) ||
         s.nisd.toLowerCase().includes(q) ||
         (s.nisn ?? '').toLowerCase().includes(q) ||
+        kelas.toLowerCase().includes(q) ||
         (email?.email ?? '').toLowerCase().includes(q)
       )
     })
-  }, [students, query, filter, emailByStudent])
+    out.sort((a, b) => {
+      const av = sortKey === 'name' ? a.full_name : classByStudent.get(a.id) ?? ''
+      const bv = sortKey === 'name' ? b.full_name : classByStudent.get(b.id) ?? ''
+      const cmp = av.localeCompare(bv, 'id', { numeric: true, sensitivity: 'base' })
+      return sortDir === 'asc' ? cmp : -cmp
+    })
+    return out
+  }, [students, query, filter, classFilter, sortKey, sortDir, emailByStudent, classByStudent])
 
   const pagination = usePagination(filtered.length, 25)
   useEffect(() => {
     pagination.setPage(1)
-  }, [query, filter, pagination.setPage])
+  }, [query, filter, classFilter, sortKey, sortDir, pagination.setPage])
 
   const withEmail = students.filter((s) => emailByStudent.has(s.id)).length
   const linkedAccounts = students.filter((s) => s.user_id).length
+  const exportRows = filtered.map((s, i) => [
+    i + 1,
+    s.full_name,
+    s.nisd,
+    s.nisn ?? '—',
+    classByStudent.get(s.id) ?? '—',
+    emailByStudent.get(s.id)?.email ?? '—',
+    s.user_id ? 'Aktif' : 'Belum',
+  ])
 
   function downloadTemplate() {
     const ws = XLSX.utils.aoa_to_sheet([
@@ -388,6 +476,15 @@ export default function EmailBelajarPage() {
         description="Email belajar alternatif login siswa. Format import: No, NIPD, NAMA, KLS, EMAIL_BELAJAR. Wajib domain @smp.belajar.id; baris kosong/strip/format salah dilewati; email dicek terhadap NIPD & nama agar tidak tertukar."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <TableExportToolbar
+              title="Email Belajar"
+              subtitle={`${school?.name ?? ''} · ${selectedAcademicYear?.code ?? ''} ${
+                selectedSemester?.name ?? ''
+              }`}
+              columns={['No', 'Nama', 'NIPD', 'NISN', 'Kelas', 'Email Belajar', 'Akun']}
+              rows={exportRows}
+              disabled={filtered.length === 0}
+            />
             <button className="btn-secondary" onClick={downloadTemplate}>
               <Download className="h-4 w-4" /> Template
             </button>
@@ -430,7 +527,7 @@ export default function EmailBelajarPage() {
           />
         </div>
         <select
-          className="input max-w-[220px]"
+          className="input max-w-[200px]"
           value={filter}
           onChange={(e) => setFilter(e.target.value as typeof filter)}
           aria-label="Filter email"
@@ -438,6 +535,18 @@ export default function EmailBelajarPage() {
           <option value="all">Semua siswa</option>
           <option value="has">Sudah punya email</option>
           <option value="empty">Belum punya email</option>
+        </select>
+        <select
+          className="input max-w-[180px]"
+          value={classFilter}
+          onChange={(e) => setClassFilter(e.target.value)}
+          aria-label="Filter kelas"
+        >
+          <option value="all">Semua kelas</option>
+          {classOptions.map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+          <option value="__none__">Tanpa kelas</option>
         </select>
       </div>
 
@@ -453,22 +562,40 @@ export default function EmailBelajarPage() {
             <table className="min-w-full divide-y divide-slate-100">
               <thead className="bg-slate-50">
                 <tr>
-                  <th className="th">Nama Siswa</th>
+                  <th className="th">No</th>
+                  <th className="th">
+                    <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('name')}>
+                      Nama <SortIcon column="name" />
+                    </button>
+                  </th>
                   <th className="th">NIPD</th>
                   <th className="th">NISN</th>
+                  <th className="th">
+                    <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('kelas')}>
+                      Kelas <SortIcon column="kelas" />
+                    </button>
+                  </th>
                   <th className="th">Email Belajar</th>
                   <th className="th">Akun</th>
                   <th className="th text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {pagination.slice(filtered).map((s) => {
+                {pagination.slice(filtered).map((s, idx) => {
                   const email = emailByStudent.get(s.id)
                   return (
                     <tr key={s.id} className="hover:bg-slate-50/60">
+                      <td className="td text-slate-500">{(pagination.page - 1) * pagination.pageSize + idx + 1}</td>
                       <td className="td font-medium text-slate-800">{s.full_name}</td>
                       <td className="td font-mono text-xs">{s.nisd}</td>
                       <td className="td font-mono text-xs">{s.nisn || '—'}</td>
+                      <td className="td">
+                        {classByStudent.get(s.id) ? (
+                          <Badge tone="blue">{classByStudent.get(s.id)}</Badge>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
                       <td className="td">
                         {email ? (
                           <span className="inline-flex items-center gap-1 font-mono text-xs text-brand-700">

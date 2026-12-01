@@ -53,6 +53,7 @@ jobs:
           VITE_SCHOOL_NAME: ${{ vars.VITE_SCHOOL_NAME }}
           VITE_SCHOOL_NPSN: ${{ vars.VITE_SCHOOL_NPSN }}
           VITE_BASE_PATH: /app/
+          VITE_ROUTER_MODE: hash
         run: npm run build
 
       # GitHub Pages tidak punya rewrite server; 404.html dipakai untuk SPA.

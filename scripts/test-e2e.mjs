@@ -1362,6 +1362,15 @@ async function main() {
       })
       check('LJO: peserta digenerate', generate.data?.inserted >= 1, JSON.stringify(generate.error ?? generate.data))
 
+      const studentCards = await siswa.rpc('assessment_participant_cards', {
+        p_event_id: ljoEventId,
+      })
+      check(
+        'LJO: siswa hanya melihat kartu dirinya (bukan seluruh peserta)',
+        !studentCards.error && (studentCards.data ?? []).length === 1,
+        JSON.stringify(studentCards.error ?? (studentCards.data ?? []).length),
+      )
+
       if (ljoEventId && ljoSubjectId) {
         // 11.2 Overview siswa
         const overview = await siswa.rpc('ljo_student_overview')

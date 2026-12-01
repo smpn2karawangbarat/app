@@ -187,5 +187,5 @@ Fitur berikut diverifikasi pada URL online:
 siswa: pilih mapel aktif, 40 soal/4 halaman, simpan draf, review, submit sekali, skor otomatis,
 read-only, rekap, kartu digital, esai/survey, dan susulan. Rilis 0.8.0 sebelumnya menambahkan
 Kegiatan Penilaian (Fase B); 0.7.0 menambahkan Ruang, Foto Profil, dan Monitoring Pengguna.
-Skema online: **25 migrasi, 29 tabel, 56 policy, 82 fungsi**. **Fase D** (hasil Guru/Walas
+Skema online: **26 migrasi, 29 tabel, 56 policy, 84 fungsi**. **Fase D** (hasil Guru/Walas
 dan PH/PTS oleh guru) belum dikerjakan.

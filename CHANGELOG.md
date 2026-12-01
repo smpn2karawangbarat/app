@@ -4,6 +4,22 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.9.1] - 2026-12-02 - Perketat Akses LJO
+
+### Diperbaiki
+- **Guru tidak lagi melihat seluruh peserta/jawaban satu kegiatan.** RLS dan RPC
+  `assessment_participant_cards` sekarang membatasi:
+  - peserta/kartu: staf, siswa sendiri, walas kelasnya, atau guru kelas siswa;
+  - jawaban: guru hanya pada **mapel yang diampu** di kelas siswa; walas semua mapel
+    kelasnya;
+  - susulan: hanya Admin, Walas siswa, atau guru yang mengajar siswa tersebut.
+- Helper baru: `can_view_assessment_student`, `can_view_assessment_answer`.
+
+### Diuji
+- `node scripts/test-e2e.mjs`: **149 PASS / 0 FAIL** (tambahan: siswa hanya menerima
+  1 kartu peserta, yaitu dirinya).
+- Migrasi total: **26**; fungsi public **84**; tabel **29**; policy **56**.
+
 ## [0.9.0] - 2026-12-02 - LJO Fase C: Lembar Jawaban Online Siswa
 
 ### Ditambahkan

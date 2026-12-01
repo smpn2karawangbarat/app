@@ -11,9 +11,9 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **25 file** (`supabase/migrations/20261201090000` … `20261202170000`) |
+| Migrasi | **26 file** (`supabase/migrations/20261201090000` … `20261202180000`) |
 | Tabel `public` | **29** |
-| Fungsi `public` | **82** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
+| Fungsi `public` | **84** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
 | RLS aktif | **29 / 29 tabel** |
 | Policy RLS | **56** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
@@ -52,6 +52,7 @@
 | `20261202150000_fix_academic_year_dates.sql` | Koreksi tanggal 2026/2027 ke `2026-07-01`–`2027-06-30`; semester 20261/20262; cohort foto benar |
 | `20261202160000_assessment_core.sql` | **LJO Fase B**: `assessment_events`, `assessment_subjects`, `assessment_answer_keys`, `assessment_participants`, `assessment_answers`, `assessment_makeups` + RLS/RPC |
 | `20261202170000_ljo_student.sql` | **LJO Fase C**: `ljo_student_overview`, `ljo_get_paper`, `ljo_save_answers`, `ljo_submit`, `ljo_results`, `ljo_open_makeup` |
+| `20261202180000_ljo_access_tightening.sql` | Perketat akses: guru hanya peserta/answer mapel & kelas yang diampu; kartu peserta difilter; susulan hanya kelas sendiri |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -291,6 +292,7 @@ Semua policy memakai `current_school_id()` sehingga isolasi antar sekolah berlak
 | `ljo_student_overview()`, `ljo_get_paper()`, `ljo_results()` | definer | daftar mapel siswa, kertas jawaban tanpa kunci, hasil pribadi |
 | `ljo_save_answers()`, `ljo_submit()` | definer | draf & submit sekali + skor otomatis di server |
 | `ljo_open_makeup()` | definer | susulan Admin/Walas/Guru |
+| `can_view_assessment_student()`, `can_view_assessment_answer()` | definer | batas kartu/peserta & jawaban per kelas/mapel |
 
 ---
 
@@ -354,13 +356,13 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **25 dari 25** via `supabase db push` |
+| Migrasi diterapkan | **26 dari 26** via `supabase db push` |
 | Tabel online | 29 |
 | Policy RLS online | 56 |
-| Fungsi `public` online | 82 |
+| Fungsi `public` online | 84 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 82 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 84 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar, ekskul, Fase A (ruang/foto/presence), serta
 LJO Fase B–C diterapkan tanpa menghapus data akademik.
@@ -368,10 +370,10 @@ LJO Fase B–C diterapkan tanpa menghapus data akademik.
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0025:
+-- Hasil query langsung ke proyek online setelah migrasi 0026:
 -- 29 tabel public
 -- 56 policy RLS
--- 82 fungsi public
+-- 84 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -488,3 +490,17 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | UI | `src/pages/LjoPage.tsx` (menu **LJO** untuk siswa); modal susulan di `AssessmentPage.tsx` |
 | Uji | E2E bagian 11; total **148 PASS / 0 FAIL**; smoke test browser (kerjakan, pilih, draf, review) |
 | Staging | Migrasi 0025 diterapkan; 1 kegiatan milik Admin sudah ada (bukan data uji) |
+
+---
+
+## 17. Perketat Akses LJO (2026-12-02)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261202180000_ljo_access_tightening.sql` |
+| Helper | `can_view_assessment_student`, `can_view_assessment_answer` |
+| Peserta/kartu | Staf semua; siswa hanya dirinya; walas kelasnya; guru hanya siswa di kelas yang diampu |
+| Jawaban | Guru hanya jawaban pada **mapel yang diampu** di kelas siswa; walas semua mapel kelasnya; staf semua |
+| Susulan | Admin, walas siswa, atau guru yang mengajar siswa tersebut |
+| RPC kartu | `assessment_participant_cards` memfilter baris dengan `can_view_assessment_student` |
+| Uji | E2E bagian 11: siswa hanya menerima 1 kartu (dirinya), bukan seluruh peserta; total **149 PASS / 0 FAIL** |

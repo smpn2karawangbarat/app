@@ -253,7 +253,7 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   Cohort foto terverifikasi: kelas 7 = `2627`, kelas 8 = `2526`, kelas 9 = `2425`.
   Tahun pelajaran 2026/2027 dikoreksi menjadi `2026-07-01` s/d `2027-06-30`
   (sebelumnya `2027-07-01` sehingga cohort salah menjadi `2728`).
-- **Uji terakhir: 148 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Uji terakhir: 149 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
 - **Fase C LJO selesai**: siswa dapat memilih mapel aktif, mengerjakan 4 halaman, simpan draf,
   review, submit sekali, melihat nilai read-only, rekap, kartu digital, esai/survey; Admin/
   Walas/Guru dapat membuka susulan. Migrasi `20261202170000`; 82 fungsi public.

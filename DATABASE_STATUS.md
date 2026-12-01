@@ -349,27 +349,25 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 |---|---|
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
-| Skema `public` | ✅ Ada — 23 tabel saat ini; 29 setelah migrasi 0024 |
-| Migrasi diterapkan | **23 dari 24** via `supabase db push` (migrasi 0024 menyusul) |
-| Tabel online | 23 saat ini; 29 setelah migrasi 0024 |
-| Policy RLS online | 45 saat ini; 56 setelah migrasi 0024 |
-| Fungsi `public` online | 64 saat ini; 76 setelah migrasi 0024 |
+| Skema `public` | ✅ Ada — 29 tabel terverifikasi |
+| Migrasi diterapkan | **24 dari 24** via `supabase db push` |
+| Tabel online | 29 (terverifikasi) |
+| Policy RLS online | 56 (terverifikasi) |
+| Fungsi `public` online | 76 (termasuk email belajar, ekskul, validasi, ruang/foto/presence, LJO) |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online saat ini memiliki 23 tabel, 45 policy RLS, dan 64 fungsi
-`public`; migrasi LJO Fase B (0024) menambah 6 tabel, 11 policy, dan 12 fungsi sehingga
-menjadi **29 tabel, 56 policy, 76 fungsi**. Migrasi B-12, identitas sekolah, periode login,
-generator akun, wali kelas, email belajar, ekskul, serta Fase A (ruang/foto/presence)
-diterapkan tanpa menghapus data akademik.
+**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 76 fungsi
+`public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
+generator akun, wali kelas, email belajar, ekskul, Fase A (ruang/foto/presence), serta
+LJO Fase B (kegiatan penilaian) diterapkan tanpa menghapus data akademik.
 
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online sebelum migrasi 0024:
--- 23 tabel public
--- 45 policy RLS
--- 64 fungsi public
--- Setelah 0024: 29 tabel, 56 policy, 76 fungsi.
+-- Hasil query langsung ke proyek online:
+-- 29 tabel public
+-- 56 policy RLS
+-- 76 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -464,5 +462,5 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Impor nomor | `assessment_import_participant_numbers` berdasarkan NIPD/NISN |
 | Kartu | `assessment_participant_cards` mengembalikan identitas, rombel, email belajar, TTL, ruang, no peserta, agama, path foto |
 | UI | `/akademik/penilaian` — daftar kegiatan, jadwal mapel, peserta, kartu peserta; modal create/edit/delete |
-| Staging | Migrasi 0024 belum diterapkan saat dokumen ini ditulis; akan diterapkan bersama deploy Fase B |
+| Staging | Migrasi 0024 sudah diterapkan; events 0 (siap diisi Admin) |
 | Uji | E2E bagian 10; total **132 PASS / 0 FAIL**; smoke test browser (buat kegiatan → jadwal → generate 6 peserta → kartu) |

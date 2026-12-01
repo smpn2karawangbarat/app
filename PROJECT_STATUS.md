@@ -3,8 +3,8 @@
 **Proyek:** SIM Sekolah (WebApp Digitalisasi Sekolah)
 **Sekolah percontohan:** SMPN 2 Karawang Barat
 **Tanggal status:** 2026-12-01
-**Tahap:** Tahap 1 selesai; Tahap 2 (Deployment Online & Uji Coba Terbatas) — **SEDANG BERJALAN / TERBLOKIR SEBAGIAN**
-**Status keseluruhan:** **STAGING / UJI COBA TERBATAS** — fondasi Tahap 1 lulus uji lokal; database online & hosting belum terpasang karena kredensial proyek Supabase belum tersedia.
+**Tahap:** Tahap 1 & 2 selesai; Tahap B (CRUD Data Referensi + Akun) — **BERJALAN**
+**Status keseluruhan:** **STAGING / UJI COBA TERBATAS** — database online, hosting GitHub Pages, dan akun nyata Admin/Operator/Guru/Siswa sudah aktif. Import data produksi tetap menunggu persetujuan.
 
 ---
 
@@ -52,7 +52,7 @@ layak dinyatakan **siap untuk pengujian import data sekolah** (bukan untuk langs
 - Sidebar berkelompok: Utama, Data Referensi, Import Dapodik, Akademik, Kesiswaan, LMS, Laporan, Sistem.
 - Setiap item yang belum tersedia berlabel **Dalam Pengembangan** dan tidak berpura-pura selesai.
 - Halaman data referensi (baca): Profil Sekolah, Tahun Pelajaran, Guru/PTK, Peserta Didik, Rombel & Anggota, Mata Pelajaran, Pembelajaran.
-- Halaman sistem: Pengguna & Role (baca), Audit Log, Keamanan & RLS.
+- Halaman sistem: Pengguna & Role (CRUD), Audit Log, Keamanan & RLS.
 - Guard rute berbasis role; akses tidak sah menampilkan "Akses ditolak" (dan tetap dijaga RLS).
 
 ### 3.2 Database
@@ -62,8 +62,11 @@ layak dinyatakan **siap untuk pengujian import data sekolah** (bukan untuk langs
 - Seed demo terpisah dari data produksi.
 
 ### 3.3 Auth & Keamanan
-- Login: `admin`, `operator`, `kepsek`, `guru`, `siswa` (password demo `Demo123!`).
-- Siswa dan guru memakai username; email internal dibuat otomatis oleh operator.
+- Login lokal: `admin`, `operator`, `kepsek`, `guru`, `siswa` (password demo `Demo123!`; hanya tampil di dev).
+- Staging memakai akun nyata: `superadmin`, `admin`, `operator`, `guru`, `siswa` (kredensial di `.test-accounts.local`).
+- Pengelolaan akun oleh SuperAdmin lewat RPC **SECURITY DEFINER** (`admin_create_account` dkk.) — tanpa service role di browser.
+- Tambah akun, ubah nama, reset password, ubah role, aktif/nonaktif, hapus, dan tautkan guru/siswa; audit tercatat.
+- Siswa dan guru memakai username; email internal dibuat otomatis bila tidak diisi.
 - RLS membatasi: siswa hanya dirinya, guru hanya kelas yang diampu, kepala sekolah baca, operator/superadmin kelola.
 - Uji tenant kedua membuktikan data sekolah lain tidak terlihat dan tidak dapat ditulis.
 
@@ -153,22 +156,25 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 |---|---|---|
 | Konfigurasi frontend ke Supabase sekolah | ✅ Selesai | URL & publishable key di `.env` (gitignored); tidak ada key di source |
 | Verifikasi proyek Supabase tujuan | ✅ Selesai | `https://ivqytkymppcvhbnvexsj.supabase.co` reachable, Auth `v2.199.0` sehat, skema `public` ada |
-| Deploy 10 migrasi ke database online | ✅ Selesai | `supabase db push` — 10 migrasi diterapkan via service role |
-| Verifikasi 16 tabel / 29 policy online | ✅ Selesai | `security_overview()`: 16 tabel RLS aktif, 29 policy, 9 security_definer function |
+| Deploy migrasi ke database online | ✅ Selesai | `supabase db push` — 13 migrasi (termasuk `account_management` & `school_identity`) |
+| Verifikasi 16 tabel / 33 policy online | ✅ Selesai | 16 tabel RLS aktif, 33 policy, 34 fungsi `public` |
+| Identitas sekolah online | ✅ Selesai | `SMPN 2 Karawang Barat`, NPSN `20217931` |
+| Akun nyata 5 login | ✅ Selesai | superadmin, admin, operator, guru, siswa — kredensial di `.test-accounts.local` (gitignored) |
+| Manajemen akun B-12 | ✅ Selesai | RPC SECURITY DEFINER + UI Pengguna & Role; E2E bagian 6 |
 | Commit GitHub | ✅ Selesai | `476f1d9` (HashRouter SPA staging + favicon) di branch `main` |
 | Push GitHub | ✅ Selesai | Push ke `smpn2karawangbarat/app.git` berhasil |
 | Deploy frontend ke hosting | ✅ Selesai | GitHub Pages: `https://smpn2karawangbarat.github.io/app/` (HTTP 200, SPA fallback) |
-| Akun uji 4 peran | ✅ Selesai | SuperAdmin, Operator, Guru, Siswa — dibuat via Auth Admin API; kredensial di `.test-accounts.local` (gitignored) |
-| Uji login/RLS online | ✅ Selesai | Login 4 peran via Supabase Auth API: HTTP 200 semua; RLS diverifikasi via `security_overview()` |
-| Uji lokal (bukti Tahap 1) | ✅ Lulus | `node scripts/test-e2e.mjs`: **55 PASS / 0 FAIL**; `npm run build` lulus |
+| Uji login/RLS online | ✅ Selesai | Login 5 akun & `current_user_context` sesuai peran; RLS via `security_overview()` |
+| Uji lokal | ✅ Lulus | `node scripts/test-e2e.mjs`: **75 PASS / 0 FAIL**; `npm run typecheck` & `build` lulus |
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Akun Uji (kredensial di `.test-accounts.local`, gitignored):**
+**Akun Nyata Staging (kredensial di `.test-accounts.local`, gitignored):**
 
 | Role | Username | Email | Password |
 |---|---|---|---|
-| SuperAdmin | superadmin | superadmin@staging.sekolah.local | (lihat `.test-accounts.local`) |
+| SuperAdmin (teknis) | superadmin | superadmin@staging.sekolah.local | (lihat `.test-accounts.local`) |
+| Admin | admin | admin@sekolah.local | (lihat `.test-accounts.local`) |
 | Operator | operator | operator@staging.sekolah.local | (lihat `.test-accounts.local`) |
 | Guru | guru | guru@staging.sekolah.local | (lihat `.test-accounts.local`) |
 | Siswa | siswa | siswa@staging.sekolah.local | (lihat `.test-accounts.local`) |
@@ -190,6 +196,8 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-05 Tambah Anggota Rombel (input NIPD) | FIX | Masih `alert(...)` |
 | B-06 Keluarkan Anggota + update `student_count` | WIP | Belum diuji |
 | B-07 Halaman Pembelajaran | DONE | File orphan dihapus; halaman nyata dari `dataConfigs`; build LULUS; E2E 58 PASS |
+| B-12 Manajemen akun & role | DONE | `UsersPage.tsx` CRUD + 7 RPC `admin_*`; E2E 75 PASS; 5 akun staging login OK |
+| B-13 Reset password | WIP | Reset oleh SuperAdmin selesai; reset mandiri belum |
 
 **Catatan lingkungan pengembangan:**
 - `.env` pengembangan kini menunjuk Supabase lokal (`http://127.0.0.1:54321`) agar E2E dapat berjalan.

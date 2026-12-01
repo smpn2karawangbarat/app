@@ -106,7 +106,7 @@ function makeClient(key = ANON_KEY) {
   })
 }
 
-async function signIn(identifier) {
+async function signIn(identifier, password = DEMO_PASSWORD) {
   const client = makeClient()
   const { data: email, error } = await client.rpc('resolve_login_identifier', {
     p_identifier: identifier,
@@ -115,7 +115,7 @@ async function signIn(identifier) {
   if (!email) throw new Error(`Identitas login "${identifier}" tidak ditemukan di database seed.`)
   const { error: signInError } = await client.auth.signInWithPassword({
     email,
-    password: DEMO_PASSWORD,
+    password,
   })
   if (signInError) throw new Error(`Login ${identifier}: ${signInError.message}`)
   return client
@@ -537,6 +537,161 @@ async function main() {
     } finally {
       if (crossUserId) await svc.auth.admin.deleteUser(crossUserId)
       await svc.from('schools').delete().eq('id', school2)
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  section('6. Manajemen akun real per peran (B-12)')
+  {
+    const suffix = `${Date.now()}`.slice(-8)
+    const createdIds = []
+    const username = `e2eakun${suffix}`
+    const initialPassword = 'UjiAkun123!'
+    const newPassword = 'GantiAkun456!'
+
+    try {
+      const created = await admin.rpc('admin_create_account', {
+        p_full_name: 'Akun Uji E2E',
+        p_username: username,
+        p_password: initialPassword,
+        p_role: 'operator',
+      })
+      check(
+        'SuperAdmin dapat membuat akun operator baru',
+        created.data?.ok === true && Boolean(created.data?.user_id),
+        JSON.stringify(created.error ?? created.data),
+      )
+      const accountId = created.data?.user_id
+      if (accountId) createdIds.push(accountId)
+
+      if (accountId) {
+        const client = await signIn(username, initialPassword)
+        const { data: ctx } = await client.rpc('current_user_context')
+        check('Akun baru dapat login dengan username & password', ctx?.primary_role === 'operator', ctx?.full_name)
+
+        const dup = await admin.rpc('admin_create_account', {
+          p_full_name: 'Duplikat',
+          p_username: username,
+          p_password: initialPassword,
+          p_role: 'guru',
+        })
+        check(
+          'Username duplikat ditolak',
+          Boolean(dup.error?.message?.includes('USERNAME_SUDAH_DIPAKAI')),
+          dup.error?.message ?? 'tidak ditolak',
+        )
+
+        const forbidden = await operator.rpc('admin_create_account', {
+          p_full_name: 'Akun Ilegal',
+          p_username: `ilegal${suffix}`,
+          p_password: initialPassword,
+          p_role: 'superadmin',
+        })
+        check(
+          'Operator tidak dapat membuat akun',
+          Boolean(forbidden.error?.message?.includes('FORBIDDEN')),
+          forbidden.error?.message ?? 'tidak ditolak',
+        )
+
+        const reset = await admin.rpc('admin_set_password', {
+          p_user_id: accountId,
+          p_password: newPassword,
+        })
+        check('SuperAdmin dapat mereset password', reset.data?.ok === true, JSON.stringify(reset.error ?? reset.data))
+        const relogin = await signIn(username, newPassword)
+        check('Login dengan password baru berhasil', (await relogin.rpc('current_user_context')).data?.primary_role === 'operator')
+
+        const roleChange = await admin.rpc('admin_set_account_role', {
+          p_user_id: accountId,
+          p_role: 'guru',
+        })
+        check('SuperAdmin dapat mengubah role akun', roleChange.data?.ok === true, JSON.stringify(roleChange.error ?? roleChange.data))
+        const afterRole = await admin.from('users').select('primary_role').eq('id', accountId).single()
+        check('Role akun berubah menjadi guru', afterRole.data?.primary_role === 'guru', afterRole.data?.primary_role)
+
+        const deact = await admin.rpc('admin_set_account_active', { p_user_id: accountId, p_active: false })
+        check('SuperAdmin dapat menonaktifkan akun', deact.data?.ok === true, JSON.stringify(deact.error ?? deact.data))
+        const { data: resolvedWhileInactive } = await makeClient().rpc('resolve_login_identifier', {
+          p_identifier: username,
+        })
+        check('Akun nonaktif tidak dapat ditemukan untuk login', resolvedWhileInactive === null)
+
+        await admin.rpc('admin_set_account_active', { p_user_id: accountId, p_active: true })
+        const { data: resolvedActive } = await makeClient().rpc('resolve_login_identifier', {
+          p_identifier: username,
+        })
+        check('Akun aktif kembali dapat ditemukan untuk login', Boolean(resolvedActive))
+
+        const selfDelete = await admin.rpc('admin_delete_account', { p_user_id: adminCtx.user_id })
+        check(
+          'SuperAdmin tidak dapat menghapus akun sendiri',
+          Boolean(selfDelete.error?.message?.includes('TIDAK_DAPAT_MENGHAPUS')),
+          selfDelete.error?.message ?? 'tidak ditolak',
+        )
+      }
+
+      // Akun guru tertaut ke record guru nyata (data seed)
+      const { data: teacher } = await admin
+        .from('teachers')
+        .select('id, full_name')
+        .is('user_id', null)
+        .order('full_name')
+        .limit(1)
+        .maybeSingle()
+      if (teacher) {
+        const guruUsername = `e2eguru${suffix}`
+        const guruCreate = await admin.rpc('admin_create_account', {
+          p_full_name: teacher.full_name,
+          p_username: guruUsername,
+          p_password: initialPassword,
+          p_role: 'guru',
+          p_teacher_id: teacher.id,
+        })
+        check('SuperAdmin dapat membuat akun guru tertaut', guruCreate.data?.ok === true, JSON.stringify(guruCreate.error ?? guruCreate.data))
+        const guruId = guruCreate.data?.user_id
+        if (guruId) createdIds.push(guruId)
+        if (guruId) {
+          const guruClient = await signIn(guruUsername, initialPassword)
+          const { data: guruCtx } = await guruClient.rpc('current_user_context')
+          check('Akun guru tertaut ke record teacher', guruCtx?.teacher_id === teacher.id, guruCtx?.teacher_id)
+        }
+      }
+
+      // Akun siswa tertaut ke record siswa nyata (data seed)
+      const { data: student } = await admin
+        .from('students')
+        .select('id, full_name')
+        .is('user_id', null)
+        .order('nisd')
+        .limit(1)
+        .maybeSingle()
+      if (student) {
+        const siswaUsername = `e2esiswa${suffix}`
+        const siswaCreate = await admin.rpc('admin_create_account', {
+          p_full_name: student.full_name,
+          p_username: siswaUsername,
+          p_password: initialPassword,
+          p_role: 'siswa',
+          p_student_id: student.id,
+        })
+        check('SuperAdmin dapat membuat akun siswa tertaut', siswaCreate.data?.ok === true, JSON.stringify(siswaCreate.error ?? siswaCreate.data))
+        const siswaId = siswaCreate.data?.user_id
+        if (siswaId) createdIds.push(siswaId)
+        if (siswaId) {
+          const siswaClient = await signIn(siswaUsername, initialPassword)
+          const { data: siswaCtx } = await siswaClient.rpc('current_user_context')
+          check('Akun siswa tertaut ke record student', siswaCtx?.student_id === student.id, siswaCtx?.student_id)
+        }
+      }
+    } finally {
+      for (const id of createdIds) {
+        await admin.rpc('admin_delete_account', { p_user_id: id })
+      }
+      const { data: remaining } = await admin
+        .from('users')
+        .select('id')
+        .in('id', createdIds.length ? createdIds : ['00000000-0000-0000-0000-000000000000'])
+      check('Akun uji B-12 dibersihkan kembali', (remaining ?? []).length === 0, `${remaining?.length ?? 0} tersisa`)
     }
   }
 

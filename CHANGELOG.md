@@ -4,6 +4,44 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.3.0] - 2026-12-01 - Tahap B: Manajemen Akun Real (B-12)
+
+### Ditambahkan
+- Migrasi `20261201100000_account_management.sql`: fungsi **SECURITY DEFINER** untuk
+  pengelolaan akun oleh SuperAdmin tanpa service role di browser:
+  `admin_create_account`, `admin_update_account`, `admin_set_password`,
+  `admin_set_account_active`, `admin_set_account_role`, `admin_delete_account`,
+  `admin_link_account`, dan guard `require_superadmin`.
+- Akun dapat ditautkan ke record guru/siswa; identitas turunan NIP/NIPD otomatis ditambahkan
+  sebagai alternatif login.
+- Audit log mencatat aksi `CREATE_USER`, `UPDATE_USER`, `RESET_PASSWORD`,
+  `ACTIVATE_USER`, `DEACTIVATE_USER`, `CHANGE_ROLE`, `DELETE_USER`, `LINK_ACCOUNT`.
+- `src/pages/systems/UsersPage.tsx`: halaman **Pengguna & Role** kini CRUD:
+  tambah akun (Admin/Operator/Guru/Siswa), ubah nama, reset password, ubah role,
+  aktif/nonaktif, hapus akun, dan pencarian guru/siswa untuk ditautkan.
+- Migrasi `20261201100500_school_identity.sql`: identitas sekolah placeholder
+  (`NPSN 00000000`) diganti menjadi **SMPN 2 Karawang Barat** (NPSN `20217931`).
+- `scripts/provision-staging-accounts.mjs`: menyiapkan & memverifikasi akun
+  Admin/Operator/Guru/Siswa di staging; kredensial hanya ditulis ke `.test-accounts.local`.
+- Login demo (`Demo123!`) kini hanya tampil di pengembangan lokal atau bila
+  `VITE_SHOW_DEMO_ACCOUNTS=true`; staging memakai akun nyata dari menu Pengguna & Role.
+
+### Diubah
+- `seed.sql`: sekolah demo menjadi SMPN 2 Karawang Barat (NPSN 20217931) dan
+  menambahkan semester `20262` (Genap) selain `20261` (Ganjil).
+- `scripts/create-test-users.mjs`: default sekolah menjadi SMPN 2 Karawang Barat.
+
+### Diuji
+- `npm run typecheck` dan `npm run build`: LULUS.
+- `node scripts/test-e2e.mjs`: **75 PASS / 0 FAIL** (sebelumnya 58); bagian
+  "6. Manajemen akun real per peran (B-12)" menguji create/login/duplikat,
+  larangan role non-SuperAdmin, reset password, ubah role, aktif/nonaktif,
+  larangan hapus diri, tautan guru/siswa, dan pembersihan akun uji.
+- Staging: 2 migrasi diterapkan; sekolah `SMPN 2 Karawang Barat` (NPSN 20217931);
+  login `admin`, `operator`, `guru`, `siswa` (plus `superadmin`) semuanya HTTP-valid
+  dan `current_user_context` sesuai peran. Guru tertaut ke record teacher,
+  siswa tertaut ke record student.
+
 ## [0.2.1] - 2026-12-01 - Tahap B: perbaikan query Rombel (B-01)
 
 ### Diperbaiki

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Users,
   ScrollText,
   ShieldCheck,
   CheckCircle2,
@@ -12,151 +11,11 @@ import {
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { PageHeader, Spinner, Alert, EmptyState, Badge } from '../../components/ui'
-import { ROLE_LABELS, type AppRole } from '../../lib/types'
 
 /* ========================================================================== */
-/* Pengguna & Role                                                            */
+/* Pengguna & Role — lihat UsersPage.tsx (B-12)                               */
 /* ========================================================================== */
-
-interface UserRow {
-  id: string
-  full_name: string
-  email: string | null
-  primary_role: AppRole
-  is_active: boolean
-  created_at: string
-  user_roles: { role: { code: AppRole; name: string } | null }[]
-  user_identities: { identity_type: string; value: string; is_primary: boolean }[]
-}
-
-export function UsersPage() {
-  const [rows, setRows] = useState<UserRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    async function load() {
-      const { data, error: err } = await supabase
-        .from('users')
-        .select(
-          'id, full_name, email, primary_role, is_active, created_at, user_roles(role:roles(code,name)), user_identities(identity_type,value,is_primary)',
-        )
-        .order('full_name')
-      if (cancelled) return
-      if (err) setError(err.message)
-      else setRows((data ?? []) as unknown as UserRow[])
-      setLoading(false)
-    }
-    void load()
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  return (
-    <div>
-      <PageHeader
-        title="Pengguna & Role"
-        description="Akun login sekolah. Siswa memakai username/NIPD tanpa Google; guru memakai username dan dapat ditambah NIP/email sekolah."
-      />
-
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="card card-pad">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total akun</div>
-          <div className="mt-1 text-2xl font-bold text-slate-900">{rows.length}</div>
-        </div>
-        <div className="card card-pad">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Identitas login</div>
-          <div className="mt-1 text-2xl font-bold text-slate-900">
-            {rows.reduce((n, r) => n + (r.user_identities?.length ?? 0), 0)}
-          </div>
-          <div className="text-[11px] text-slate-400">username / NIP / NIPD / NISN / email</div>
-        </div>
-        <div className="card card-pad">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Role tersedia</div>
-          <div className="mt-1 flex flex-wrap gap-1">
-            {Object.values(ROLE_LABELS).map((r) => (
-              <Badge key={r} tone="blue">
-                {r}
-              </Badge>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {error ? (
-        <Alert tone="error" title="Gagal memuat pengguna">
-          {error}
-        </Alert>
-      ) : loading ? (
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <Spinner /> Memuat pengguna…
-        </div>
-      ) : rows.length === 0 ? (
-        <EmptyState icon={<Users className="h-5 w-5" />} title="Belum ada pengguna" />
-      ) : (
-        <div className="card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-100">
-              <thead className="bg-slate-50">
-                <tr>
-                  <th className="th">Nama</th>
-                  <th className="th">Email internal</th>
-                  <th className="th">Role utama</th>
-                  <th className="th">Role tambahan</th>
-                  <th className="th">Identitas login</th>
-                  <th className="th">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/60">
-                    <td className="td">
-                      <div className="font-medium text-slate-800">{u.full_name}</div>
-                      <div className="font-mono text-[10px] text-slate-400">{u.id.slice(0, 8)}…</div>
-                    </td>
-                    <td className="td text-xs">{u.email ?? '—'}</td>
-                    <td className="td">
-                      <Badge tone="violet">{ROLE_LABELS[u.primary_role] ?? u.primary_role}</Badge>
-                    </td>
-                    <td className="td">
-                      <div className="flex flex-wrap gap-1">
-                        {(u.user_roles ?? [])
-                          .map((x) => x.role?.code)
-                          .filter((r): r is AppRole => Boolean(r) && r !== u.primary_role)
-                          .map((r) => (
-                            <Badge key={r} tone="slate">
-                              {ROLE_LABELS[r]}
-                            </Badge>
-                          ))}
-                        {(u.user_roles ?? []).filter((x) => x.role?.code !== u.primary_role).length === 0 && (
-                          <span className="text-xs text-slate-400">—</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="td">
-                      <div className="flex flex-wrap gap-1">
-                        {(u.user_identities ?? []).map((id) => (
-                          <Badge key={`${id.identity_type}-${id.value}`} tone={id.is_primary ? 'green' : 'slate'}>
-                            <KeyRound className="h-3 w-3" /> {id.identity_type}: {id.value}
-                          </Badge>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="td">
-                      {u.is_active ? <Badge tone="green">Aktif</Badge> : <Badge tone="red">Nonaktif</Badge>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
+export { UsersPage } from './UsersPage'
 
 /* ========================================================================== */
 /* Audit Log                                                                  */

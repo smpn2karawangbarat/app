@@ -13,6 +13,13 @@ const DEMO_ACCOUNTS = [
   { username: 'siswa', label: 'Siswa' },
 ]
 
+/**
+ * Tombol akun demo hanya untuk pengembangan lokal atau bila dinyalakan eksplisit.
+ * Di staging/produksi, akun nyata dikelola lewat menu Pengguna & Role.
+ */
+const SHOW_DEMO_ACCOUNTS =
+  import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true'
+
 export default function LoginPage() {
   const { signInWithUsername, error } = useAuth()
   const navigate = useNavigate()
@@ -149,26 +156,29 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 rounded-xl border border-slate-200 bg-white p-3">
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <Info className="h-3.5 w-3.5" /> Akun demo (password: Demo123!)
+          {SHOW_DEMO_ACCOUNTS && (
+            <div className="mt-6 rounded-xl border border-slate-200 bg-white p-3">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <Info className="h-3.5 w-3.5" /> Akun demo lokal (password: Demo123!)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {DEMO_ACCOUNTS.map((a) => (
+                  <button
+                    key={a.username}
+                    type="button"
+                    onClick={() => fillDemo(a.username)}
+                    className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                  >
+                    {a.username} · {a.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] text-slate-400">
+                Hanya tampil di pengembangan lokal. Akun nyata dikelola lewat menu Sistem →
+                Pengguna &amp; Role.
+              </p>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {DEMO_ACCOUNTS.map((a) => (
-                <button
-                  key={a.username}
-                  type="button"
-                  onClick={() => fillDemo(a.username)}
-                  className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
-                >
-                  {a.username} · {a.label}
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 text-[11px] text-slate-400">
-              Akun demo hanya tersedia bila database di-seed dengan <code>supabase db reset</code>.
-            </p>
-          </div>
+          )}
 
           <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-slate-400">
             <ShieldCheck className="h-3.5 w-3.5" />

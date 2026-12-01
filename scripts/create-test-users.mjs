@@ -24,8 +24,8 @@ const dryRun = args.has('--dry-run')
 
 const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '')
 const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim()
-const schoolName = (process.env.TEST_SCHOOL_NAME || 'SMP Uji Coba Staging').trim()
-const schoolNpsn = (process.env.TEST_SCHOOL_NPSN || '00000000').trim()
+const schoolName = (process.env.TEST_SCHOOL_NAME || 'SMPN 2 Karawang Barat').trim()
+const schoolNpsn = (process.env.TEST_SCHOOL_NPSN || '20217931').trim()
 const outputFile = resolve(process.env.TEST_ACCOUNTS_FILE || '.test-accounts.local')
 const passwordPrefix = (process.env.TEST_PASSWORD_PREFIX || 'Uji').trim()
 

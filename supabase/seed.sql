@@ -13,8 +13,8 @@ set search_path = public, extensions;
 -- ------------------------------ Sekolah ------------------------------------
 insert into public.schools (id, npsn, name, level, status, address, kelurahan, kecamatan, kabupaten, provinsi, kode_pos)
 values (
-  '11111111-1111-1111-1111-111111111111', '00000000', 'SMP Contoh Digital',
-  'SMP', 'Negeri', 'Jalan Contoh No. 1', 'Contoh', 'Contoh', 'Contoh', 'Jawa Barat', '40000'
+  '11111111-1111-1111-1111-111111111111', '20217931', 'SMPN 2 Karawang Barat',
+  'SMP', 'Negeri', null, null, 'Karawang Barat', 'Karawang', 'Jawa Barat', null
 )
 on conflict (npsn) do nothing;
 
@@ -26,10 +26,15 @@ values ('22222222-2222-2222-2222-222222222222',
 on conflict (school_id, code) do nothing;
 
 insert into public.semesters (id, school_id, academic_year_id, code, semester_no, name, start_date, end_date, is_active)
-values ('33333333-3333-3333-3333-333333333333',
-        '11111111-1111-1111-1111-111111111111',
-        '22222222-2222-2222-2222-222222222222',
-        '20261', 1, 'Ganjil', '2026-07-01', '2026-12-31', true)
+values
+  ('33333333-3333-3333-3333-333333333333',
+   '11111111-1111-1111-1111-111111111111',
+   '22222222-2222-2222-2222-222222222222',
+   '20261', 1, 'Ganjil', '2026-07-01', '2026-12-31', true),
+  ('33333333-3333-3333-3333-333333333334',
+   '11111111-1111-1111-1111-111111111111',
+   '22222222-2222-2222-2222-222222222222',
+   '20262', 2, 'Genap', '2027-01-01', '2027-06-30', false)
 on conflict (academic_year_id, code) do nothing;
 
 -- ------------------------------ Rombel -------------------------------------

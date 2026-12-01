@@ -68,13 +68,13 @@
 
 | Fitur | Status | Peran | Rute | Tabel/Fungsi | Catatan |
 |---|---|---|---|---|---|
-| Daftar pengguna & role (baca) | 🟡 | SuperAdmin | `/sistem/pengguna` | `users`, `user_roles`, `user_identities` | CRUD belum ada |
+| Pengguna & Role (CRUD) | ✅ | SuperAdmin | `/sistem/pengguna` | `users`, `user_roles`, `user_identities` | Tambah akun Admin/Operator/Guru/Siswa, ubah nama, reset password, ubah role, aktif/nonaktif, hapus, tautkan guru/siswa |
 | Audit log (baca) | 🟡 | SuperAdmin, Kepala Sekolah | `/sistem/audit` | `audit_logs` | Aksi import/rollback |
 | Ringkasan keamanan & RLS | ✅ | SuperAdmin | `/sistem/keamanan` | `security_overview()` | 16 tabel, 29 policy |
 | RLS semua tabel | ✅ | — | — | 16 tabel | E2E |
 | Isolasi antar sekolah | ✅ | — | — | semua | E2E tenant kedua |
-| CRUD pengguna | ⏸️ | SuperAdmin | — | — | Via SQL/Admin API sementara |
-| Reset password mandiri | ⏸️ | Semua | — | — | Belum ada UI |
+| CRUD pengguna | ✅ | SuperAdmin | `/sistem/pengguna` | `users`, `auth.users` (via RPC) | E2E B-12; tanpa service role di browser |
+| Reset password | 🟡 | SuperAdmin; mandiri belum | `/sistem/pengguna` | `auth.users` (via RPC) | Reset oleh SuperAdmin selesai; self-service belum |
 | Trigger audit semua DML | ⏸️ | — | — | `audit_logs` | Baru import/rollback |
 
 ---
@@ -126,7 +126,7 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 | Data referensi | `src/pages/DataPage.tsx`, `src/pages/dataConfigs.tsx` | 7 tabel referensi | helper RLS |
 | Import | `src/pages/import/ImportWizard.tsx`, `src/lib/import-parser.ts`, `src/lib/import-config.ts` | semua entitas | `import_apply` |
 | Riwayat/rollback | `src/pages/import/ImportHistoryPage.tsx` | `dapodik_imports`, `import_issues` | `import_rollback` |
-| Pengguna | `src/pages/systems/SystemPages.tsx` | `users`, `user_roles`, `user_identities` | helper RLS |
+| Pengguna | `src/pages/systems/UsersPage.tsx` | `users`, `user_roles`, `user_identities`, `auth.users` | `admin_create_account`, `admin_update_account`, `admin_set_password`, `admin_set_account_active`, `admin_set_account_role`, `admin_delete_account`, `admin_link_account` |
 | Audit | `SystemPages.tsx` | `audit_logs` | helper RLS |
 | Keamanan | `SystemPages.tsx` | katalog `pg_class`/`pg_policies` | `security_overview` |
 | Navigasi/guard | `src/navigation.ts`, `src/App.tsx`, `src/components/Layout.tsx` | — | — |
@@ -141,10 +141,15 @@ Fitur berikut diverifikasi pada URL online:
 | Area | Status online | Catatan |
 |---|---|---|
 | Koneksi frontend → Supabase sekolah | ✅ Berfungsi | URL/key di `.env` (gitignored); build ke GitHub Pages |
-| Skema database online | ✅ 10 migrasi diterapkan | 16 tabel, 29 policy RLS, 9 security_definer function |
+| Skema database online | ✅ 13 migrasi diterapkan | 16 tabel, 33 policy RLS, 34 fungsi `public`; termasuk 2 migrasi B-12 |
 | RLS online | ✅ Terverifikasi | `security_overview()`: 16 tabel RLS aktif, semua berpolicy |
-| Login 4 peran online | ✅ Berhasil | SuperAdmin, Operator, Guru, Siswa — HTTP 200, access_token diterima |
+| Login 5 akun online | ✅ Berhasil | superadmin, admin, operator, guru, siswa — `current_user_context` sesuai peran |
+| Identitas sekolah online | ✅ Benar | `SMPN 2 Karawang Barat`, NPSN `20217931` |
+| Manajemen akun online | ✅ Berfungsi | RPC B-12 + akun nyata; bukti di `scripts/provision-staging-accounts.mjs` |
 | Hosting / URL publik | ✅ Tersedia | GitHub Pages: `https://smpn2karawangbarat.github.io/app/` |
-| Akun uji online | ✅ Dibuat | 4 akun via Auth Admin API; kredensial di `.test-accounts.local` (gitignored) |
+| Akun online | ✅ Nyata | Kredensial di `.test-accounts.local` (gitignored) |
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
+
+**Catatan rilis:** halaman Pengguna & Role versi CRUD ada di branch `tahap-b`; URL publik
+baru memuat fitur ini setelah `main` diperbarui (deploy GitHub Pages).

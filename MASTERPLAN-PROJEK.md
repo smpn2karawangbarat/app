@@ -112,6 +112,7 @@ Status rinci Tahap B (sedang berjalan):
 | Rombel - hapus | FIX | BELUM | Tanpa konfirmasi; riskan cascade ke anggota |
 | Rombel - buat | FIX | BELUM | academic_year_id diisi school_id (salah semantik) |
 | Pembelajaran | DONE | LULUS | File orphan src/pages/PembelajaranPage.tsx dihapus; halaman nyata berasal dari dataConfigs; build LULUS; E2E 58 PASS |
+| Pengguna & Role (akun real) | DONE | LULUS | UsersPage CRUD + RPC security definer; sekolah SMPN 2 Karawang Barat; build LULUS; E2E 75 PASS; login 4 peran staging OK |
 
 ---
 
@@ -147,8 +148,8 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-09 | CRUD Tahun Pelajaran dan Semester | TODO | Tambah tahun/semester + set aktif |
 | B-10 | CRUD Guru (tanpa data sensitif) | TODO | Tambah guru manual (NUPTK opsional, tandai needs_review) |
 | B-11 | CRUD Siswa (tanpa data sensitif) | TODO | Tambah siswa manual (NIPD wajib, NISN opsional) |
-| B-12 | CRUD Pengguna dan Role | TODO | Buat akun guru/siswa/operator, assign role |
-| B-13 | Reset password mandiri / oleh operator | TODO | Endpoint + UI |
+| B-12 | CRUD Pengguna dan Role | DONE | `admin_create_account` dkk. + `UsersPage` CRUD; E2E 75 PASS; login 4 peran staging OK |
+| B-13 | Reset password mandiri / oleh operator | WIP | Reset oleh SuperAdmin (RPC + UI) selesai; reset mandiri (self-service) belum |
 | B-14 | Trigger audit generik untuk seluruh DML | TODO | Semua perubahan tercatat di audit_logs |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
@@ -221,6 +222,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-01 | b53547d | B-01 awal: halaman Rombel + form CRUD | Belum diuji; query homeroom_teacher_name bermasalah | FIX |
 | 2026-12-01 | (uncommitted) | B-01: hapus kolom fiktif, wali kelas via teaching_assignments, +3 uji E2E | npm run build LULUS; node scripts/test-e2e.mjs 58 PASS / 0 FAIL | DONE |
 | 2026-12-01 | (uncommitted) | B-07: hapus file orphan src/pages/PembelajaranPage.tsx | npm run build LULUS; node scripts/test-e2e.mjs 58 PASS / 0 FAIL | DONE |
+| 2026-12-01 | (uncommitted) | B-12: manajemen akun real Admin/Operator/Guru/Siswa + rename sekolah SMPN 2 Karawang Barat | npm run build LULUS; node scripts/test-e2e.mjs 75 PASS / 0 FAIL; staging login 5 akun OK; 2 migrasi diterapkan | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

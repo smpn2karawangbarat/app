@@ -11,14 +11,14 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **10 file** (`supabase/migrations/20261201090000` … `20261201090900`) |
+| Migrasi | **13 file** (`supabase/migrations/20261201090000` … `20261201100500`) |
 | Tabel `public` | **16** |
-| Fungsi `public` | **25** (termasuk helper RLS, import, rollback, keamanan) |
+| Fungsi `public` | **34** (helper RLS, import, rollback, keamanan, manajemen akun B-12) |
 | RLS aktif | **16 / 16 tabel** |
-| Policy RLS | **29** |
-| Seed demo | 1 sekolah, 1 tahun, 1 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
-| Uji E2E | **55 lulus, 0 gagal** (`node scripts/test-e2e.mjs`) |
-| Build frontend | `npm run build` lulus (Vite + TypeScript) |
+| Policy RLS | **33** |
+| Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
+| Uji E2E | **75 lulus, 0 gagal** (`node scripts/test-e2e.mjs`) |
+| Build frontend | `npm run typecheck` & `npm run build` lulus (Vite + TypeScript) |
 
 ---
 
@@ -36,6 +36,9 @@
 | `20261201090700_import_apply.sql` | Helper JSON, `_import_guard`, `import_apply` untuk 8 entitas |
 | `20261201090800_import_rollback.sql` | `import_rollback` dengan jendela 7 hari kalender |
 | `20261201090900_security_overview.sql` | `security_overview()` untuk halaman Keamanan & RLS |
+| `20261201091000_tahapA_login_normalize.sql` | Normalisasi pencarian login (trim/lower) |
+| `20261201100000_account_management.sql` | **B-12**: `require_superadmin`, `admin_create_account`, `admin_update_account`, `admin_set_password`, `admin_set_account_active`, `admin_set_account_role`, `admin_delete_account`, `admin_link_account` + audit |
+| `20261201100500_school_identity.sql` | Ganti sekolah placeholder menjadi SMPN 2 Karawang Barat (NPSN 20217931) |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -258,25 +261,44 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 16 tabel terverifikasi |
-| Migrasi diterapkan | **10 dari 10** via `supabase db push` |
-| Tabel online | 16 (terverifikasi via `security_overview()`) |
-| Policy RLS online | 29 (terverifikasi via `security_overview()`) |
-| Security definer functions | 9 (terverifikasi) |
-| Akses CLI | ✅ Berhasil via service role key (bukan login browser) |
+| Migrasi diterapkan | **13 dari 13** via `supabase db push` |
+| Tabel online | 16 (terverifikasi) |
+| Policy RLS online | 33 (terverifikasi) |
+| Fungsi `public` online | 34 (termasuk 8 fungsi manajemen akun B-12) |
+| Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online sekarang memiliki skema lengkap (16 tabel, 29 policy RLS,
-9 security_definer function) yang identik dengan database lokal. Migrasi diterapkan tanpa
-penghapusan data (database baru, tidak ada data produksi).
+**Kesimpulan:** database online memiliki skema lengkap (16 tabel, 33 policy RLS, 34 fungsi
+`public`) yang identik dengan database lokal. Migrasi B-12 dan identitas sekolah diterapkan
+tanpa menghapus data akademik.
 
 **Verifikasi:**
 
 ```sql
--- security_overview() mengembalikan:
--- 16 tabel dengan RLS aktif
--- 29 policy RLS
--- 9 fungsi security_definer
+-- Hasil query langsung ke proyek online:
+-- 16 tabel public
+-- 33 policy RLS
+-- 34 fungsi public
 ```
 
-**Akun uji:** 4 akun (SuperAdmin, Operator, Guru, Siswa) dibuat via Auth Admin API.
-Kredensial tersimpan di `.test-accounts.local` (gitignored). Login diuji via
-Supabase Auth REST API — semua 4 akun berhasil (HTTP 200, access_token diterima).
+**Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
+Kredensial tersimpan di `.test-accounts.local` (gitignored). Login diuji via Supabase Auth
+REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
+
+---
+
+## 11. Manajemen Akun Real — B-12 (2026-12-01)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261201100000_account_management.sql` |
+| Model | RPC `SECURITY DEFINER`; frontend hanya memakai publishable/anon key |
+| Guard | `require_superadmin()` — wajib login & role `superadmin` di sekolah yang sama |
+| Fungsi | `admin_create_account`, `admin_update_account`, `admin_set_password`, `admin_set_account_active`, `admin_set_account_role`, `admin_delete_account`, `admin_link_account` |
+| Penulisan | `auth.users`, `auth.identities`, `public.users`, `public.user_identities`, `public.user_roles` (atomik) |
+| Tautan | Akun guru → `teachers.user_id`; akun siswa → `students.user_id`; identitas NIP/NIPD otomatis |
+| Pengamanan | Tidak bisa hapus/nonaktifkan/turunkan role akun sendiri; wajib menyisakan ≥1 SuperAdmin aktif |
+| Audit | `audit_logs`: `CREATE_USER`, `UPDATE_USER`, `RESET_PASSWORD`, `ACTIVATE_USER`, `DEACTIVATE_USER`, `CHANGE_ROLE`, `DELETE_USER`, `LINK_ACCOUNT` |
+| UI | `src/pages/systems/UsersPage.tsx` (CRUD + modal tambah/aksi) |
+| Uji | E2E bagian 6: 17 pengujian; total **75 PASS / 0 FAIL** |
+| Staging | `admin`, `operator`, `guru`, `siswa`, `superadmin` login OK; guru/siswa tertaut record |
+| Identitas sekolah | `SMPN 2 Karawang Barat`, NPSN `20217931` |

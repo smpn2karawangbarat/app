@@ -173,7 +173,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-26 | Foto Profil siswa (Storage) | DONE | `student_photos`, bucket privat, upload Walas/Admin, cohort folder, auto-detect, signed URL |
 | B-27 | Monitoring Pengguna | DONE | `user_presence`, `user_login_events`, heartbeat 60s, halaman monitoring per peran |
 | B-28 | LJO Fase B: Kegiatan Penilaian admin | DONE | `assessment_events/subjects/answer_keys/participants`, jadwal, generate/impor No. Peserta, ruang, kartu; E2E 132 PASS |
-| B-29 | LJO Fase C: Lembar Jawaban siswa | TODO | 40 soal/4 halaman, review, submit, skor, read-only, esai/survey, susulan |
+| B-29 | LJO Fase C: Lembar Jawaban siswa | DONE | `/ljo`: 40 soal/4 halaman, draf, review, submit sekali, skor, read-only, rekap, kartu, esai/survey, susulan; E2E 148 PASS |
 | B-30 | LJO Fase D: Hasil Guru/Walas + PH/PTS guru | TODO | filter hasil, rekap, export, pembuatan penilaian kelas |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
@@ -214,7 +214,7 @@ Setiap modul baru menambah tabel baru, tidak mengubah tabel inti yang sudah stab
 | Ruang | rooms, classrooms.room_id | DONE |
 | Foto Profil | student_photos (+ bucket `student-photos`) | DONE |
 | Monitoring Pengguna | user_presence, user_login_events | DONE |
-| LJO / Kegiatan Penilaian | assessment_events, assessment_subjects, assessment_answer_keys, assessment_participants, assessment_answers, assessment_makeups | DONE (Fase B); Fase C–D TODO |
+| LJO / Kegiatan Penilaian | assessment_events, assessment_subjects, assessment_answer_keys, assessment_participants, assessment_answers, assessment_makeups | DONE (Fase B–C); Fase D TODO |
 | Ekstrakurikuler | extracurriculars, extracurricular_members | DONE (fondasi) |
 | Jurnal Ekskul | extracurricular_journals | TODO |
 | Absensi Ekskul | extracurricular_attendance | TODO |
@@ -234,8 +234,8 @@ Aturan skema modular:
 
 Fitur baru di luar master plan awal: mendigitalkan alur PSAS/PSAT manual (soal di kertas,
 jawaban dipindahkan ke form) menjadi **Kegiatan Penilaian** terjadwal dengan **LJO**.
-Status saat ini: **Fase A fondasi selesai; Fase B (admin Kegiatan Penilaian) selesai;
-Fase C–E belum dikerjakan.**
+Status saat ini: **Fase A fondasi, Fase B admin Kegiatan Penilaian, dan Fase C LJO siswa
+selesai; Fase D–E belum dikerjakan.**
 
 #### 4.5.1 Istilah
 | Istilah | Arti |
@@ -285,7 +285,7 @@ Photo**. Photo memakai bucket privat `student-photos` (signed URL). Tersedia Cop
 |---|---|---|
 | **A** | Fondasi: `rooms`, `student_photos`, Storage, presence/login, halaman Ruang, foto Peserta Didik, Monitoring Pengguna | **DONE** |
 | **B** | Admin Kegiatan Penilaian: events, jadwal mapel, peserta, No. Peserta, ruang, kartu, kunci | **DONE** |
-| **C** | LJO siswa: jawaban 4 halaman, review, submit, skor, read-only, rekap, esai/survey, susulan | TODO |
+| **C** | LJO siswa: jawaban 4 halaman, review, submit, skor, read-only, rekap, esai/survey, susulan | **DONE** |
 | **D** | Hasil Guru/Walas + pembuatan PH/PTS oleh guru + export | TODO |
 | **E** | E2E, build, dokumentasi, deploy staging | TODO |
 
@@ -348,6 +348,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-02 | (uncommitted) | B-25..B-27: Data Ruang + ruang Rombel, Foto Profil (Storage), Monitoring Pengguna | typecheck/build LULUS; E2E **120 PASS / 0 FAIL**; staging 23 tabel/45 policy/64 fungsi; cohort 2627/2526/2425; foto upload+signed URL+delete OK | DONE |
 | 2026-12-02 | (uncommitted) | Rancangan LJO: Kegiatan Penilaian, jadwal mapel, peserta, jawaban, susulan, kartu, Fase B–E | Dokumen bagian 4.5 + backlog B-28..B-30; belum ada kode LJO | DOKUMENTASI |
 | 2026-12-02 | (uncommitted) | B-28: LJO Fase B — Kegiatan Penilaian, jadwal mapel, kunci admin-only, peserta, No. Peserta, ruang, kartu | typecheck/build LULUS; E2E **132 PASS / 0 FAIL**; smoke test UI; 24 migrasi/29 tabel/56 policy/76 fungsi | DONE |
+| 2026-12-02 | (uncommitted) | B-29: LJO Fase C — `/ljo` siswa, 4 halaman, draf, review, submit + skor, read-only, rekap, kartu, esai/survey, susulan | typecheck/build LULUS; E2E **148 PASS / 0 FAIL**; smoke test browser; 25 migrasi/82 fungsi | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

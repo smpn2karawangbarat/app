@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   CalendarDays,
+  CheckCircle2,
   ClipboardList,
   Pencil,
   Plus,
@@ -173,6 +174,9 @@ export default function AssessmentPage() {
   } = usePeriod()
   const roles = context?.roles?.length ? context.roles : context ? [context.primary_role] : []
   const isAdmin = roles.some((r) => ['superadmin', 'operator'].includes(r))
+  const canMakeup = roles.some((r) =>
+    ['superadmin', 'operator', 'guru', 'wali_kelas'].includes(r),
+  )
 
   const [params, setParams] = useSearchParams()
   const eventId = params.get('event')
@@ -203,6 +207,7 @@ export default function AssessmentPage() {
   const [editingSubject, setEditingSubject] = useState<SubjectRow | null>(null)
   const [generateOpen, setGenerateOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [makeupFor, setMakeupFor] = useState<CardRow | null>(null)
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -465,6 +470,30 @@ export default function AssessmentPage() {
     )
   }
 
+  async function openMakeup(payload: {
+    subject_id: string
+    student_id: string
+    allowed_until: string
+    reason: string
+  }) {
+    setBusy(true)
+    setFormError(null)
+    const { error: err } = await supabase.rpc('ljo_open_makeup', {
+      p_subject_id: payload.subject_id,
+      p_student_id: payload.student_id,
+      p_allowed_until: payload.allowed_until,
+      p_reason: payload.reason || null,
+    })
+    setBusy(false)
+    if (err) {
+      setFormError(err.message)
+      return
+    }
+    setMakeupFor(null)
+    setNotice('Akses susulan dibuka.')
+    if (eventId) await loadDetail(eventId)
+  }
+
   const cardExportRows = cards.map((c, i) => [
     i + 1,
     c.nisd,
@@ -649,7 +678,9 @@ export default function AssessmentPage() {
           <ParticipantsTab
             cards={cards}
             rooms={rooms}
+            subjects={subjectRows}
             isAdmin={isAdmin}
+            canMakeup={canMakeup && Boolean(currentEvent)}
             onGenerate={() => {
               setFormError(null)
               setGenerateOpen(true)
@@ -657,6 +688,10 @@ export default function AssessmentPage() {
             onImport={() => {
               setFormError(null)
               setImportOpen(true)
+            }}
+            onMakeup={(card) => {
+              setFormError(null)
+              setMakeupFor(card)
             }}
             onUpdate={updateParticipant}
           />
@@ -709,6 +744,16 @@ export default function AssessmentPage() {
             error={formError}
             onClose={() => setImportOpen(false)}
             onSave={importNumbers}
+          />
+        )}
+        {makeupFor && (
+          <MakeupModal
+            card={makeupFor}
+            subjects={subjectRows}
+            busy={busy}
+            error={formError}
+            onClose={() => setMakeupFor(null)}
+            onSave={openMakeup}
           />
         )}
       </div>
@@ -1435,16 +1480,22 @@ function EventFormModal({
 function ParticipantsTab({
   cards,
   rooms,
+  subjects,
   isAdmin,
+  canMakeup,
   onGenerate,
   onImport,
+  onMakeup,
   onUpdate,
 }: {
   cards: CardRow[]
   rooms: RoomOption[]
+  subjects: SubjectRow[]
   isAdmin: boolean
+  canMakeup: boolean
   onGenerate: () => void
   onImport: () => void
+  onMakeup: (card: CardRow) => void
   onUpdate: (id: string, patch: Record<string, unknown>) => Promise<void>
 }) {
   const pagination = usePagination(cards.length, 25)
@@ -1506,6 +1557,7 @@ function ParticipantsTab({
                   <th className="th">Ruang</th>
                   <th className="th">Kehadiran</th>
                   <th className="th">No. Kursi</th>
+                  {canMakeup && <th className="th text-right">Aksi</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1564,6 +1616,23 @@ function ParticipantsTab({
                         placeholder="—"
                       />
                     </td>
+                    {canMakeup && (
+                      <td className="td text-right">
+                        <button
+                          type="button"
+                          className="btn-secondary !px-2 !py-1 text-xs"
+                          onClick={() => onMakeup(c)}
+                          disabled={subjects.length === 0}
+                          title={
+                            subjects.length === 0
+                              ? 'Tambahkan jadwal mapel terlebih dahulu'
+                              : 'Buka akses susulan'
+                          }
+                        >
+                          Susulan
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -1724,6 +1793,112 @@ function GenerateModal({
           <button className="btn-secondary" onClick={onClose}>Batal</button>
           <button className="btn-primary" onClick={() => void onSave(prefix)} disabled={busy}>
             {busy ? <Spinner /> : <UserPlus className="h-4 w-4" />} Generate
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+function MakeupModal({
+  card,
+  subjects,
+  busy,
+  error,
+  onClose,
+  onSave,
+}: {
+  card: CardRow
+  subjects: SubjectRow[]
+  busy: boolean
+  error: string | null
+  onClose: () => void
+  onSave: (payload: {
+    subject_id: string
+    student_id: string
+    allowed_until: string
+    reason: string
+  }) => Promise<void>
+}) {
+  const [subjectId, setSubjectId] = useState(subjects[0]?.id ?? '')
+  const [until, setUntil] = useState(() => {
+    const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  })
+  const [reason, setReason] = useState('')
+  const [localError, setLocalError] = useState<string | null>(null)
+
+  async function submit() {
+    setLocalError(null)
+    if (!subjectId) {
+      setLocalError('Pilih mapel yang akan dibuka.')
+      return
+    }
+    if (!until) {
+      setLocalError('Batas waktu susulan wajib diisi.')
+      return
+    }
+    await onSave({
+      subject_id: subjectId,
+      student_id: card.student_id,
+      allowed_until: new Date(until).toISOString(),
+      reason,
+    })
+  }
+
+  return (
+    <Modal
+      title={`Buka Susulan · ${card.full_name}`}
+      description="Akses susulan membuka kembali satu mapel untuk siswa ini sampai batas waktu yang ditentukan."
+      onClose={onClose}
+      size="md"
+    >
+      <div className="space-y-3">
+        {(localError || error) && <Alert tone="error">{localError ?? error}</Alert>}
+        <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          {card.full_name} · NIPD {card.nisd} · {card.classroom_name ?? 'tanpa kelas'} ·{' '}
+          {card.participant_no ?? 'tanpa no peserta'}
+        </div>
+        <div>
+          <label className="label" htmlFor="makeup-subject">Mapel</label>
+          <select
+            id="makeup-subject"
+            className="input"
+            value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)}
+          >
+            <option value="">— Pilih mapel —</option>
+            {subjects.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.subject_name} · {formatDateTime(s.starts_at)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="makeup-until">Buka Sampai</label>
+          <input
+            id="makeup-until"
+            type="datetime-local"
+            className="input"
+            value={until}
+            onChange={(e) => setUntil(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="makeup-reason">Alasan</label>
+          <input
+            id="makeup-reason"
+            className="input"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="contoh: sakit / izin / alfa"
+          />
+        </div>
+        <div className="flex justify-end gap-2">
+          <button className="btn-secondary" onClick={onClose}>Batal</button>
+          <button className="btn-primary" onClick={() => void submit()} disabled={busy}>
+            {busy ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} Buka Susulan
           </button>
         </div>
       </div>

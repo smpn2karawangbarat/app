@@ -11,9 +11,9 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **24 file** (`supabase/migrations/20261201090000` … `20261202160000`) |
+| Migrasi | **25 file** (`supabase/migrations/20261201090000` … `20261202170000`) |
 | Tabel `public` | **29** |
-| Fungsi `public` | **76** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
+| Fungsi `public` | **82** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
 | RLS aktif | **29 / 29 tabel** |
 | Policy RLS | **56** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
@@ -51,6 +51,7 @@
 | `20261202140000_fix_presence_login.sql` | Event login tidak lagi menimpa `current_path/current_label` (heartbeat yang mengisi) |
 | `20261202150000_fix_academic_year_dates.sql` | Koreksi tanggal 2026/2027 ke `2026-07-01`–`2027-06-30`; semester 20261/20262; cohort foto benar |
 | `20261202160000_assessment_core.sql` | **LJO Fase B**: `assessment_events`, `assessment_subjects`, `assessment_answer_keys`, `assessment_participants`, `assessment_answers`, `assessment_makeups` + RLS/RPC |
+| `20261202170000_ljo_student.sql` | **LJO Fase C**: `ljo_student_overview`, `ljo_get_paper`, `ljo_save_answers`, `ljo_submit`, `ljo_results`, `ljo_open_makeup` |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -287,6 +288,9 @@ Semua policy memakai `current_school_id()` sehingga isolasi antar sekolah berlak
 | `assessment_event_save/delete/overview()` | definer | CRUD kegiatan + ringkasan jadwal/peserta |
 | `assessment_subject_save/delete/list()` | definer | CRUD jadwal mapel + kunci (kunci hanya admin) |
 | `assessment_generate_participants()`, `assessment_import_participant_numbers()`, `assessment_participant_cards()` | definer | peserta, nomor peserta, kartu peserta |
+| `ljo_student_overview()`, `ljo_get_paper()`, `ljo_results()` | definer | daftar mapel siswa, kertas jawaban tanpa kunci, hasil pribadi |
+| `ljo_save_answers()`, `ljo_submit()` | definer | draf & submit sekali + skor otomatis di server |
+| `ljo_open_makeup()` | definer | susulan Admin/Walas/Guru |
 
 ---
 
@@ -350,24 +354,24 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **24 dari 24** via `supabase db push` |
-| Tabel online | 29 (terverifikasi) |
-| Policy RLS online | 56 (terverifikasi) |
-| Fungsi `public` online | 76 (termasuk email belajar, ekskul, validasi, ruang/foto/presence, LJO) |
+| Migrasi diterapkan | **25 dari 25** via `supabase db push` |
+| Tabel online | 29 |
+| Policy RLS online | 56 |
+| Fungsi `public` online | 82 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 76 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 82 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar, ekskul, Fase A (ruang/foto/presence), serta
-LJO Fase B (kegiatan penilaian) diterapkan tanpa menghapus data akademik.
+LJO Fase B–C diterapkan tanpa menghapus data akademik.
 
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online:
+-- Hasil query langsung ke proyek online setelah migrasi 0025:
 -- 29 tabel public
 -- 56 policy RLS
--- 76 fungsi public
+-- 82 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -464,3 +468,23 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | UI | `/akademik/penilaian` — daftar kegiatan, jadwal mapel, peserta, kartu peserta; modal create/edit/delete |
 | Staging | Migrasi 0024 sudah diterapkan; events 0 (siap diisi Admin) |
 | Uji | E2E bagian 10; total **132 PASS / 0 FAIL**; smoke test browser (buat kegiatan → jadwal → generate 6 peserta → kartu) |
+
+---
+
+## 16. LJO Fase C — Lembar Jawaban Online Siswa (2026-12-02)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261202170000_ljo_student.sql` |
+| RPC siswa | `ljo_student_overview`, `ljo_get_paper`, `ljo_save_answers`, `ljo_submit`, `ljo_results` |
+| RPC susulan | `ljo_open_makeup` (Admin/Walas/Guru yang mengajar kegiatan) |
+| Penyajian soal | 40 soal/4 halaman (dapat diatur), pilihan A–D, draf, review, submit sekali |
+| Skor | Dihitung di server dari `assessment_answer_keys`; delimiter/string; skor = benar/jumlah × maks |
+| Kunci | Tidak pernah dikirim ke siswa; `ljo_get_paper`/`ljo_results` tidak memuat kunci |
+| Read-only | `assessment_answers.status = submitted`; percobaan edit/submit ulang ditolak |
+| Kartu | Halaman `/ljo` menampilkan identitas + foto signed URL + no peserta/ruang |
+| Rekap | `ljo_student_overview` menampilkan semua mapel, status, dan nilai |
+| Susulan | `assessment_makeups`; tombol **Susulan** di tab Peserta; membuka mapel sampai batas waktu |
+| UI | `src/pages/LjoPage.tsx` (menu **LJO** untuk siswa); modal susulan di `AssessmentPage.tsx` |
+| Uji | E2E bagian 11; total **148 PASS / 0 FAIL**; smoke test browser (kerjakan, pilih, draf, review) |
+| Staging | Migrasi 0025 diterapkan; 1 kegiatan milik Admin sudah ada (bukan data uji) |

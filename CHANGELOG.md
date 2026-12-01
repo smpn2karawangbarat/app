@@ -4,6 +4,42 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.9.0] - 2026-12-02 - LJO Fase C: Lembar Jawaban Online Siswa
+
+### Ditambahkan
+- **Menu LJO** (`/ljo`, siswa):
+  - Daftar kegiatan/mapel yang diikuti + status (buka/tutup/selesai), nomor peserta,
+    ruang, dan rekap nilai.
+  - Kartu peserta digital: foto (signed URL), NIPD, NISN, nama, rombel, email belajar,
+    L/P, TTL, agama, nomor peserta, ruang.
+- **Pengerjaan**:
+  - 40 soal dibagi halaman A–D (10 soal/halaman, dapat diatur Admin).
+  - Pilihan A–D (jumlah pilihan dapat diatur).
+  - Simpan draf, review + peringatan soal belum dijawab sebelum kirim.
+  - Submit sekali; setelah submit jawaban **read-only** dan nilai langsung tampil.
+  - Esai dan survey muncul jika Admin mengaktifkan/mengisi konfigurasinya.
+- **Skor otomatis** di server:
+  - Kunci delimiter (`A,B,C,D`) atau string (`ABCD`), tidak pernah dikirim ke siswa.
+  - Skor = benar/jumlah soal × skor maksimal; tersimpan di `assessment_answers`.
+- **Susulan**:
+  - RPC `ljo_open_makeup` untuk Admin/Walas/Guru sesuai tugas.
+  - Tombol **Susulan** di tab Peserta Kegiatan Penilaian; membuka satu mapel sampai
+    batas waktu tertentu meski jadwal sudah lewat.
+- **RPC baru**: `ljo_student_overview`, `ljo_get_paper`, `ljo_save_answers`, `ljo_submit`,
+  `ljo_results`, `ljo_open_makeup`.
+
+### Diuji
+- `npm run typecheck` dan `npm run build`: LULUS.
+- `node scripts/test-e2e.mjs`: **148 PASS / 0 FAIL** (bagian 11: overview, paper tanpa kunci,
+  draf, submit 40 benar = 100, tolak submit kedua, read-only, rekap, susulan).
+- Smoke test browser: login siswa → LJO → kerjakan → pilih jawaban → simpan draf →
+  review + peringatan.
+- Migrasi total: **25**; tabel **29**; policy **56**; fungsi public **82**.
+
+### Catatan
+- Fase D (halaman hasil Guru/Walas yang lengkap + pembuatan PH/PTS oleh guru) belum.
+- Kunci jawaban tetap hanya di tabel admin-only; hasil siswa tidak menampilkan kunci.
+
 ## [0.8.0] - 2026-12-02 - LJO Fase B: Kegiatan Penilaian & Peserta
 
 ### Ditambahkan

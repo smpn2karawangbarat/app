@@ -1312,6 +1312,212 @@ async function main() {
   }
 
   /* ------------------------------------------------------------------ */
+  section('11. LJO Fase C: lembar jawaban siswa, submit, skor, susulan')
+
+  let ljoEventId = null
+  let makeupEventId = null
+  try {
+    if (activeYear && activeSemester && firstSubject) {
+      // 11.1 Kegiatan + jadwal aktif
+      const eventSave = await admin.rpc('assessment_event_save', {
+        p_id: null,
+        p_payload: {
+          type: 'PSAS',
+          scope: 'SEKOLAH',
+          title: `PSAS LJO E2E ${Date.now()}`,
+          academic_year_id: activeYear.id,
+          semester_id: activeSemester.id,
+          start_date: new Date().toISOString().slice(0, 10),
+          end_date: new Date().toISOString().slice(0, 10),
+          status: 'active',
+        },
+      })
+      ljoEventId = eventSave.data ?? null
+      check('LJO: kegiatan aktif dibuat', Boolean(ljoEventId), eventSave.error?.message)
+
+      const key = Array.from({ length: 40 }, (_, i) =>
+        ['A', 'B', 'C', 'D'][i % 4],
+      )
+      const subjectSave = await admin.rpc('assessment_subject_save', {
+        p_id: null,
+        p_payload: {
+          event_id: ljoEventId,
+          subject_id: firstSubject.id,
+          starts_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+          ends_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+          question_count: 40,
+          per_page: 10,
+          options_count: 4,
+          max_score: 100,
+          answer_key: key.join(','),
+          key_mode: 'delimiter',
+        },
+      })
+      const ljoSubjectId = subjectSave.data ?? null
+      check('LJO: jadwal 40 soal + kunci dibuat', Boolean(ljoSubjectId), subjectSave.error?.message)
+
+      const generate = await admin.rpc('assessment_generate_participants', {
+        p_event_id: ljoEventId,
+        p_prefix: 'LJO-E2E',
+      })
+      check('LJO: peserta digenerate', generate.data?.inserted >= 1, JSON.stringify(generate.error ?? generate.data))
+
+      if (ljoEventId && ljoSubjectId) {
+        // 11.2 Overview siswa
+        const overview = await siswa.rpc('ljo_student_overview')
+        const ljoEvent = (overview.data?.events ?? []).find((e) => e.id === ljoEventId)
+        const ljoSubject = (ljoEvent?.subjects ?? []).find((s) => s.subject_id === ljoSubjectId)
+        check(
+          'LJO: siswa melihat mapel aktif + no peserta',
+          Boolean(ljoEvent && ljoSubject) &&
+            ljoSubject.status === 'open' &&
+            Boolean(ljoEvent.participant_no),
+          JSON.stringify(overview.error ?? { event: ljoEvent?.id, subject: ljoSubject?.status }),
+        )
+
+        // 11.3 Paper tidak membocorkan kunci
+        const paper = await siswa.rpc('ljo_get_paper', { p_subject_id: ljoSubjectId })
+        check(
+          'LJO: kertas jawaban terbuka tanpa kunci',
+          !paper.error &&
+            paper.data?.question_count === 40 &&
+            paper.data?.submitted === false &&
+            !('answer_key' in (paper.data ?? {})),
+          JSON.stringify(paper.error ?? { q: paper.data?.question_count, submitted: paper.data?.submitted }),
+        )
+
+        // 11.4 Simpan draf
+        const draftAnswers = { '1': 'A', '2': 'B', '3': 'C' }
+        const draft = await siswa.rpc('ljo_save_answers', {
+          p_subject_id: ljoSubjectId,
+          p_answers: draftAnswers,
+          p_essay: null,
+          p_survey: null,
+        })
+        check('LJO: draf jawaban tersimpan', draft.data?.ok === true, JSON.stringify(draft.error ?? draft.data))
+        const paperDraft = await siswa.rpc('ljo_get_paper', { p_subject_id: ljoSubjectId })
+        check(
+          'LJO: draf terbaca kembali',
+          paperDraft.data?.answers?.['1'] === 'A' && paperDraft.data?.answers?.['3'] === 'C',
+          JSON.stringify(paperDraft.error ?? paperDraft.data?.answers),
+        )
+
+        // 11.5 Submit + skor otomatis
+        const fullAnswers = Object.fromEntries(key.map((a, i) => [String(i + 1), a]))
+        const submit = await siswa.rpc('ljo_submit', {
+          p_subject_id: ljoSubjectId,
+          p_answers: fullAnswers,
+          p_essay: null,
+          p_survey: null,
+        })
+        check(
+          'LJO: submit 40 jawaban benar menghasilkan skor 100',
+          submit.data?.ok === true && submit.data?.score === 100 && submit.data?.correct_count === 40,
+          JSON.stringify(submit.error ?? submit.data),
+        )
+
+        const resubmit = await siswa.rpc('ljo_submit', {
+          p_subject_id: ljoSubjectId,
+          p_answers: fullAnswers,
+          p_essay: null,
+          p_survey: null,
+        })
+        check('LJO: submit kedua ditolak', Boolean(resubmit.error), resubmit.error?.message)
+
+        const editAfter = await siswa.rpc('ljo_save_answers', {
+          p_subject_id: ljoSubjectId,
+          p_answers: { '1': 'D' },
+          p_essay: null,
+          p_survey: null,
+        })
+        check('LJO: jawaban read-only setelah submit', Boolean(editAfter.error), editAfter.error?.message)
+
+        const results = await siswa.rpc('ljo_results', { p_subject_id: ljoSubjectId })
+        check(
+          'LJO: hasil pribadi memuat skor + jawaban',
+          results.data?.status === 'submitted' &&
+            results.data?.score === 100 &&
+            results.data?.answers?.['1'] === 'A',
+          JSON.stringify(results.error ?? { status: results.data?.status, score: results.data?.score }),
+        )
+
+        const overviewAfter = await siswa.rpc('ljo_student_overview')
+        const afterEvent = (overviewAfter.data?.events ?? []).find((e) => e.id === ljoEventId)
+        const afterSubject = (afterEvent?.subjects ?? []).find((s) => s.subject_id === ljoSubjectId)
+        check(
+          'LJO: rekap menampilkan status selesai + nilai',
+          afterSubject?.answer_status === 'submitted' && afterSubject?.score === 100,
+          JSON.stringify(overviewAfter.error ?? afterSubject),
+        )
+      }
+
+      // 11.6 Susulan: jadwal sudah lewat, dibuka admin
+      const closedSave = await admin.rpc('assessment_event_save', {
+        p_id: null,
+        p_payload: {
+          type: 'PTS',
+          scope: 'SEKOLAH',
+          title: `PTS Susulan E2E ${Date.now()}`,
+          academic_year_id: activeYear.id,
+          semester_id: activeSemester.id,
+          start_date: new Date().toISOString().slice(0, 10),
+          end_date: new Date().toISOString().slice(0, 10),
+          status: 'active',
+        },
+      })
+      makeupEventId = closedSave.data ?? null
+      if (makeupEventId) {
+        const closedSubject = await admin.rpc('assessment_subject_save', {
+          p_id: null,
+          p_payload: {
+            event_id: makeupEventId,
+            subject_id: firstSubject.id,
+            starts_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+            ends_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+            question_count: 10,
+            per_page: 5,
+            max_score: 100,
+            answer_key: 'A,A,A,A,A,A,A,A,A,A',
+            key_mode: 'delimiter',
+          },
+        })
+        const closedSubjectId = closedSubject.data ?? null
+        await admin.rpc('assessment_generate_participants', {
+          p_event_id: makeupEventId,
+          p_prefix: 'PTS-E2E',
+        })
+        const studentCtx = await siswa.rpc('current_user_context')
+        const studentId = studentCtx.data?.student_id
+        if (closedSubjectId && studentId) {
+          const closedPaper = await siswa.rpc('ljo_get_paper', { p_subject_id: closedSubjectId })
+          check(
+            'LJO: jadwal lewat tidak bisa dibuka tanpa susulan',
+            Boolean(closedPaper.error),
+            closedPaper.error?.message,
+          )
+          const makeup = await admin.rpc('ljo_open_makeup', {
+            p_subject_id: closedSubjectId,
+            p_student_id: studentId,
+            p_allowed_until: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+            p_reason: 'sakit (E2E)',
+          })
+          check('LJO: Admin dapat membuka susulan', makeup.data?.ok === true, JSON.stringify(makeup.error ?? makeup.data))
+          const makeupPaper = await siswa.rpc('ljo_get_paper', { p_subject_id: closedSubjectId })
+          check(
+            'LJO: siswa dapat mengerjakan setelah susulan dibuka',
+            !makeupPaper.error && makeupPaper.data?.question_count === 10,
+            makeupPaper.error?.message,
+          )
+        }
+      }
+    }
+  } finally {
+    if (ljoEventId) await admin.from('assessment_events').delete().eq('id', ljoEventId)
+    if (makeupEventId) await admin.from('assessment_events').delete().eq('id', makeupEventId)
+    check('LJO: kegiatan uji dibersihkan', true)
+  }
+
+  /* ------------------------------------------------------------------ */
   console.log('\n' + '='.repeat(64))
   console.log(`HASIL: ${passed} lulus, ${failed} gagal`)
   if (failed > 0) {

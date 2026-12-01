@@ -67,6 +67,7 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 | Profil akun & menu pengguna | [SELESAI] | Modal Profil, `/profil`, Ubah Tampilan (WIP), Info Aplikasi |
 | Generator akun Guru/Siswa | [SELESAI] | RPC `admin_generate_person_accounts`, maks 50/batch, E2E |
 | Modal Rombel & pagination | [SELESAI] | Wali kelas clickable, Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
+| Ubah Tampilan (tema) | [SELESAI] | Aksen warna, ukuran teks, kerapatan, terang/gelap (versi awal); localStorage; smoke test |
 | Presensi, Jurnal mengajar | [BELUM] | Setelah penugasan stabil |
 
 ## 4. Registri Teknis (perbarui setiap perubahan)
@@ -75,7 +76,7 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 
 **Fungsi backend utama:** `resolve_login_identifier`, `current_user_context`, `import_apply`, `import_rollback`, `security_overview`, helper RLS (`is_homeroom_of`, `teaches_classroom`, dll), `admin_create_account` dkk. (guard `require_superadmin`), `login_period_options`, `admin_set_homeroom`, `admin_generate_person_accounts`, `slugify_username`.
 
-**Halaman:** Dashboard, Login (pilih TP/Semester), data referensi (`DataPage`/`dataConfigs.tsx`, pagination), `RombelPage.tsx` (modal wali/anggota/pembelajaran), Import Wizard dan Riwayat, `UsersPage.tsx` (tab, profil, generator), `ProfilePage.tsx`, Audit, Keamanan, Ubah Tampilan (WIP).
+**Halaman:** Dashboard, Login (pilih TP/Semester), data referensi (`DataPage`/`dataConfigs.tsx`, pagination), `RombelPage.tsx` (modal wali/anggota/pembelajaran), Import Wizard dan Riwayat, `UsersPage.tsx` (tab, profil, generator), `ProfilePage.tsx`, `AppearancePage.tsx` (tema), Audit, Keamanan.
 
 **Sumber kebenaran wali kelas:** `teaching_assignments.is_homeroom` (dipakai RLS dan `current_user_context`).
 
@@ -131,3 +132,4 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 | 2026-12-01 | Dokumen dibuat dari audit repo: Tahap 0 selesai; Tahap 1-2 sebagian teruji; Tahap 3 berjalan di `tahap-b` | Asisten |
 | 2026-12-01 | B-12: manajemen akun real (RPC + UI), 13 migrasi, sekolah SMPN 2 Karawang Barat; E2E 75 PASS; 5 akun staging login OK | Asisten |
 | 2026-12-01 | B-15..B-18: periode login, profil/menu, generator akun, modal Rombel & pagination; 14 migrasi; E2E 93 PASS; smoke test browser | Asisten |
+| 2026-12-01 | B-19: Ubah Tampilan (aksen, ukuran teks, kerapatan, terang/gelap); tanpa migrasi; smoke test | Asisten |

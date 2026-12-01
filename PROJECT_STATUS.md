@@ -199,7 +199,8 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-12 Manajemen akun & role | DONE | `UsersPage.tsx` CRUD + 7 RPC `admin_*`; E2E 75 PASS; 5 akun staging login OK |
 | B-13 Reset password | WIP | Reset oleh SuperAdmin selesai; reset mandiri belum |
 | B-15 Login Tahun Pelajaran & Semester | DONE | RPC `login_period_options`, `PeriodContext`, localStorage, header; smoke test |
-| B-16 Profil akun & menu pengguna | DONE | Modal Profil, `/profil`, menu Ubah Tampilan (WIP), Info Aplikasi |
+| B-16 Profil akun & menu pengguna | DONE | Modal Profil, `/profil`, menu Ubah Tampilan, Info Aplikasi |
+| B-19 Ubah Tampilan (tema) | DONE | Aksen warna, ukuran teks, kerapatan, terang/gelap; localStorage; smoke test; tanpa migrasi |
 | B-17 Generator akun Guru/Siswa | DONE | RPC `admin_generate_person_accounts`; maks 50/batch; E2E; belum massal staging |
 | B-18 Modal Rombel + pagination | DONE | Wali kelas clickable (`admin_set_homeroom`), Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
 

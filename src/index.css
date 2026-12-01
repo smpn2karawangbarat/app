@@ -2,11 +2,86 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ------------------------------------------------------------------------- */
+/* Tema: warna aksen (brand) sebagai CSS variable                            */
+/* ------------------------------------------------------------------------- */
 :root {
   color-scheme: light;
+  /* Emerald (default) */
+  --brand-50: 238 247 241;
+  --brand-100: 213 236 221;
+  --brand-200: 174 217 189;
+  --brand-300: 127 191 152;
+  --brand-400: 79 162 115;
+  --brand-500: 47 133 90;
+  --brand-600: 37 107 72;
+  --brand-700: 30 84 58;
+  --brand-800: 25 63 45;
+  --brand-900: 20 51 36;
 }
 
-html, body, #root {
+[data-accent='blue'] {
+  --brand-50: 239 246 255;
+  --brand-100: 219 234 254;
+  --brand-200: 191 219 254;
+  --brand-300: 147 197 253;
+  --brand-400: 96 165 250;
+  --brand-500: 59 130 246;
+  --brand-600: 37 99 235;
+  --brand-700: 29 78 216;
+  --brand-800: 30 64 175;
+  --brand-900: 30 58 138;
+}
+
+[data-accent='violet'] {
+  --brand-50: 245 243 255;
+  --brand-100: 237 233 254;
+  --brand-200: 221 214 254;
+  --brand-300: 196 181 253;
+  --brand-400: 167 139 250;
+  --brand-500: 139 92 246;
+  --brand-600: 124 58 237;
+  --brand-700: 109 40 217;
+  --brand-800: 91 33 182;
+  --brand-900: 76 29 149;
+}
+
+[data-accent='rose'] {
+  --brand-50: 255 241 242;
+  --brand-100: 255 228 230;
+  --brand-200: 254 205 211;
+  --brand-300: 253 164 175;
+  --brand-400: 251 113 133;
+  --brand-500: 244 63 94;
+  --brand-600: 225 29 72;
+  --brand-700: 190 18 60;
+  --brand-800: 159 18 57;
+  --brand-900: 136 19 55;
+}
+
+[data-accent='slate'] {
+  --brand-50: 248 250 252;
+  --brand-100: 241 245 249;
+  --brand-200: 226 232 240;
+  --brand-300: 203 213 225;
+  --brand-400: 148 163 184;
+  --brand-500: 100 116 139;
+  --brand-600: 71 85 105;
+  --brand-700: 51 65 85;
+  --brand-800: 30 41 59;
+  --brand-900: 15 23 42;
+}
+
+html[data-font='sm'] {
+  font-size: 15px;
+}
+html[data-font='lg'] {
+  font-size: 17px;
+}
+
+html,
+body,
+#root {
   height: 100%;
 }
 
@@ -50,4 +125,192 @@ body {
   .td {
     @apply whitespace-nowrap px-3 py-2 text-sm text-slate-700;
   }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Kerapatan (density)                                                       */
+/* ------------------------------------------------------------------------- */
+[data-density='compact'] .td,
+[data-density='compact'] .th {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+}
+[data-density='compact'] .card-pad {
+  padding: 0.75rem 1rem;
+}
+[data-density='compact'] .btn {
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Mode gelap — versi awal. Menyesuaikan permukaan & teks utama.              */
+/* ------------------------------------------------------------------------- */
+[data-mode='dark'] {
+  color-scheme: dark;
+}
+[data-mode='dark'] body {
+  background-color: #0b1220;
+  color: #e2e8f0;
+}
+[data-mode='dark'] .card {
+  background-color: #111827;
+  border-color: #1f2937;
+}
+[data-mode='dark'] header {
+  background-color: rgba(17, 24, 39, 0.94) !important;
+  border-color: #1f2937 !important;
+}
+[data-mode='dark'] .bg-white,
+[data-mode='dark'] .bg-white\/90 {
+  background-color: #111827 !important;
+}
+[data-mode='dark'] .bg-slate-50 {
+  background-color: #0f172a !important;
+}
+[data-mode='dark'] .bg-slate-100 {
+  background-color: #0b1220 !important;
+}
+[data-mode='dark'] .text-slate-900,
+[data-mode='dark'] .text-slate-800,
+[data-mode='dark'] .text-slate-700 {
+  color: #e2e8f0 !important;
+}
+[data-mode='dark'] .text-slate-600,
+[data-mode='dark'] .text-slate-500 {
+  color: #94a3b8 !important;
+}
+[data-mode='dark'] .text-slate-400 {
+  color: #64748b !important;
+}
+[data-mode='dark'] .border-slate-200,
+[data-mode='dark'] .border-slate-100,
+[data-mode='dark'] .border-slate-300 {
+  border-color: #1f2937 !important;
+}
+[data-mode='dark'] .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1f2937 !important;
+}
+[data-mode='dark'] .input {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+[data-mode='dark'] .input::placeholder {
+  color: #64748b;
+}
+[data-mode='dark'] .btn-secondary {
+  background-color: #111827 !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+[data-mode='dark'] .btn-secondary:hover {
+  background-color: #1f2937 !important;
+}
+[data-mode='dark'] .btn-ghost {
+  color: #cbd5e1 !important;
+}
+[data-mode='dark'] .btn-ghost:hover {
+  background-color: #1f2937 !important;
+}
+[data-mode='dark'] .th,
+[data-mode='dark'] .td {
+  color: #cbd5e1 !important;
+}
+[data-mode='dark'] .bg-brand-50,
+[data-mode='dark'] .bg-brand-100 {
+  background-color: rgb(var(--brand-900)) !important;
+}
+[data-mode='dark'] .text-brand-600,
+[data-mode='dark'] .text-brand-700,
+[data-mode='dark'] .text-brand-800 {
+  color: rgb(var(--brand-300)) !important;
+}
+[data-mode='dark'] .border-brand-200 {
+  border-color: rgb(var(--brand-800)) !important;
+}
+[data-mode='dark'] .hover\:bg-slate-100:hover,
+[data-mode='dark'] .hover\:bg-slate-50:hover {
+  background-color: #1f2937 !important;
+}
+[data-mode='dark'] .hover\:bg-slate-50\/60:hover {
+  background-color: rgba(30, 41, 59, 0.6) !important;
+}
+[data-mode='dark'] .bg-slate-900\/40 {
+  background-color: rgba(0, 0, 0, 0.65) !important;
+}
+[data-mode='dark'] .bg-sky-50 {
+  background-color: rgba(14, 165, 233, 0.12) !important;
+}
+[data-mode='dark'] .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.12) !important;
+}
+[data-mode='dark'] .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.12) !important;
+}
+[data-mode='dark'] .bg-red-50 {
+  background-color: rgba(239, 68, 68, 0.12) !important;
+}
+[data-mode='dark'] .bg-violet-50 {
+  background-color: rgba(139, 92, 246, 0.12) !important;
+}
+[data-mode='dark'] .border-sky-200 {
+  border-color: rgba(14, 165, 233, 0.35) !important;
+}
+[data-mode='dark'] .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+[data-mode='dark'] .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+[data-mode='dark'] .border-red-200 {
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+[data-mode='dark'] .border-violet-200 {
+  border-color: rgba(139, 92, 246, 0.35) !important;
+}
+[data-mode='dark'] .text-sky-800 {
+  color: #bae6fd !important;
+}
+[data-mode='dark'] .text-emerald-800 {
+  color: #a7f3d0 !important;
+}
+[data-mode='dark'] .text-amber-800 {
+  color: #fde68a !important;
+}
+[data-mode='dark'] .text-red-800 {
+  color: #fecaca !important;
+}
+[data-mode='dark'] .text-violet-800 {
+  color: #ddd6fe !important;
+}
+[data-mode='dark'] .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.18) !important;
+}
+[data-mode='dark'] .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.18) !important;
+}
+[data-mode='dark'] .bg-red-100 {
+  background-color: rgba(239, 68, 68, 0.18) !important;
+}
+[data-mode='dark'] .bg-sky-100 {
+  background-color: rgba(14, 165, 233, 0.18) !important;
+}
+[data-mode='dark'] .bg-violet-100 {
+  background-color: rgba(139, 92, 246, 0.18) !important;
+}
+[data-mode='dark'] .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+[data-mode='dark'] .text-amber-700 {
+  color: #fcd34d !important;
+}
+[data-mode='dark'] .text-red-700 {
+  color: #fca5a5 !important;
+}
+[data-mode='dark'] .text-sky-700 {
+  color: #7dd3fc !important;
+}
+[data-mode='dark'] .text-violet-700 {
+  color: #c4b5fd !important;
 }

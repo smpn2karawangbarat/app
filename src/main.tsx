@@ -4,6 +4,7 @@ import { BrowserRouter, HashRouter } from 'react-router-dom'
 import App from './App'
 import { AuthProvider } from './context/AuthContext'
 import { PeriodProvider } from './context/PeriodContext'
+import { ThemeProvider } from './context/ThemeContext'
 import './index.css'
 
 // GitHub Pages tidak punya rewrite server. Untuk staging di sub-path,
@@ -14,11 +15,13 @@ const Router = useHashRouter ? HashRouter : BrowserRouter
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <Router basename={useHashRouter ? undefined : import.meta.env.BASE_URL}>
-      <AuthProvider>
-        <PeriodProvider>
-          <App />
-        </PeriodProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <PeriodProvider>
+            <App />
+          </PeriodProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </Router>
   </React.StrictMode>,
 )

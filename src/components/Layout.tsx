@@ -207,9 +207,6 @@ export default function Layout() {
                   >
                     <Palette className="h-4 w-4" />
                     Ubah Tampilan
-                    <span className="ml-auto rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
-                      WIP
-                    </span>
                   </button>
                   <button
                     onClick={() => {

@@ -16,7 +16,7 @@
 | Logout | ✅ | Semua | header | Browser |
 | Dashboard per peran | ✅ | Semua | `/` | Admin/Guru/Siswa diuji |
 | Sidebar berkelompok + ikon | ✅ | Semua | — | `src/navigation.ts` |
-| Header + menu pengguna | ✅ | Semua | — | Periode kerja; menu Profil, Ubah Tampilan (WIP), Info Aplikasi, Keluar |
+| Header + menu pengguna | ✅ | Semua | — | Periode kerja; menu Profil, Ubah Tampilan, Info Aplikasi, Keluar |
 | Label "Dalam Pengembangan" | ✅ | Semua | rute WIP | `WipPage.tsx` |
 | Guard rute berbasis role | ✅ | Semua | — | `src/App.tsx`; siswa ditolak di `/sekolah` |
 | Responsif (mobile/desktop) | ✅ | Semua | — | Tailwind breakpoint |
@@ -71,7 +71,7 @@
 | Pengguna & Role (CRUD) | ✅ | SuperAdmin | `/sistem/pengguna` | `users`, `user_roles`, `user_identities` | Tabs Administrator/Guru/Siswa; klik nama → modal Profil; tambah/ubah/reset/role/aktif/hapus/tautkan; pagination |
 | Generator akun Guru/Siswa | ✅ | SuperAdmin | `/sistem/pengguna` | `teachers`, `students`, `auth.users` (via RPC) | Pilih data belum berakun, username NIP/NUPTK/NIPD/NISN, password batch, maks 50/batch, salin CSV |
 | Profil Saya | ✅ | Semua | `/profil` | `users`, `user_identities`, `teachers`, `students` | Identitas login, data tertaut, periode kerja |
-| Ubah Tampilan | ⏸️ | Semua | `/pengaturan/tampilan` | — | Rencana tema/aksen/ukuran teks; sengaja WIP |
+| Ubah Tampilan | ✅ | Semua | `/pengaturan/tampilan` | localStorage | Aksen warna, ukuran teks, kerapatan, mode terang/gelap (versi awal); reset default |
 | Audit log (baca) | 🟡 | SuperAdmin, Kepala Sekolah | `/sistem/audit` | `audit_logs` | Aksi import/rollback |
 | Ringkasan keamanan & RLS | ✅ | SuperAdmin | `/sistem/keamanan` | `security_overview()` | 16 tabel, 29 policy |
 | RLS semua tabel | ✅ | — | — | 16 tabel | E2E |
@@ -133,6 +133,7 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 | Periode login | `src/context/PeriodContext.tsx`, `src/pages/LoginPage.tsx` | `schools`, `academic_years`, `semesters` | `login_period_options` |
 | Rombel & modal | `src/pages/RombelPage.tsx` | `classrooms`, `class_memberships`, `teaching_assignments`, `subjects` | `admin_set_homeroom` |
 | Profil | `src/pages/ProfilePage.tsx` | `users`, `user_identities`, `teachers`, `students` | helper RLS |
+| Ubah Tampilan | `src/pages/AppearancePage.tsx`, `src/context/ThemeContext.tsx`, `src/index.css`, `tailwind.config.js` | localStorage (tanpa tabel) | — |
 | Audit | `SystemPages.tsx` | `audit_logs` | helper RLS |
 | Keamanan | `SystemPages.tsx` | katalog `pg_class`/`pg_policies` | `security_overview` |
 | Navigasi/guard | `src/navigation.ts`, `src/App.tsx`, `src/components/Layout.tsx` | — | — |

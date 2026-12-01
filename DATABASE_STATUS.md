@@ -320,3 +320,4 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Audit | `SET_HOMEROOM`; pembuatan akun generator memakai audit `CREATE_USER` per akun. |
 | Uji | E2E bagian 7; total **93 PASS / 0 FAIL**; smoke test browser lokal. |
 | Staging | Migrasi diterapkan; `login_period_options` mengembalikan 2026/2027 + 20261/20262. Generator belum dijalankan massal di staging. |
+| Ubah Tampilan | Bersifat klien (`localStorage`, CSS variables); **tidak menambah tabel/migrasi**. |

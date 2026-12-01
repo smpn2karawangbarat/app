@@ -117,6 +117,7 @@ Status rinci Tahap B (sedang berjalan):
 | Profil akun & menu pengguna | DONE | LULUS | Modal Profil di UsersPage + `/profil`; menu Profil/Ubah Tampilan (WIP)/Info Aplikasi |
 | Generator akun Guru/Siswa | DONE | LULUS | `admin_generate_person_accounts` + modal generator; E2E; belum dijalankan massal di staging |
 | Modal Rombel & pagination | DONE | LULUS | Wali kelas clickable (`admin_set_homeroom`), Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
+| Ubah Tampilan (tema) | DONE | LULUS | Aksen warna, ukuran teks, kerapatan, terang/gelap (versi awal); localStorage; smoke test; tanpa migrasi |
 
 ---
 
@@ -159,6 +160,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-16 | Profil akun + menu pengguna (Profil/Ubah Tampilan/Info) | DONE | Modal Profil, `/profil`, Ubah Tampilan WIP, Info Aplikasi |
 | B-17 | Generator akun massal Guru/Siswa | DONE | `admin_generate_person_accounts`, maks 50/batch, E2E; belum massal staging |
 | B-18 | Modal Rombel: ganti wali, anggota, pembelajaran + pagination | DONE | `admin_set_homeroom`, modal, pagination; E2E 93 PASS |
+| B-19 | Ubah Tampilan (tema) | DONE | Aksen warna, ukuran teks, kerapatan, terang/gelap; localStorage; tanpa migrasi |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
 
@@ -232,6 +234,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-01 | (uncommitted) | B-07: hapus file orphan src/pages/PembelajaranPage.tsx | npm run build LULUS; node scripts/test-e2e.mjs 58 PASS / 0 FAIL | DONE |
 | 2026-12-01 | (uncommitted) | B-12: manajemen akun real Admin/Operator/Guru/Siswa + rename sekolah SMPN 2 Karawang Barat | npm run build LULUS; node scripts/test-e2e.mjs 75 PASS / 0 FAIL; staging login 5 akun OK; 2 migrasi diterapkan | DONE |
 | 2026-12-01 | (uncommitted) | B-15..B-18: periode login, profil/menu, generator akun, modal Rombel & pagination | typecheck/build LULUS; E2E 93 PASS / 0 FAIL; smoke test browser lokal | DONE |
+| 2026-12-01 | (uncommitted) | B-19: Ubah Tampilan (aksen, ukuran teks, kerapatan, terang/gelap) | typecheck/build LULUS; smoke test browser (blue/dark/reset); tanpa migrasi | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

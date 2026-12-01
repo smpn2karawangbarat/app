@@ -4,6 +4,33 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.5.0] - 2026-12-01 - Tahap B: Ubah Tampilan (Tema)
+
+### Ditambahkan
+- Halaman **Ubah Tampilan** (`/pengaturan/tampilan`) yang dapat diakses dari menu pengguna.
+- **Warna aksen**: Hijau (default), Biru, Ungu, Merah, Abu — diterapkan melalui CSS variable
+  `--brand-*` sehingga tombol, menu aktif, dan penanda status ikut berubah.
+- **Ukuran teks**: Kecil (15px), Normal (16px), Besar (17px).
+- **Kerapatan**: Nyaman / Padat (padding tabel, kartu, tombol).
+- **Mode tampilan**: Terang / Gelap (versi awal; permukaan, teks, tabel, input, dan badge utama
+  disesuaikan).
+- Preferensi disimpan di `localStorage` (`sim.appearance.v1`), diterapkan sebelum React dimuat
+  (inline script di `index.html`) agar tidak berkedip, dan dapat dikembalikan ke default.
+- `ThemeContext` (`src/context/ThemeContext.tsx`) + `AppearancePage`.
+- Konfigurasi Tailwind `brand` diubah memakai CSS variable; palet aksen di `src/index.css`.
+
+### Diuji
+- `npm run typecheck` dan `npm run build`: LULUS.
+- Smoke test browser: halaman Ubah Tampilan tampil tanpa error; ganti aksen ke Biru dan mode
+  Gelap → `data-accent="blue"`, `data-mode="dark"`, body `rgb(11,18,32)`; reset kembali ke
+  Hijau/Terang.
+- E2E database tetap **93 PASS / 0 FAIL** (tidak ada perubahan skema).
+
+### Catatan
+- Mode gelap masih **versi awal**; beberapa komponen pihak ketiga/tabel kompleks akan
+  disempurnakan pada tahap berikutnya.
+- Preferensi bersifat per perangkat/browser, bukan pengaturan sekolah.
+
 ## [0.4.0] - 2026-12-01 - Tahap B: Periode Login, Generator Akun, Modal Rombel, Pagination
 
 ### Ditambahkan

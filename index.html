@@ -6,6 +6,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Sistem Informasi Manajemen Sekolah" />
     <title>SIM Sekolah</title>
+    <script>
+      // Terapkan preferensi tampilan sebelum React dimuat agar tidak berkedip.
+      try {
+        var a = JSON.parse(localStorage.getItem('sim.appearance.v1') || '{}')
+        var root = document.documentElement
+        if (a.accent) root.setAttribute('data-accent', a.accent)
+        if (a.fontSize) root.setAttribute('data-font', a.fontSize)
+        if (a.density) root.setAttribute('data-density', a.density)
+        if (a.mode) {
+          root.setAttribute('data-mode', a.mode)
+          root.style.colorScheme = a.mode
+        }
+      } catch (_) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

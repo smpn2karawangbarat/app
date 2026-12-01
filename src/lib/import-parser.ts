@@ -420,7 +420,13 @@ export function downloadTemplate(entity: EntityDef) {
   const sample = entity.fields.map((f) => sampleValue(entity.key, f.key))
   const ws = XLSX.utils.aoa_to_sheet([headers, sample])
   ws['!cols'] = headers.map((h) => ({ wch: Math.max(14, h.length + 2) }))
-  XLSX.utils.book_append_sheet(wb, ws, entity.short.slice(0, 31))
+  let sheetName = entity.short.slice(0, 31)
+  // Sanitize sheet name: replace characters forbidden by Excel/SheetJS with hyphen
+  sheetName = sheetName.replace(/[\\/\\?\\*\\[\]]/g, '-')
+  // Ensure sheet name is not empty and not exceeding 31 chars
+  sheetName = sheetName || 'Sheet1'
+  sheetName = sheetName.slice(0, 31)
+  XLSX.utils.book_append_sheet(wb, ws, sheetName)
   XLSX.writeFile(wb, `template-import-${entity.key}.xlsx`)
 }
 

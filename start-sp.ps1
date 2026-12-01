@@ -1,0 +1,1 @@
+Start-Process powershell -ArgumentList "-NoProfile, -ExecutionPolicy Bypass, -Command &{cd 'D:\GitHub\app' & .\node_modules\.bin\supabase start}" -Wait -RedirectStandardOutput stdout.txt -RedirectStandardError stderr.txt

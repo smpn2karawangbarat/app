@@ -189,7 +189,7 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-04 Hapus Rombel + konfirmasi | FIX | Belum ada dialog konfirmasi |
 | B-05 Tambah Anggota Rombel (input NIPD) | FIX | Masih `alert(...)` |
 | B-06 Keluarkan Anggota + update `student_count` | WIP | Belum diuji |
-| B-07 Halaman Pembelajaran | FIX | `src/pages/PembelajaranPage.tsx` kosong (hanya BOM) tetapi menimpa `dataConfigs` |
+| B-07 Halaman Pembelajaran | DONE | File orphan dihapus; halaman nyata dari `dataConfigs`; build LULUS; E2E 58 PASS |
 
 **Catatan lingkungan pengembangan:**
 - `.env` pengembangan kini menunjuk Supabase lokal (`http://127.0.0.1:54321`) agar E2E dapat berjalan.

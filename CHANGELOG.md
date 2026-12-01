@@ -4,6 +4,24 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.6.2] - 2026-12-02 - Hotfix permission denied tabel baru
+
+### Diperbaiki
+- Error **`permission denied for table student_learning_emails`** pada halaman Email Belajar.
+  Penyebab: tabel baru hanya memiliki grant `REFERENCES/TRIGGER/TRUNCATE` untuk role
+  `authenticated`, bukan `SELECT/INSERT/UPDATE/DELETE`. RLS saja tidak cukup.
+- Migrasi `20261202100000_grant_new_table_privileges.sql` memberi DML kepada `authenticated`
+  dan `all` kepada `service_role` untuk:
+  `student_learning_emails`, `extracurriculars`, `extracurricular_members`.
+- Migrasi `20261202100100_default_privileges.sql` menetapkan **default privileges** agar tabel
+  dan sequence baru berikutnya otomatis mendapat grant DML (RLS tetap penjaga baris).
+
+### Diuji
+- Login admin staging → `SELECT` ketiga tabel: OK.
+- Uji `SELECT` + `DELETE` langsung pada `student_learning_emails` (jalur halaman): OK.
+- Data email saat ini: **1.283 email** (2 email tertukar Sekar/Aruna sudah diperbaiki/diimpor);
+  2 baris `-` + 1 akun dummy belum punya email.
+
 ## [0.6.1] - 2026-12-01 - Validasi & Import Email Belajar
 
 ### Ditambahkan

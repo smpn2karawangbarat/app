@@ -152,14 +152,14 @@ Fitur berikut diverifikasi pada URL online:
 | Area | Status online | Catatan |
 |---|---|---|
 | Koneksi frontend → Supabase sekolah | ✅ Berfungsi | URL/key di `.env` (gitignored); build ke GitHub Pages |
-| Skema database online | ✅ 16 migrasi diterapkan | 19 tabel, 39 policy RLS, 52 fungsi `public`; termasuk email belajar, ekskul, generator, wali kelas |
+| Skema database online | ✅ 18 migrasi diterapkan | 19 tabel, 39 policy RLS, 52 fungsi `public`; termasuk grant DML & default privileges |
 | RLS online | ✅ Terverifikasi | `security_overview()`: 16 tabel RLS aktif, semua berpolicy |
 | Login 5 akun online | ✅ Berhasil | superadmin, admin, operator, guru, siswa — `current_user_context` sesuai peran |
 | Identitas sekolah online | ✅ Benar | `SMPN 2 Karawang Barat`, NPSN `20217931` |
 | Manajemen akun online | ✅ Berfungsi | RPC B-12 + akun nyata; bukti di `scripts/provision-staging-accounts.mjs` |
 | Periode login online | ✅ Berfungsi | `login_period_options`: 2026/2027 + 20261/20262 |
 | Generator & wali kelas online | ✅ Tersedia | RPC `admin_generate_person_accounts`, `admin_set_homeroom`; generator pilih semua/opsi Semua; belum dijalankan massal |
-| Email Belajar online | ✅ Tersedia | 1.281 email tersimpan; 31 warning; 4 dilewati (2 strip, 2 tertukar) |
+| Email Belajar online | ✅ Tersedia | 1.283 email tersimpan; 31 warning; 2 strip + 1 dummy tanpa email; grant DML terverifikasi |
 | Ekstrakurikuler online | ✅ Tersedia | 9 ekskul + pembina; Basket 16 anggota; ekskul lain siap diimpor |
 | Hosting / URL publik | ✅ Tersedia | GitHub Pages: `https://smpn2karawangbarat.github.io/app/` |
 | Akun online | ✅ Nyata | Kredensial di `.test-accounts.local` (gitignored) |

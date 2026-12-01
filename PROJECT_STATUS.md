@@ -202,7 +202,7 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-15 Login Tahun Pelajaran & Semester | DONE | RPC `login_period_options`, `PeriodContext`, localStorage, header; smoke test |
 | B-16 Profil akun & menu pengguna | DONE | Modal Profil, `/profil`, menu Ubah Tampilan, Info Aplikasi |
 | B-19 Ubah Tampilan (tema) | DONE | 7 aksen, ukuran teks, kerapatan, terang/gelap/sistem; localStorage; smoke test; tanpa migrasi |
-| B-20 Email Belajar | DONE | Format `No/NIPD/NAMA/KLS/EMAIL_BELAJAR`; domain `@smp.belajar.id`; validasi nama/NIPD; 1.281 email staging; E2E |
+| B-20 Email Belajar | DONE | Format `No/NIPD/NAMA/KLS/EMAIL_BELAJAR`; domain `@smp.belajar.id`; validasi nama/NIPD; 1.283 email staging; E2E |
 | B-21 Fondasi Ekstrakurikuler | DONE | Ekskul + Pembina + anggota + Copy/Excel/Import; 9 ekskul staging; E2E |
 | B-22 Generator pilih semua + Semua | DONE | Pilih semua hasil, pagination Semua, chunk 50 + progress; E2E |
 | B-17 Generator akun Guru/Siswa | DONE | RPC `admin_generate_person_accounts`; maks 50/batch; E2E; belum massal staging |
@@ -219,8 +219,11 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 - Staging kini memiliki **30 rombel**, **1.285 anggota rombel**, **349 pembelajaran**, dan
   **9 ekskul** (Basket, Bulu Tangkis, Paduan Suara, Paskibra, PMR, Pramuka, Tari, Tenis Meja, Voli)
   dengan pembina. **Basket memiliki 16 anggota** hasil import file; ekskul lain siap diimpor.
-- **Email Belajar**: **1.281 email** tersimpan (dari 1.285 baris file); 31 peringatan typo nama;
-  4 dilewati (2 baris `-`, 2 email tertukar Sekar ↔ Aruna); 5 siswa belum punya email.
+- **Email Belajar**: **1.283 email** tersimpan; 31 peringatan typo nama; 2 baris `-` + 1 akun
+  dummy belum punya email. 2 email tertukar (Sekar ↔ Aruna) sudah diperbaiki & diimpor.
+- **Hotfix permission**: tabel baru (`student_learning_emails`, `extracurriculars`,
+  `extracurricular_members`) kini memiliki grant DML untuk `authenticated`; `SELECT`/`DELETE`
+  langsung terverifikasi. Default privileges ditambahkan untuk tabel baru berikutnya.
 - Generator dapat memilih **semua hasil** dan pagination **Semua**; proses dibagi otomatis 50 akun
   per permintaan dengan progress. Akun massal nyata belum dijalankan di staging (menunggu keputusan).
 - **Ubah Tampilan** (aksen, ukuran teks, kerapatan, mode gelap versi awal) tersedia di

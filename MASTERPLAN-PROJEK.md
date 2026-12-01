@@ -164,7 +164,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-17 | Generator akun massal Guru/Siswa | DONE | `admin_generate_person_accounts`, maks 50/batch, E2E; belum massal staging |
 | B-18 | Modal Rombel: ganti wali, anggota, pembelajaran + pagination | DONE | `admin_set_homeroom`, modal, pagination; E2E 93 PASS |
 | B-19 | Ubah Tampilan (tema) | DONE | 7 aksen, ukuran teks, kerapatan, terang/gelap/sistem; localStorage; tanpa migrasi |
-| B-20 | Email Belajar siswa (login alternatif) | DONE | Tabel + import XLSX/CSV format `No/NIPD/NAMA/KLS/EMAIL_BELAJAR`; domain `@smp.belajar.id`; validasi nama/NIPD; 1.281 email staging |
+| B-20 | Email Belajar siswa (login alternatif) | DONE | Format `No/NIPD/NAMA/KLS/EMAIL_BELAJAR`; domain `@smp.belajar.id`; validasi nama/NIPD; 1.283 email staging; grant DML diperbaiki |
 | B-21 | Fondasi Ekstrakurikuler + Pembina | DONE | Tabel ekskul/anggota, halaman, RLS, Copy/Excel/Import anggota; 9 ekskul staging, Basket 16 anggota |
 | B-22 | Generator pilih semua + pagination Semua | DONE | Pilih semua hasil, opsi Semua, generate chunked + progress; E2E |
 
@@ -271,6 +271,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-01 | (uncommitted) | B-19: Ubah Tampilan (aksen, ukuran teks, kerapatan, terang/gelap) | typecheck/build LULUS; smoke test browser (blue/dark/reset); tanpa migrasi | DONE |
 | 2026-12-01 | (uncommitted) | B-20..B-22: Email Belajar, fondasi Ekskul + Pembina, generator pilih semua | E2E 106 PASS / 0 FAIL; build LULUS; staging 15 migrasi, 19 tabel, 39 policy, 51 fungsi, 9 ekskul | DONE |
 | 2026-12-01 | (uncommitted) | B-20 lanjutan: validasi domain/nama email, format file sekolah, import 1.281 email | E2E 109 PASS / 0 FAIL; build LULUS; 31 warning, 4 dilewati (2 strip, 2 tertukar) | DONE |
+| 2026-12-02 | (uncommitted) | Hotfix permission denied tabel baru: grant DML + default privileges | SELECT/DELETE langsung OK; staging 1.283 email; 18 migrasi | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

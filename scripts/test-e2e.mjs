@@ -1053,6 +1053,102 @@ async function main() {
   }
 
   /* ------------------------------------------------------------------ */
+  section('9. Fase A: Ruang, Foto Profil, Monitoring Pengguna')
+
+  // 9.1 Presence & monitoring
+  const touch = await admin.rpc('touch_presence', {
+    p_path: '/e2e',
+    p_label: 'E2E Monitoring',
+    p_user_agent: 'e2e-agent',
+  })
+  check('Heartbeat presence tercatat', touch.data?.ok === true, JSON.stringify(touch.error ?? touch.data))
+  const monitoring = await admin.rpc('monitoring_presence', {
+    p_search: 'Admin',
+    p_only_online: true,
+  })
+  const adminPresence = (monitoring.data ?? []).find((r) => r.user_id === adminCtx.user_id)
+  check(
+    'Monitoring menampilkan admin online + menu aktif',
+    Boolean(adminPresence?.is_online) && adminPresence?.current_path === '/e2e',
+    JSON.stringify(adminPresence),
+  )
+
+  // 9.2 Ruang + assign ke rombel
+  let roomId = null
+  try {
+    const roomName = `Ruang E2E ${Date.now()}`
+    const room = await admin
+      .from('rooms')
+      .insert({ school_id: adminCtx.school_id, name: roomName, code: 'E2E', capacity: 10 })
+      .select('id')
+      .single()
+    check('Admin dapat membuat ruang', !room.error && Boolean(room.data?.id), room.error?.message)
+    roomId = room.data?.id ?? null
+    if (roomId) {
+      const assign = await admin
+        .from('classrooms')
+        .update({ room_id: roomId })
+        .eq('id', CLASS_7A)
+      check('Ruang dapat ditautkan ke rombel', !assign.error, assign.error?.message)
+      const read = await admin.from('classrooms').select('room:rooms(name)').eq('id', CLASS_7A).single()
+      check('Ruang rombel terbaca', read.data?.room?.name === roomName, JSON.stringify(read.data))
+    }
+    const guruRoom = await guru.from('rooms').insert({
+      school_id: adminCtx.school_id,
+      name: `Ruang Ilegal ${Date.now()}`,
+    })
+    check('Guru tidak dapat menulis data ruang', Boolean(guruRoom.error), guruRoom.error?.message)
+  } finally {
+    if (roomId) {
+      await admin.from('classrooms').update({ room_id: null }).eq('id', CLASS_7A)
+      await admin.from('rooms').delete().eq('id', roomId)
+    }
+  }
+
+  // 9.3 Foto profil: context, upload storage, index, signed URL, delete
+  const photoStudent = '77777777-0000-0000-0000-000000000001'
+  const pctx = await admin.rpc('student_photo_context', { p_student_id: photoStudent })
+  check(
+    'Konteks foto: cohort 2627 + identifier + izin admin',
+    pctx.data?.cohort_code === '2627' && Boolean(pctx.data?.identifier) && pctx.data?.can_manage === true,
+    JSON.stringify(pctx.error ?? pctx.data),
+  )
+  let photoPath = null
+  try {
+    if (pctx.data) {
+      photoPath = `${pctx.data.cohort_code}/photo-profil/${pctx.data.identifier}.png`
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
+        'base64',
+      )
+      const upload = await admin.storage
+        .from('student-photos')
+        .upload(photoPath, png, { upsert: true, contentType: 'image/png' })
+      check('Upload foto ke bucket privat', !upload.error, upload.error?.message)
+      const save = await admin.rpc('save_student_photo', {
+        p_student_id: photoStudent,
+        p_photo_type: 'profile',
+        p_storage_path: photoPath,
+        p_mime_type: 'image/png',
+        p_size_bytes: png.length,
+      })
+      check('Metadata foto tersimpan', save.data?.ok === true, JSON.stringify(save.error ?? save.data))
+      const signed = await admin.storage.from('student-photos').createSignedUrl(photoPath, 60)
+      check('Signed URL foto dapat dibuat', Boolean(signed.data?.signedUrl), signed.error?.message)
+      const del = await admin.rpc('delete_student_photo', {
+        p_student_id: photoStudent,
+        p_photo_type: 'profile',
+      })
+      check('Foto dapat dihapus', del.data?.ok === true, JSON.stringify(del.error ?? del.data))
+      await admin.storage.from('student-photos').remove([photoPath])
+      photoPath = null
+    }
+  } finally {
+    if (photoPath) await admin.storage.from('student-photos').remove([photoPath])
+    await admin.from('student_photos').delete().eq('student_id', photoStudent)
+  }
+
+  /* ------------------------------------------------------------------ */
   console.log('\n' + '='.repeat(64))
   console.log(`HASIL: ${passed} lulus, ${failed} gagal`)
   if (failed > 0) {

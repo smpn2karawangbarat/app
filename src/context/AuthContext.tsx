@@ -114,10 +114,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 3) Sinkronkan sesi + profil sebelum navigasi, agar dashboard tidak berkedip.
     setSession(data.session)
     await loadContext()
+    void supabase.rpc('log_auth_event', {
+      p_event: 'login',
+      p_user_agent: navigator.userAgent,
+    })
     return true
   }, [loadContext])
 
   const signOut = useCallback(async () => {
+    try {
+      await supabase.rpc('log_auth_event', {
+        p_event: 'logout',
+        p_user_agent: navigator.userAgent,
+      })
+    } catch {
+      // abaikan; logout tetap dilanjutkan
+    }
     await supabase.auth.signOut()
     setContext(null)
     setSession(null)

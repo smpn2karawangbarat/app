@@ -4,6 +4,45 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.7.0] - 2026-12-02 - Fase A: Ruang, Foto Profil, Monitoring Pengguna
+
+### Ditambahkan
+- **Data Ruang**:
+  - Tabel `rooms` + kolom `classrooms.room_id`.
+  - Halaman **Data Referensi → Ruang** (CRUD Admin/Operator, baca staf).
+  - Rombel memiliki kolom **Ruang** + aksi **Ruang** untuk menautkan ruang.
+  - Export Rombel menyertakan kolom Ruang.
+- **Foto Profil Siswa**:
+  - Tabel `student_photos` (`profile`, `photo7`, `photo8`, `photo9`, `lainnya`) +
+    bucket privat `student-photos` (JPG/JPEG/PNG, maks 1 MB).
+  - Folder: `<cohort>/photo-profil/<nisn-atau-nipd>.<ext>`; cohort dihitung dari tahun masuk
+    (kelas 7 2026/2027 → `2627`, kelas 8 → `2526`, kelas 9 → `2425`).
+  - Upload/ganti/hapus oleh **Walas kelas siswa atau Admin/Operator**; siswa/staf dapat melihat.
+  - Foto otomatis terdeteksi bila file sudah ada di folder (probe `.jpg/.jpeg/.png`),
+    tanpa harus upload ulang; tampilan memakai signed URL.
+  - Klik nama siswa di **Peserta Didik** → modal foto profil.
+- **Monitoring Pengguna**:
+  - Tabel `user_presence` (heartbeat menu aktif) + `user_login_events`.
+  - Layout mengirim heartbeat saat pindah menu dan tiap 60 detik; login/logout dicatat.
+  - Halaman **Sistem → Monitoring Pengguna**: online/offline, menu aktif, login terakhir.
+  - Admin/Operator/Kepsek melihat semua; Guru/Walas melihat siswa di kelas/mapelnya.
+- **Koreksi tanggal** tahun pelajaran 2026/2027 (sempat `2027-07-01`) menjadi
+  `2026-07-01` s/d `2027-06-30`; semester 20261/20262 disesuaikan.
+
+### Diuji
+- `npm run typecheck` dan `npm run build`: LULUS.
+- `node scripts/test-e2e.mjs`: **120 PASS / 0 FAIL** (bagian 9: presence, monitoring,
+  ruang, RLS guru, konteks foto, upload Storage, signed URL, hapus).
+- Verifikasi staging: bucket `student-photos` ada; ruang/foto/monitoring berfungsi;
+  cohort 7/8/9 = `2627`/`2526`/`2425`.
+- Migrasi total: **23**; tabel **23**; policy public **45**; fungsi public **64**.
+
+### Catatan
+- Data ruang belum diisi otomatis; Admin menentukan nama/kapasitas ruang nyata.
+- Foto disimpan privat; akses memakai signed URL (kedaluwarsa 1 jam).
+- Rencana LJO (Kegiatan Penilaian, jadwal mapel, peserta, jawaban, hasil, esai/survey,
+  susulan) sudah ditulis di MasterPlan sebagai Fase B–E, belum diimplementasikan.
+
 ## [0.6.4] - 2026-12-02 - Email Kelas, Filter/Sort/Export Pembelajaran & Mapel, Modal Resizable
 
 ### Diperbaiki

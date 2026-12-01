@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
 import {
@@ -14,6 +14,7 @@ import {
   Info,
 } from 'lucide-react'
 import { NAV_GROUPS, canAccess } from '../navigation'
+import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { usePeriod } from '../context/PeriodContext'
 import { ROLE_LABELS } from '../lib/types'
@@ -104,6 +105,25 @@ export default function Layout() {
     }
     return 'Dashboard'
   }, [location.pathname])
+
+  useEffect(() => {
+    if (!context) return
+    const send = async () => {
+      try {
+        const { error } = await supabase.rpc('touch_presence', {
+          p_path: location.pathname,
+          p_label: currentLabel,
+          p_user_agent: navigator.userAgent,
+        })
+        if (error) console.error('[presence]', error.message)
+      } catch (e) {
+        console.error('[presence]', e)
+      }
+    }
+    void send()
+    const id = window.setInterval(send, 60_000)
+    return () => window.clearInterval(id)
+  }, [context, location.pathname, currentLabel])
 
   return (
     <div className="min-h-screen bg-slate-100">

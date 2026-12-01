@@ -169,6 +169,12 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-22 | Generator pilih semua + pagination Semua | DONE | Pilih semua hasil, opsi Semua, generate chunked + progress; E2E |
 | B-23 | Perbaikan daftar akun, Peserta Didik, Rombel guru, email longgar, export | DONE | Total 1.333; kelas/filter/sort/export; guru hanya kelas diampu; email 2+ token valid; Copy/Excel/PDF/Print |
 | B-24 | Email kelas + filter/sort/export, Pembelajaran & Mapel, Rombel tingkat, modal resizable | DONE | NIPD >1.000 terbaca; filter/sort/export; modal drag-resize |
+| B-25 | Data Ruang + ruang pada Rombel | DONE | `rooms`, `classrooms.room_id`, halaman CRUD, assign ruang, export |
+| B-26 | Foto Profil siswa (Storage) | DONE | `student_photos`, bucket privat, upload Walas/Admin, cohort folder, auto-detect, signed URL |
+| B-27 | Monitoring Pengguna | DONE | `user_presence`, `user_login_events`, heartbeat 60s, halaman monitoring per peran |
+| B-28 | LJO Fase B: Kegiatan Penilaian admin | TODO | events, jadwal mapel, peserta, no peserta, ruang, kartu, kunci |
+| B-29 | LJO Fase C: Lembar Jawaban siswa | TODO | 40 soal/4 halaman, review, submit, skor, read-only, esai/survey, susulan |
+| B-30 | LJO Fase D: Hasil Guru/Walas + PH/PTS guru | TODO | filter hasil, rekap, export, pembuatan penilaian kelas |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
 
@@ -205,6 +211,10 @@ Setiap modul baru menambah tabel baru, tidak mengubah tabel inti yang sudah stab
 | LMS | lms_courses, lms_materials, assignments, assignment_submissions | TODO |
 | Aktivitas Siswa | student_activities | TODO |
 | Email Belajar | student_learning_emails | DONE |
+| Ruang | rooms, classrooms.room_id | DONE |
+| Foto Profil | student_photos (+ bucket `student-photos`) | DONE |
+| Monitoring Pengguna | user_presence, user_login_events | DONE |
+| LJO / Kegiatan Penilaian | assessment_events, assessment_subjects, assessment_participants, assessment_answers, assessment_makeups | TODO (Fase B–C) |
 | Ekstrakurikuler | extracurriculars, extracurricular_members | DONE (fondasi) |
 | Jurnal Ekskul | extracurricular_journals | TODO |
 | Absensi Ekskul | extracurricular_attendance | TODO |
@@ -220,7 +230,64 @@ Aturan skema modular:
 - Semua tabel baru wajib: PK UUID, school_id, created_at, updated_at, RLS, index minimal 1, dan audit trigger.
 - Nama migrasi: YYYYMMDDHHMMSS_modul_deskripsi.sql.
 
-### 4.5 Backlog Pembina Ekstrakurikuler (rencana, belum dikerjakan)
+### 4.5 Rencana LJO — Lembar Jawaban Online (Kegiatan Penilaian)
+
+Fitur baru di luar master plan awal: mendigitalkan alur PSAS/PSAT manual (soal di kertas,
+jawaban dipindahkan ke form) menjadi **Kegiatan Penilaian** terjadwal dengan **LJO**.
+Status saat ini: **rancangan disetujui, Fase A fondasi selesai; Fase B–E belum dikerjakan.**
+
+#### 4.5.1 Istilah
+| Istilah | Arti |
+|---|---|
+| **Kegiatan Penilaian** | Payung event: PSAS, PSAT, PTS, PH, Lainnya. |
+| **Jadwal Mapel** | Satu mapel dalam kegiatan: tanggal, jam, jumlah soal, halaman, kunci, esai/survey. |
+| **Peserta Kegiatan** | Siswa + No. Peserta + Ruang + status kehadiran. |
+| **LJO** | Lembar Jawaban Online (halaman siswa). |
+| **Kartu Peserta** | Kartu digital/cetak peserta kegiatan. |
+| **Susulan** | Pembukaan akses bagi siswa sakit/izin/alfa di luar jadwal. |
+
+#### 4.5.2 Tabel yang akan ditambahkan (Fase B)
+| Tabel | Kolom inti | Catatan |
+|---|---|---|
+| `assessment_events` | `school_id`, `type` (`PSAS/PSAT/PTS/PH/LAINNYA`), `scope` (`SEKOLAH/KELAS`), `academic_year_id`, `semester_id`, `classroom_id`, `title`, `start_date`, `end_date`, `status` (`draft/active/closed`), `created_by` | PSAS/PSAT scope sekolah (semua siswa); PH/PTS scope kelas. |
+| `assessment_subjects` | `event_id`, `subject_id`, `grade_level`, `schedule_date`, `start_time`, `end_time`, `question_count` (default 40), `per_page` (default 10), `max_score`, `answer_key`, `key_mode` (`delimiter/string`), `allow_essay`, `essay_prompt`, `survey_schema jsonb`, `is_active` | Kunci jawaban **tidak boleh** dikirim ke siswa sebelum submit. |
+| `assessment_participants` | `event_id`, `student_id`, `participant_no`, `room_id`, `seat_no`, `attendance_status` (`belum/hadir/sakit/izin/alfa`), `is_active` | No. peserta digenerate (mis. `PSAS-2627-0001`) atau diimpor Admin. |
+| `assessment_answers` | `event_id`, `assessment_subject_id`, `student_id`, `answers jsonb`, `essay_answer`, `survey_answers jsonb`, `correct_count`, `score`, `status` (`draft/submitted/graded`), `started_at`, `submitted_at` | Unik per jadwal+siswa; setelah submit read-only. |
+| `assessment_makeups` | `assessment_subject_id`, `student_id`, `allowed_until`, `reason`, `approved_by` | Membuka akses susulan oleh Admin/Walas/Guru sesuai tugas. |
+
+Relasi memakai FK ke tabel inti (`students`, `subjects`, `classrooms`, `rooms`,
+`academic_years`, `semesters`, `teachers`, `users`). Semua tabel baru wajib RLS + audit.
+
+#### 4.5.3 Alur per peran
+- **Admin/Operator**: buat Kegiatan → atur Jadwal Mapel (mapel, tingkat, tanggal, jam, jumlah
+  soal, halaman, skor, kunci, esai/survey) → generate/impor peserta + No. Peserta → atur
+  Ruang/seat → cetak Kartu Peserta → lihat semua hasil → buka susulan.
+- **Guru**: lihat hasil hanya mapel/kelas yang diampu; pada Fase D dapat membuat PH/PTS kelasnya.
+- **Walas**: lihat hasil semua mapel kelasnya; atur peserta/susulan kelasnya.
+- **Siswa**: menu **LJO** → pilih kegiatan → pilih mapel yang aktif hari itu → isi 40 soal
+  (4 halaman × 10, pilihan A–D) → review + peringatan → kirim sekali → read-only → lihat
+  rekap nilai dan **Kartu Peserta** digital. Esai/survey muncul hanya jika diaktifkan.
+
+#### 4.5.4 Kartu Peserta
+Kolom: **No, NIPD, NAMA, Rombel, Email Belajar, NISN, L/P, TTL, Ruang, No-Peserta, Agama,
+Photo**. Photo memakai bucket privat `student-photos` (signed URL). Tersedia Copy/Excel/PDF/Print.
+
+#### 4.5.5 Keamanan
+- RLS + RPC `SECURITY DEFINER`; frontend hanya publishable key.
+- Siswa hanya data sendiri; guru mapel/kelas; walas kelas; staf semua.
+- Kunci jawaban hanya dipakai untuk skor di server; tidak pernah dikirim sebelum submit.
+- Submit final tidak dapat diubah (kecuali susulan yang dibuka resmi).
+
+#### 4.5.6 Tahapan
+| Fase | Isi | Status |
+|---|---|---|
+| **A** | Fondasi: `rooms`, `student_photos`, Storage, presence/login, halaman Ruang, foto Peserta Didik, Monitoring Pengguna | **DONE** |
+| **B** | Admin Kegiatan Penilaian: events, jadwal mapel, peserta, No. Peserta, ruang, kartu, kunci | TODO |
+| **C** | LJO siswa: jawaban 4 halaman, review, submit, skor, read-only, rekap, esai/survey, susulan | TODO |
+| **D** | Hasil Guru/Walas + pembuatan PH/PTS oleh guru + export | TODO |
+| **E** | E2E, build, dokumentasi, deploy staging | TODO |
+
+### 4.6 Backlog Pembina Ekstrakurikuler (rencana, belum dikerjakan)
 
 Fondasi data ekskul + pembina + anggota sudah selesai. Fitur berikut dicatat untuk tahap
 berikutnya dan **belum** diimplementasikan:
@@ -248,7 +315,7 @@ memiliki akses penuh. Semua tabel baru wajib RLS + audit.
 Sebuah item hanya boleh ditandai DONE jika semua terpenuhi:
 
 1. Kode - TypeScript strict lulus (npm run build).
-2. Uji otomatis - node scripts/test-e2e.mjs tetap 55 PASS / 0 FAIL atau lebih.
+2. Uji otomatis - node scripts/test-e2e.mjs tetap **120 PASS / 0 FAIL** atau lebih.
 3. Uji baru - item yang baru dikerjakan punya minimal 1 uji baru di scripts/test-e2e.mjs (atau skrip terpisah) yang gagal sebelum perbaikan dan lulus sesudahnya.
 4. RLS diperiksa - jika menyentuh tabel baru, policy RLS + uji isolasi antar sekolah ditambahkan.
 5. Dokumentasi diperbarui - PROJECT_STATUS.md, FEATURE_MATRIX.md, DATABASE_STATUS.md, CHANGELOG.md, dan MasterPlan ini (bagian 3, 4, 6).
@@ -276,6 +343,8 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-02 | (uncommitted) | Hotfix permission denied tabel baru: grant DML + default privileges | SELECT/DELETE langsung OK; staging 1.283 email; 18 migrasi | DONE |
 | 2026-12-02 | (uncommitted) | B-23: total akun 1.333, Peserta Didik kelas/filter/sort/export, Rombel guru, email longgar | typecheck/build LULUS; query staging terverifikasi; 20 migrasi | DONE |
 | 2026-12-02 | (uncommitted) | B-24: Email NIPD >1.000, kelas/filter/sort/export; Pembelajaran & Mapel; Rombel tingkat; modal resizable | typecheck/build LULUS; smoke test browser; E2E 109 PASS | DONE |
+| 2026-12-02 | (uncommitted) | B-25..B-27: Data Ruang + ruang Rombel, Foto Profil (Storage), Monitoring Pengguna | typecheck/build LULUS; E2E **120 PASS / 0 FAIL**; staging 23 tabel/45 policy/64 fungsi; cohort 2627/2526/2425; foto upload+signed URL+delete OK | DONE |
+| 2026-12-02 | (uncommitted) | Rancangan LJO: Kegiatan Penilaian, jadwal mapel, peserta, jawaban, susulan, kartu, Fase B–E | Dokumen bagian 4.5 + backlog B-28..B-30; belum ada kode LJO | DOKUMENTASI |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

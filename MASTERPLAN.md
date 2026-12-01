@@ -44,7 +44,8 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 | 3 | Administrasi Guru (rombel, penugasan, presensi, jurnal, wali kelas) | [BERJALAN] | Lihat rincian 3.1 |
 | 4 | Perangkat Pembelajaran | [BELUM] | |
 | 5 | Bank Soal | [BELUM] | |
-| 6 | Asesmen dan Penilaian | [BELUM] | |
+| 6 | Asesmen dan Penilaian | [SEBAGIAN] | Fase A fondasi (Ruang, Foto, Monitoring) selesai; LJO/Kegiatan Penilaian dirancang, Fase B–E belum |
+| 6a | LJO — Lembar Jawaban Online | [BELUM] | Rancangan lengkap di `MASTERPLAN-PROJEK.md` 4.5; event, jadwal mapel, peserta, jawaban, kartu, susulan |
 | 7 | LMS | [BELUM] | |
 | 8 | Jurnal Siswa | [BELUM] | |
 | 9 | Integrasi e-Rapor dan Dapodik lanjutan | [MENUNGGU] | Hanya setelah kelayakan dan izin terverifikasi |
@@ -71,16 +72,19 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 | Email Belajar siswa | [SELESAI] | Tabel + import XLSX/CSV + sinkronisasi identitas login; E2E |
 | Ekstrakurikuler (fondasi) | [SELESAI] | Ekskul + Pembina + anggota + Copy/Excel/Import; 9 ekskul staging; E2E |
 | Generator pilih semua + Semua | [SELESAI] | Pilih semua hasil, pagination Semua, chunk 50 + progress; E2E |
+| Data Ruang + ruang Rombel | [SELESAI] | `rooms`, `classrooms.room_id`, halaman `/ruang`, aksi Ruang di Rombel; E2E 120 PASS |
+| Foto Profil siswa | [SELESAI] | Bucket privat `student-photos`, folder cohort `2627/2526/2425`, upload Walas/Admin, auto-detect, signed URL; E2E |
+| Monitoring Pengguna | [SELESAI] | `user_presence` + `user_login_events`, heartbeat 60 detik, halaman `/sistem/monitoring`; E2E |
 | Jurnal/Absensi/Nilai Ekskul | [BELUM] | Backlog E-02..E-08 di MasterPlan; fokus fondasi data dulu |
 | Presensi, Jurnal mengajar | [BELUM] | Setelah penugasan stabil |
 
 ## 4. Registri Teknis (perbarui setiap perubahan)
 
-**Migrasi (urut, aditif, idempoten):** `090000` enums; `090100` core reference; `090200` academic structure; `090300` identity/auth; `090400` import dan audit; `090500` helpers dan RLS; `090600` RPC auth; `090700` import_apply; `090800` import_rollback; `090900` security_overview; `091000` normalisasi login (trim); `100000` manajemen akun B-12; `100500` identitas sekolah; `110000` periode login, generator akun, wali kelas; `120000` email belajar + ekskul; `130000` validasi email belajar; `20261202100000` grant DML tabel baru; `20261202100100` default privileges; `20261202110000`/`20261202120000` validasi email longgar. Terpasang di online: semua 20.
+**Migrasi (urut, aditif, idempoten):** `090000` enums; `090100` core reference; `090200` academic structure; `090300` identity/auth; `090400` import dan audit; `090500` helpers dan RLS; `090600` RPC auth; `090700` import_apply; `090800` import_rollback; `090900` security_overview; `091000` normalisasi login (trim); `100000` manajemen akun B-12; `100500` identitas sekolah; `110000` periode login, generator akun, wali kelas; `120000` email belajar + ekskul; `130000` validasi email belajar; `20261202100000` grant DML tabel baru; `20261202100100` default privileges; `20261202110000`/`20261202120000` validasi email longgar; `20261202130000` ruang/foto/presence; `20261202140000` fix presence login; `20261202150000` koreksi tanggal TP. Terpasang di online: semua **23**.
 
-**Fungsi backend utama:** `resolve_login_identifier`, `current_user_context`, `import_apply`, `import_rollback`, `security_overview`, helper RLS (`is_homeroom_of`, `teaches_classroom`, dll), `admin_create_account` dkk., `login_period_options`, `admin_set_homeroom`, `admin_generate_person_accounts`, `slugify_username`, `admin_import_learning_emails`, `learning_email_check`, `ekskul_*`/`is_ekskul_pembina`.
+**Fungsi backend utama:** `resolve_login_identifier`, `current_user_context`, `import_apply`, `import_rollback`, `security_overview`, helper RLS (`is_homeroom_of`, `teaches_classroom`, dll), `admin_create_account` dkk., `login_period_options`, `admin_set_homeroom`, `admin_generate_person_accounts`, `slugify_username`, `admin_import_learning_emails`, `learning_email_check`, `ekskul_*`/`is_ekskul_pembina`, `is_walas_of_student`, `student_cohort_code`, `student_photo_context`, `save_student_photo`, `delete_student_photo`, `touch_presence`, `log_auth_event`, `monitoring_presence`.
 
-**Halaman:** Dashboard, Login (pilih TP/Semester/Email), data referensi (`DataPage`/`dataConfigs.tsx`, pagination), `RombelPage.tsx` (modal wali/anggota/pembelajaran), `EmailBelajarPage.tsx`, `EkskulPage.tsx` (pembina/anggota/Copy/Excel/Import), Import Wizard dan Riwayat, `UsersPage.tsx` (tab, profil, generator), `ProfilePage.tsx`, `AppearancePage.tsx` (tema), Audit, Keamanan.
+**Halaman:** Dashboard, Login (pilih TP/Semester/Email), data referensi (`DataPage`/`dataConfigs.tsx`, pagination), `RombelPage.tsx` (modal wali/anggota/pembelajaran/ruang), `RoomsPage.tsx` (CRUD ruang), `MonitoringPage.tsx` (presence/menu aktif), `EmailBelajarPage.tsx`, `EkskulPage.tsx` (pembina/anggota/Copy/Excel/Import), Import Wizard dan Riwayat, `UsersPage.tsx` (tab, profil, generator), `ProfilePage.tsx`, `AppearancePage.tsx` (tema), Audit, Keamanan.
 
 **Sumber kebenaran wali kelas:** `teaching_assignments.is_homeroom` (dipakai RLS dan `current_user_context`).
 
@@ -142,3 +146,4 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 | 2026-12-02 | Hotfix permission denied tabel baru: grant DML + default privileges; SELECT/DELETE OK; 18 migrasi | Asisten |
 | 2026-12-02 | B-23: total akun 1.333, Peserta Didik kelas/filter/sort/export, Rombel guru, email longgar; 20 migrasi | Asisten |
 | 2026-12-02 | B-24: Email NIPD >1.000, kelas/filter/sort/export; Pembelajaran/Mapel filter-sort-export; Rombel tingkat; modal resizable | Asisten |
+| 2026-12-02 | Fase A: Data Ruang, Foto Profil (bucket privat), Monitoring Pengguna; 23 migrasi, 23 tabel, 45 policy, 64 fungsi; E2E 120 PASS; rancangan LJO 4.5 | Asisten |

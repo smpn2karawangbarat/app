@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Search, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
+import { Search, ArrowDown, ArrowUp, ArrowUpDown, Camera, Trash2, Upload, UserRound } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { supabase } from '../lib/supabase'
 import { usePeriod } from '../context/PeriodContext'
 import { fetchAllRows } from '../lib/fetch-all'
 import { PageHeader, Spinner, Alert, EmptyState, Badge } from '../components/ui'
+import { Modal } from '../components/Modal'
 import { Pagination, usePagination } from '../components/Pagination'
 import { TableExportToolbar } from '../components/TableExportToolbar'
 
@@ -26,6 +28,22 @@ interface MembershipRow {
 type SortKey = 'name' | 'kelas'
 type SortDir = 'asc' | 'desc'
 
+interface PhotoItem {
+  photo_type: string
+  storage_path: string
+  mime_type: string | null
+  size_bytes: number | null
+}
+
+interface PhotoContext {
+  student_id: string
+  full_name: string
+  cohort_code: string | null
+  identifier: string
+  can_manage: boolean
+  photos: PhotoItem[]
+}
+
 export default function SiswaPage() {
   const { context } = useAuth()
   const { selectedAcademicYearId, selectedAcademicYear, selectedSemester } = usePeriod()
@@ -37,6 +55,12 @@ export default function SiswaPage() {
   const [classFilter, setClassFilter] = useState('all')
   const [sortKey, setSortKey] = useState<SortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
+  const [photoFor, setPhotoFor] = useState<StudentRow | null>(null)
+  const [photoCtx, setPhotoCtx] = useState<PhotoContext | null>(null)
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+  const [photoPath, setPhotoPath] = useState<string | null>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -142,6 +166,109 @@ export default function SiswaPage() {
     )
   }
 
+  async function openPhoto(student: StudentRow) {
+    setPhotoFor(student)
+    setPhotoCtx(null)
+    setPhotoUrl(null)
+    setPhotoPath(null)
+    setPhotoError(null)
+    setPhotoBusy(true)
+    const { data, error: err } = await supabase.rpc('student_photo_context', {
+      p_student_id: student.id,
+    })
+    if (err) {
+      setPhotoError(err.message)
+      setPhotoBusy(false)
+      return
+    }
+    const ctx = data as PhotoContext
+    setPhotoCtx(ctx)
+    const profile = (ctx.photos ?? []).find((p) => p.photo_type === 'profile')
+    if (profile) {
+      const { data: signed } = await supabase.storage
+        .from('student-photos')
+        .createSignedUrl(profile.storage_path, 3600)
+      setPhotoUrl(signed?.signedUrl ?? null)
+      setPhotoPath(profile.storage_path)
+    } else if (ctx.cohort_code && ctx.identifier) {
+      // File bisa saja sudah ada di folder Storage tetapi belum terindeks DB.
+      for (const ext of ['jpg', 'jpeg', 'png']) {
+        const path = `${ctx.cohort_code}/photo-profil/${ctx.identifier}.${ext}`
+        const { data: signed, error: signErr } = await supabase.storage
+          .from('student-photos')
+          .createSignedUrl(path, 3600)
+        if (!signErr && signed?.signedUrl) {
+          setPhotoUrl(signed.signedUrl)
+          setPhotoPath(path)
+          break
+        }
+      }
+    }
+    setPhotoBusy(false)
+  }
+
+  async function uploadPhoto(file: File | null) {
+    if (!file || !photoCtx || !photoFor) return
+    setPhotoError(null)
+    const allowed = ['image/jpeg', 'image/jpg', 'image/png']
+    if (!allowed.includes(file.type)) {
+      setPhotoError('Format harus JPG, JPEG, atau PNG.')
+      return
+    }
+    if (file.size > 1048576) {
+      setPhotoError('Ukuran maksimal 1 MB.')
+      return
+    }
+    setPhotoBusy(true)
+    try {
+      const ext = (file.name.split('.').pop() || (file.type === 'image/png' ? 'png' : 'jpg')).toLowerCase()
+      const cohort = photoCtx.cohort_code || 'lainnya'
+      const path = `${cohort}/photo-profil/${photoCtx.identifier}.${ext}`
+      const old = (photoCtx.photos ?? []).find((p) => p.photo_type === 'profile')
+      const { error: uploadErr } = await supabase.storage
+        .from('student-photos')
+        .upload(path, file, { upsert: true, contentType: file.type })
+      if (uploadErr) throw new Error(uploadErr.message)
+      const { error: saveErr } = await supabase.rpc('save_student_photo', {
+        p_student_id: photoCtx.student_id,
+        p_photo_type: 'profile',
+        p_storage_path: path,
+        p_mime_type: file.type,
+        p_size_bytes: file.size,
+      })
+      if (saveErr) throw new Error(saveErr.message)
+      if (old && old.storage_path !== path) {
+        await supabase.storage.from('student-photos').remove([old.storage_path])
+      }
+      await openPhoto(photoFor)
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : String(e))
+      setPhotoBusy(false)
+    }
+  }
+
+  async function deletePhoto() {
+    if (!photoCtx || !photoFor) return
+    if (!window.confirm('Hapus foto profil siswa ini?')) return
+    setPhotoBusy(true)
+    setPhotoError(null)
+    const profile = (photoCtx.photos ?? []).find((p) => p.photo_type === 'profile')
+    const { error: err } = await supabase.rpc('delete_student_photo', {
+      p_student_id: photoCtx.student_id,
+      p_photo_type: 'profile',
+    })
+    if (err) {
+      setPhotoError(err.message)
+      setPhotoBusy(false)
+      return
+    }
+    const pathToRemove = profile?.storage_path ?? photoPath
+    if (pathToRemove) await supabase.storage.from('student-photos').remove([pathToRemove])
+    setPhotoUrl(null)
+    setPhotoPath(null)
+    await openPhoto(photoFor)
+  }
+
   const exportRows = filtered.map((s, i) => [
     i + 1,
     s.full_name,
@@ -236,7 +363,17 @@ export default function SiswaPage() {
                 {pagination.slice(filtered).map((s, idx) => (
                   <tr key={s.id} className="hover:bg-slate-50/60">
                     <td className="td text-slate-500">{(pagination.page - 1) * pagination.pageSize + idx + 1}</td>
-                    <td className="td font-medium text-slate-800">{s.full_name}</td>
+                    <td className="td">
+                      <button
+                        type="button"
+                        onClick={() => void openPhoto(s)}
+                        className="inline-flex items-center gap-1.5 text-left font-medium text-brand-700 hover:underline"
+                        title="Lihat / ubah foto profil"
+                      >
+                        <Camera className="h-3.5 w-3.5 text-slate-400" />
+                        {s.full_name}
+                      </button>
+                    </td>
                     <td className="td font-mono text-xs">{s.nisd}</td>
                     <td className="td font-mono text-xs">{s.nisn || '—'}</td>
                     <td className="td">
@@ -262,6 +399,70 @@ export default function SiswaPage() {
             itemLabel="siswa"
           />
         </div>
+      )}
+
+      {photoFor && (
+        <Modal
+          title={`Foto Profil · ${photoFor.full_name}`}
+          description="Walas/Admin dapat mengunggah JPG/JPEG/PNG maksimal 1 MB. Foto otomatis tampil jika sudah ada."
+          onClose={() => setPhotoFor(null)}
+          size="md"
+        >
+          <div className="space-y-4">
+            {photoError && <Alert tone="error">{photoError}</Alert>}
+            <div className="flex flex-col items-center gap-3">
+              <div className="flex h-44 w-36 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                {photoBusy ? (
+                  <Spinner />
+                ) : photoUrl ? (
+                  <img src={photoUrl} alt={`Foto ${photoFor.full_name}`} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex flex-col items-center text-slate-400">
+                    <UserRound className="h-14 w-14" />
+                    <span className="mt-1 text-xs">Belum ada foto</span>
+                  </div>
+                )}
+              </div>
+              <div className="text-center text-xs text-slate-500">
+                <div className="font-mono">NIPD {photoFor.nisd}{photoFor.nisn ? ` · NISN ${photoFor.nisn}` : ''}</div>
+                <div>Kelas {classByStudent.get(photoFor.id) ?? '—'}</div>
+                {photoCtx?.cohort_code && (
+                  <div className="text-[11px] text-slate-400">
+                    Folder: {photoCtx.cohort_code}/photo-profil/{photoCtx.identifier}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {photoCtx?.can_manage ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <label className="btn-secondary cursor-pointer">
+                  <Upload className="h-4 w-4" /> Pilih Foto
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                    className="hidden"
+                    onChange={(e) => void uploadPhoto(e.target.files?.[0] ?? null)}
+                    disabled={photoBusy}
+                  />
+                </label>
+                {photoUrl && (
+                  <button type="button" className="btn-secondary text-red-600" onClick={() => void deletePhoto()} disabled={photoBusy}>
+                    <Trash2 className="h-4 w-4" /> Hapus Foto
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className="text-center text-xs text-slate-500">
+                Hanya Walas kelas ini atau Admin/Operator yang dapat mengunggah foto.
+              </p>
+            )}
+
+            <div className="flex justify-end">
+              <button className="btn-secondary" onClick={() => setPhotoFor(null)}>Tutup</button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   )

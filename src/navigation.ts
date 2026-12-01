@@ -6,6 +6,7 @@ import {
   Users,
   GraduationCap,
   DoorOpen,
+  Building2,
   BookOpen,
   ClipboardList,
   Mail,
@@ -23,6 +24,7 @@ import {
   ShieldCheck,
   UserCog,
   ScrollText,
+  Activity,
   Settings,
   type LucideProps,
 } from 'lucide-react'
@@ -69,6 +71,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Guru / PTK', to: '/guru', icon: Users, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Peserta Didik', to: '/siswa', icon: GraduationCap, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Rombel & Anggota', to: '/rombel', icon: DoorOpen, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
+      { label: 'Ruang', to: '/ruang', icon: Building2, status: 'ready', roles: STAFF },
       { label: 'Mata Pelajaran', to: '/mapel', icon: BookOpen, status: 'ready', roles: STAFF },
       { label: 'Pembelajaran', to: '/pembelajaran', icon: ClipboardList, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Email Belajar', to: '/email-belajar', icon: Mail, status: 'ready', roles: ADMIN },
@@ -128,6 +131,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Settings,
     items: [
       { label: 'Pengguna & Role', to: '/sistem/pengguna', icon: UserCog, status: 'ready', roles: ['superadmin'] },
+      { label: 'Monitoring Pengguna', to: '/sistem/monitoring', icon: Activity, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Audit Log', to: '/sistem/audit', icon: ScrollText, status: 'ready', roles: ['superadmin', 'kepala_sekolah'] },
       { label: 'Keamanan & RLS', to: '/sistem/keamanan', icon: ShieldCheck, status: 'ready', roles: ['superadmin'] },
     ],

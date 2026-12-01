@@ -32,8 +32,9 @@
 | Profil Sekolah (baca) | 🟡 | SuperAdmin, Operator, Kepala Sekolah | `/sekolah` | `schools` | Edit belum ada |
 | Tahun Pelajaran (baca) | 🟡 | Staf | `/tahun-pelajaran` | `academic_years`, `semesters` | Edit belum ada |
 | Guru / PTK (baca) | 🟡 | Staf, Guru, Wali Kelas | `/guru` | `teachers` | Guru melihat sesuai kewenangan |
-| Peserta Didik | ✅ | Staf, Guru, Wali Kelas | `/siswa` | `students`, `class_memberships`, `classrooms` | Kolom Kelas, filter kelas, sort Nama/Kelas AZ-ZA, pagination, Copy/Excel/PDF/Print |
-| Rombel & Anggota | ✅ | Staf, Guru, Wali Kelas | `/rombel` | `classrooms`, `class_memberships`, `teaching_assignments` | Filter Tingkat (bukan TP); sort Rombel/Tingkat/Wali; Copy/Excel/PDF/Print; guru hanya kelas diampu |
+| Peserta Didik | ✅ | Staf, Guru, Wali Kelas | `/siswa` | `students`, `class_memberships`, `classrooms`, `student_photos` | Kolom Kelas, filter kelas, sort Nama/Kelas AZ-ZA, pagination, Copy/Excel/PDF/Print; klik nama → foto profil |
+| Rombel & Anggota | ✅ | Staf, Guru, Wali Kelas | `/rombel` | `classrooms`, `class_memberships`, `teaching_assignments`, `rooms` | Filter Tingkat (bukan TP); sort Rombel/Tingkat/Wali; Copy/Excel/PDF/Print; guru hanya kelas diampu; kolom + aksi Ruang |
+| Ruang | ✅ | Admin/Operator (tulis), staf (baca) | `/ruang` | `rooms` | CRUD nama/kode/kapasitas/lokasi/aktif; dipakai Rombel & peserta LJO; Copy/Excel/PDF/Print |
 | Mata Pelajaran | ✅ | Staf | `/mapel` | `subjects` | Sort Kode/Nama Mapel; Copy/Excel/PDF/Print |
 | Pembelajaran | ✅ | Staf, Guru, Wali Kelas | `/pembelajaran` | `teaching_assignments` | Filter Kelas/Mapel/Guru; sort Kelas/Mapel/Kode/Guru; Copy/Excel/PDF/Print |
 | CRUD manual data referensi | ⏸️ | Admin/Operator | — | — | Gunakan import sementara |
@@ -75,6 +76,8 @@
 | Profil Saya | ✅ | Semua | `/profil` | `users`, `user_identities`, `teachers`, `students` | Identitas login, data tertaut, periode kerja |
 | Ubah Tampilan | ✅ | Semua | `/pengaturan/tampilan` | localStorage | 7 aksen, ukuran teks, kerapatan, mode terang/gelap/sistem; reset default |
 | Audit log (baca) | 🟡 | SuperAdmin, Kepala Sekolah | `/sistem/audit` | `audit_logs` | Aksi import/rollback |
+| Monitoring Pengguna | ✅ | Admin/Operator/Kepsek; Guru/Walas terbatas | `/sistem/monitoring` | `user_presence`, `user_login_events` | Online/offline, menu aktif, login terakhir; heartbeat saat pindah menu + 60 detik; Copy/Excel/PDF/Print |
+| Foto Profil siswa | ✅ | Walas kelas / Admin/Operator (tulis); staf & siswa terkait (baca) | `/siswa` (modal) | `student_photos`, bucket privat `student-photos` | JPG/JPEG/PNG maks 1 MB; folder `<cohort>/photo-profil/<nisn-nipd>.<ext>`; auto-detect file lama; signed URL |
 | Ringkasan keamanan & RLS | ✅ | SuperAdmin | `/sistem/keamanan` | `security_overview()` | 16 tabel, 29 policy |
 | RLS semua tabel | ✅ | — | — | 16 tabel | E2E |
 | Isolasi antar sekolah | ✅ | — | — | semua | E2E tenant kedua |
@@ -88,10 +91,10 @@
 
 | Modul | Status | Peran | Rute | Catatan |
 |---|---|---|---|---|
-| Penilaian | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/penilaian` | Belum diimplementasikan |
+| Penilaian / LJO | ⏸️ | Staf, Guru, Wali Kelas, Siswa | `/akademik/penilaian` (rencana) | Dirancang di `MASTERPLAN-PROJEK.md` 4.5; Fase B–E belum dikerjakan |
 | Jurnal Mengajar | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/jurnal` | — |
 | Presensi | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/presensi` | — |
-| CBT / Ujian | ⏸️ | Staf, Guru | `/akademik/cbt` | — |
+| CBT / Ujian | ⏸️ | Staf, Guru | `/akademik/cbt` | Digabung ke rencana LJO (**Kegiatan Penilaian**) |
 | Ekstrakurikuler | ✅ | Staf, Guru, Wali Kelas | `/kesiswaan/ekskul` | `extracurriculars`, `extracurricular_members` | Fondasi: ekskul, pembina, anggota, Copy/Excel/Import |
 | Jurnal/Absensi/Nilai Ekskul | ⏸️ | Pembina Ekskul | — | — | Direncanakan di MasterPlan (E-02..E-08) |
 | Prestasi | ⏸️ | Staf, Guru, Wali Kelas | `/kesiswaan/prestasi` | — |
@@ -115,6 +118,9 @@
 | Import Wizard | ✅ | ✅ | 🚫 | 🚫 | 🚫 | 🚫 |
 | Riwayat Import | ✅ | ✅ | 🚫 | 🚫 | 🚫 | 🚫 |
 | Pengguna & Role | ✅ | 🚫 | 🚫 | 🚫 | 🚫 | 🚫 |
+| Monitoring Pengguna | ✅ | ✅ | ✅ | ✅ terbatas | ✅ terbatas | 🚫 |
+| Ruang | ✅ | ✅ | ✅ baca | ✅ baca | ✅ baca | 🚫 |
+| Foto Profil | ✅ | ✅ | ✅ baca | ✅ baca | ✅ tulis kelasnya | ✅ baca diri |
 | Audit Log | ✅ | 🚫 | ✅ | 🚫 | 🚫 | 🚫 |
 | Keamanan & RLS | ✅ | 🚫 | 🚫 | 🚫 | 🚫 | 🚫 |
 | Modul WIP | sesuai rute | sesuai rute | sesuai rute | sesuai rute | sesuai rute | sebagian |
@@ -130,7 +136,9 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 | Login | `src/pages/LoginPage.tsx`, `src/context/AuthContext.tsx` | `users`, `user_identities`, `user_roles` | `resolve_login_identifier`, `current_user_context` |
 | Dashboard | `src/pages/DashboardPage.tsx` | `teachers`, `students`, `classrooms`, `subjects`, `teaching_assignments`, `dapodik_imports` | helper RLS |
 | Data referensi | `src/pages/DataPage.tsx`, `src/pages/dataConfigs.tsx` | 7 tabel referensi | helper RLS |
-| Peserta Didik | `src/pages/SiswaPage.tsx` | `students`, `class_memberships`, `classrooms` | helper RLS |
+| Peserta Didik | `src/pages/SiswaPage.tsx` | `students`, `class_memberships`, `classrooms`, `student_photos` | helper RLS, `student_photo_context`, `save_student_photo`, `delete_student_photo` |
+| Ruang | `src/pages/RoomsPage.tsx` | `rooms`, `classrooms.room_id` | RLS admin tulis |
+| Monitoring | `src/pages/MonitoringPage.tsx`, `src/components/Layout.tsx` | `user_presence`, `user_login_events` | `touch_presence`, `log_auth_event`, `monitoring_presence` |
 | Pembelajaran | `src/pages/PembelajaranPage.tsx` | `teaching_assignments`, `classrooms`, `subjects`, `teachers` | helper RLS |
 | Mata Pelajaran | `src/pages/MapelPage.tsx` | `subjects` | helper RLS |
 | Import | `src/pages/import/ImportWizard.tsx`, `src/lib/import-parser.ts`, `src/lib/import-config.ts` | semua entitas | `import_apply` |
@@ -170,7 +178,7 @@ Fitur berikut diverifikasi pada URL online:
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Catatan rilis:** rilis **0.6.0 (Tahap B)** mencakup periode login, generator akun
-(pilih semua/opsi Semua), profil/menu pengguna, modal Rombel, Email Belajar, fondasi
-Ekstrakurikuler + Pembina, Ubah Tampilan, dan pagination. URL publik mengikuti branch `main`
-(GitHub Pages); branch kerja `tahap-b` memuat pekerjaan yang sama.
+**Catatan rilis:** rilis **0.7.0 (Tahap B — Fase A)** menambahkan Data Ruang, Foto Profil
+(bucket privat + signed URL), dan Monitoring Pengguna di atas rilis 0.6.0. Skema online:
+**23 migrasi, 23 tabel, 45 policy, 64 fungsi**. **LJO/Kegiatan Penilaian** sudah dirancang
+(`MASTERPLAN-PROJEK.md` 4.5) dan akan dikerjakan pada Fase B–E berikutnya.

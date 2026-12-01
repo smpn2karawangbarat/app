@@ -1,9 +1,9 @@
 # DATABASE STATUS — Tahap 1
 
 **Proyek:** SIM Sekolah (WebApp Digitalisasi Sekolah)
-**Tanggal verifikasi:** 2026-12-01
+**Tanggal verifikasi:** 2026-12-02
 **Database:** PostgreSQL 17 (Supabase lokal)
-**Status:** **SIAP UNTUK PENGUJIAN IMPORT DATA SEKOLAH** — skema inti, RLS, audit, dan mesin import sudah dibuat dan diuji end-to-end.
+**Status:** **SIAP UNTUK PENGUJIAN IMPORT DATA SEKOLAH** — skema inti, RLS, audit, mesin import, serta Fase A (Ruang, Foto Profil, Monitoring) sudah dibuat dan diuji end-to-end.
 
 ---
 
@@ -11,13 +11,14 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **20 file** (`supabase/migrations/20261201090000` … `20261202120000`) |
-| Tabel `public` | **19** |
-| Fungsi `public` | **52** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email) |
-| RLS aktif | **19 / 19 tabel** |
-| Policy RLS | **39** |
+| Migrasi | **23 file** (`supabase/migrations/20261201090000` … `20261202150000`) |
+| Tabel `public` | **23** |
+| Fungsi `public` | **64** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence) |
+| RLS aktif | **23 / 23 tabel** |
+| Policy RLS | **45** |
+| Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
 | Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
-| Uji E2E | **75 lulus, 0 gagal** (`node scripts/test-e2e.mjs`) |
+| Uji E2E | **120 lulus, 0 gagal** (`node scripts/test-e2e.mjs`) |
 | Build frontend | `npm run typecheck` & `npm run build` lulus (Vite + TypeScript) |
 
 ---
@@ -46,6 +47,9 @@
 | `20261202100100_default_privileges.sql` | Default privileges tabel/sequence baru untuk `authenticated`/`service_role` |
 | `20261202110000_learning_email_loose_validation.sql` | Validasi email longgar: token mana pun cocok, nama file beda jadi warning |
 | `20261202120000_learning_email_score_tuning.sql` | Skor akhir: 2+ token cocok valid, 1 token warning, 0 token ditolak |
+| `20261202130000_rooms_photos_presence.sql` | **Fase A**: `rooms`, `classrooms.room_id`, `student_photos`, bucket privat `student-photos` + policy Storage, `user_presence`, `user_login_events`, helper cohort/walas/presence, RPC foto & monitoring |
+| `20261202140000_fix_presence_login.sql` | Event login tidak lagi menimpa `current_path/current_label` (heartbeat yang mengisi) |
+| `20261202150000_fix_academic_year_dates.sql` | Koreksi tanggal 2026/2027 ke `2026-07-01`–`2027-06-30`; semester 20261/20262; cohort foto benar |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -150,6 +154,30 @@ Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `c
 - Index: sekolah+waktu, tabel+record, aktor+waktu.
 - RLS: baca hanya SuperAdmin/Kepala Sekolah; insert hanya service role/fungsi security definer.
 
+### 3.17 `rooms`
+- FK `school_id` (cascade). `name`, `code`, `capacity >= 0`, `location`, `is_active`.
+- Unique `(school_id, name)`; index `school_id`.
+- `classrooms.room_id` → `rooms` (set null) menghubungkan Rombel ke ruang.
+- RLS: baca anggota sekolah; tulis `is_admin()` (SuperAdmin/Operator).
+
+### 3.18 `student_photos`
+- FK `school_id`, `student_id` (cascade); `uploaded_by` → `users` (set null).
+- `photo_type` (`profile`, `photo7`, `photo8`, `photo9`, `lainnya`), `storage_path`, `mime_type`, `size_bytes`.
+- Unique `(student_id, photo_type)`. Bucket `student-photos` **privat**; path
+  `<cohort>/photo-profil/<nisn-atau-nipd>.<ext>` (cohort `2627`/`2526`/`2425`).
+- RLS: baca staf/walas/siswa terkait; tulis Admin atau Walas siswa. Storage policy
+  memakai `can_view_student_photo_path` / `can_manage_student_photo_path`.
+
+### 3.19 `user_presence`
+- PK `user_id` → `users`; `school_id`; `first_seen_at`, `last_seen_at`,
+  `current_path`, `current_label`, `user_agent`, `updated_at`.
+- Diisi RPC `touch_presence()` dari heartbeat Layout (pindah menu + tiap 60 detik).
+- RLS: diri sendiri, staf, atau guru yang mengajar siswa terkait (`can_view_presence`).
+
+### 3.20 `user_login_events`
+- `bigserial` PK; `school_id`, `user_id`, `event` (`login`/`logout`), `user_agent`, `created_at`.
+- Index `(user_id, created_at desc)`; RLS mengikuti `can_view_presence`.
+
 ---
 
 ## 4. Index Penting
@@ -182,6 +210,9 @@ Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `c
 | user_roles | kelola | baca staf | baca staf | diri sendiri | diri sendiri |
 | dapodik_imports, import_issues | baca/tulis | baca/tulis | baca | tidak | tidak |
 | audit_logs | baca | tidak | baca | tidak | tidak |
+| rooms | baca/tulis | baca/tulis | baca | baca | baca |
+| student_photos | baca/tulis | baca/tulis | baca | baca (walas tulis) | diri sendiri |
+| user_presence, user_login_events | baca | baca | baca | diri/guru terkait | diri sendiri |
 
 Semua policy memakai `current_school_id()` sehingga isolasi antar sekolah berlaku di lapisan database, bukan hanya UI.
 
@@ -205,6 +236,10 @@ Semua policy memakai `current_school_id()` sehingga isolasi antar sekolah berlak
 | `import_apply()` | definer | mesin import atomik 8 entitas |
 | `import_rollback()` | definer | rollback 7 hari kalender + restore before-image |
 | `security_overview()` | definer | status RLS/policy untuk UI |
+| `is_walas_of_student()`, `student_cohort_code()` | definer | walas siswa & kode cohort foto (`2627`/`2526`/`2425`) |
+| `student_id_from_photo_path()`, `can_manage_student_photo_path()`, `can_view_student_photo_path()` | definer | otorisasi Storage berdasarkan nama file |
+| `student_photo_context()`, `save_student_photo()`, `delete_student_photo()` | definer | konteks & CRUD metadata foto (validasi 1 MB, JPG/JPEG/PNG) |
+| `can_view_presence()`, `touch_presence()`, `log_auth_event()`, `monitoring_presence()` | definer | heartbeat, riwayat login, daftar monitoring terfilter per peran |
 
 ---
 
@@ -267,24 +302,25 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 |---|---|
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
-| Skema `public` | ✅ Ada — 16 tabel terverifikasi |
-| Migrasi diterapkan | **20 dari 20** via `supabase db push` |
-| Tabel online | 19 (terverifikasi) |
-| Policy RLS online | 39 (terverifikasi) |
-| Fungsi `public` online | 52 (termasuk email belajar, ekskul, validasi) |
+| Skema `public` | ✅ Ada — 23 tabel terverifikasi |
+| Migrasi diterapkan | **23 dari 23** via `supabase db push` |
+| Tabel online | 23 (terverifikasi) |
+| Policy RLS online | 45 (terverifikasi) |
+| Fungsi `public` online | 64 (termasuk email belajar, ekskul, validasi, ruang/foto/presence) |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (19 tabel, 39 policy RLS, 52 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (23 tabel, 45 policy RLS, 64 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
-generator akun, wali kelas, email belajar, dan ekskul diterapkan tanpa menghapus data akademik.
+generator akun, wali kelas, email belajar, ekskul, serta Fase A (ruang/foto/presence)
+diterapkan tanpa menghapus data akademik.
 
 **Verifikasi:**
 
 ```sql
 -- Hasil query langsung ke proyek online:
--- 19 tabel public
--- 39 policy RLS
--- 52 fungsi public
+-- 23 tabel public
+-- 45 policy RLS
+-- 64 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -347,3 +383,21 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | UI | `EmailBelajarPage.tsx`, `EkskulPage.tsx`; Copy/Excel/Import anggota; menu Email Belajar & Ekstrakurikuler |
 | Staging | 9 ekskul + pembina (Basket, Bulu Tangkis, Paduan Suara, Paskibra, PMR, Pramuka, Tari, Tenis Meja, Voli); **Basket 16 anggota** (import file); ekskul lain 0; 0 email belajar (siap diimpor) |
 | Uji | E2E bagian 8; total **106 PASS / 0 FAIL** |
+
+---
+
+## 14. Fase A — Ruang, Foto Profil, Monitoring Pengguna (2026-12-02)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261202130000_rooms_photos_presence.sql`, `20261202140000_fix_presence_login.sql`, `20261202150000_fix_academic_year_dates.sql` |
+| Tabel baru | `rooms`, `student_photos`, `user_presence`, `user_login_events` (+ `classrooms.room_id`) |
+| Storage | Bucket privat `student-photos`; JPG/JPEG/PNG maks 1 MB; path `<cohort>/photo-profil/<nisn-atau-nipd>.<ext>` |
+| Cohort | Kelas 7 2026/2027 = `2627`, kelas 8 = `2526`, kelas 9 = `2425`; dihitung `student_cohort_code()` |
+| Foto | `student_photo_context`, `save_student_photo`, `delete_student_photo`; otorisasi Walas/Admin; signed URL 1 jam; auto-detect `.jpg/.jpeg/.png` |
+| Presence | `touch_presence` (heartbeat pindah menu + 60 detik), `log_auth_event`, `monitoring_presence`; online bila `last_seen_at` ≤ 5 menit |
+| RLS | `rooms` tulis admin; `student_photos` tulis admin/walas; presence baca diri/staf/guru terkait |
+| UI | `/ruang`, `/sistem/monitoring`, modal foto di `/siswa`, aksi Ruang di `/rombel`, heartbeat di `Layout.tsx` |
+| Staging | Migrasi diterapkan; bucket ada; ruang 0 (menunggu data nyata); foto 0; presence 0 sebelum dipakai |
+| Uji | E2E bagian 9; total **120 PASS / 0 FAIL**; typecheck/build lulus |
+| Catatan koreksi | `2026/2027` sempat `2027-07-01` sehingga cohort menjadi `2728`; sudah dikoreksi ke `2026-07-01`–`2027-06-30` |

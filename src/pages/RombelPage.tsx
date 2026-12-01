@@ -6,6 +6,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   BookOpen,
+  Building2,
   ClipboardList,
   GraduationCap,
   Search,
@@ -29,6 +30,7 @@ interface Classroom {
   student_count: number
   curriculum: string | null
   class_type: string | null
+  room: { id: string; name: string } | null
   academic_year: { id: string; code: string; school_id: string } | null
 }
 
@@ -53,6 +55,12 @@ interface TeacherOption {
   full_name: string
   nip: string | null
   nuptk: string | null
+}
+
+interface RoomOption {
+  id: string
+  name: string
+  code: string | null
 }
 
 interface AssignmentRow {
@@ -86,6 +94,8 @@ export default function RombelPage() {
   const [tingkatFilter, setTingkatFilter] = useState('all')
   const [sortKey, setSortKey] = useState<'name' | 'grade' | 'homeroom'>('name')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+  const [rooms, setRooms] = useState<RoomOption[]>([])
+  const [roomFor, setRoomFor] = useState<Classroom | null>(null)
   const [homeroomFor, setHomeroomFor] = useState<Classroom | null>(null)
   const [membersFor, setMembersFor] = useState<Classroom | null>(null)
   const [assignmentsFor, setAssignmentsFor] = useState<Classroom | null>(null)
@@ -96,7 +106,7 @@ export default function RombelPage() {
     try {
       let data = await fetchAllRows<Classroom>(
         'classrooms',
-        'id,name,grade_level,parallel,student_count,curriculum,class_type,academic_year:academic_years(id,code,school_id)',
+        'id,name,grade_level,parallel,student_count,curriculum,class_type,room:rooms(id,name),academic_year:academic_years(id,code,school_id)',
         { orderBy: { column: 'name' } },
       )
 
@@ -149,9 +159,21 @@ export default function RombelPage() {
     )
   }
 
+  async function loadRooms() {
+    try {
+      const data = await fetchAllRows<RoomOption>('rooms', 'id,name,code', {
+        orderBy: { column: 'name' },
+      })
+      setRooms(data)
+    } catch {
+      // abaikan; ruang opsional
+    }
+  }
+
   useEffect(() => {
     void loadClassrooms()
     void loadHomerooms()
+    void loadRooms()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [context?.teacher_id, isStaff])
 
@@ -281,7 +303,7 @@ export default function RombelPage() {
           subtitle={`${context?.school_name ?? ''} · ${selectedAcademicYear?.code ?? ''} ${
             selectedSemester?.name ?? ''
           }`}
-          columns={['No', 'Rombel', 'Tingkat', 'Paralel', 'TP', 'Jml Siswa', 'Wali Kelas']}
+          columns={['No', 'Rombel', 'Tingkat', 'Paralel', 'TP', 'Jml Siswa', 'Ruang', 'Wali Kelas']}
           rows={filtered.map((c, i) => [
             i + 1,
             c.name,
@@ -289,6 +311,7 @@ export default function RombelPage() {
             c.parallel,
             c.academic_year?.code ?? '—',
             c.student_count,
+            c.room?.name ?? '—',
             homeroomOf(c)?.teacher_name ?? 'Belum ditetapkan',
           ])}
           disabled={filtered.length === 0}
@@ -323,6 +346,7 @@ export default function RombelPage() {
                   <th className="th">Paralel</th>
                   <th className="th">TP</th>
                   <th className="th">Jml Siswa</th>
+                  <th className="th">Ruang</th>
                   <th className="th">
                     <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('homeroom')}>
                       Wali Kelas <SortIcon column="homeroom" />
@@ -341,6 +365,7 @@ export default function RombelPage() {
                       <td className="td">{c.parallel}</td>
                       <td className="td">{c.academic_year?.code ?? '—'}</td>
                       <td className="td">{c.student_count}</td>
+                      <td className="td">{c.room?.name ?? '—'}</td>
                       <td className="td">
                         {hr ? (
                           canManage ? (
@@ -371,6 +396,16 @@ export default function RombelPage() {
                       </td>
                       <td className="td">
                         <div className="flex flex-wrap justify-end gap-1">
+                          {canManage && (
+                            <button
+                              type="button"
+                              className="btn-secondary !px-2 !py-1 text-xs"
+                              onClick={() => setRoomFor(c)}
+                              title="Atur ruang rombel"
+                            >
+                              <Building2 className="h-3.5 w-3.5" /> Ruang
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn-secondary !px-2 !py-1 text-xs"
@@ -447,7 +482,88 @@ export default function RombelPage() {
           onClose={() => setAssignmentsFor(null)}
         />
       )}
+
+      {roomFor && (
+        <RoomAssignModal
+          classroom={roomFor}
+          rooms={rooms}
+          onClose={() => setRoomFor(null)}
+          onSaved={async () => {
+            setRoomFor(null)
+            setNotice(`Ruang ${roomFor.name} diperbarui.`)
+            await loadClassrooms()
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+function RoomAssignModal({
+  classroom,
+  rooms,
+  onClose,
+  onSaved,
+}: {
+  classroom: Classroom
+  rooms: RoomOption[]
+  onClose: () => void
+  onSaved: () => void | Promise<void>
+}) {
+  const [roomId, setRoomId] = useState(classroom.room?.id ?? '')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function save() {
+    setSaving(true)
+    setError(null)
+    const { error: err } = await supabase
+      .from('classrooms')
+      .update({ room_id: roomId || null })
+      .eq('id', classroom.id)
+    setSaving(false)
+    if (err) setError(err.message)
+    else await onSaved()
+  }
+
+  return (
+    <Modal
+      title={`Atur Ruang · ${classroom.name}`}
+      description="Ruang dipakai untuk kelas dan dapat menjadi default ruang peserta LJO."
+      onClose={onClose}
+      size="md"
+    >
+      <div className="space-y-3">
+        {error && <Alert tone="error">{error}</Alert>}
+        <div>
+          <label className="label" htmlFor="classroom-room">Ruang</label>
+          <select
+            id="classroom-room"
+            className="input"
+            value={roomId}
+            onChange={(e) => setRoomId(e.target.value)}
+          >
+            <option value="">— Tanpa ruang —</option>
+            {rooms.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}{r.code ? ` · ${r.code}` : ''}
+              </option>
+            ))}
+          </select>
+          {rooms.length === 0 && (
+            <p className="mt-1 text-xs text-amber-700">
+              Belum ada data ruang. Tambahkan di menu Data Referensi → Ruang.
+            </p>
+          )}
+        </div>
+        <div className="flex justify-end gap-2">
+          <button className="btn-secondary" onClick={onClose}>Batal</button>
+          <button className="btn-primary" onClick={() => void save()} disabled={saving}>
+            {saving ? <Spinner /> : <Building2 className="h-4 w-4" />} Simpan
+          </button>
+        </div>
+      </div>
+    </Modal>
   )
 }
 

@@ -12,6 +12,8 @@ import ProfilePage from './pages/ProfilePage'
 import AppearancePage from './pages/AppearancePage'
 import EmailBelajarPage from './pages/EmailBelajarPage'
 import EkskulPage from './pages/EkskulPage'
+import RoomsPage from './pages/RoomsPage'
+import MonitoringPage from './pages/MonitoringPage'
 import {
   SekolahPage,
   TahunPelajaranPage,
@@ -111,6 +113,7 @@ const PAGE_ELEMENTS: Record<string, ReactNode> = {
   '/guru': <GuruPage />,
   '/siswa': <SiswaPage />,
   '/rombel': <RombelPage />,
+  '/ruang': <RoomsPage />,
   '/mapel': <MapelPage />,
   '/pembelajaran': <PembelajaranPage />,
   '/email-belajar': <EmailBelajarPage />,
@@ -118,6 +121,7 @@ const PAGE_ELEMENTS: Record<string, ReactNode> = {
   '/import': <ImportWizard />,
   '/import/riwayat': <ImportHistoryPage />,
   '/sistem/pengguna': <UsersPage />,
+  '/sistem/monitoring': <MonitoringPage />,
   '/sistem/audit': <AuditLogPage />,
   '/sistem/keamanan': <SecurityPage />,
 }

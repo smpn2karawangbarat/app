@@ -2,8 +2,8 @@
 
 **Proyek:** SIM Sekolah (WebApp Digitalisasi Sekolah)
 **Sekolah percontohan:** SMPN 2 Karawang Barat
-**Tanggal status:** 2026-12-01
-**Tahap:** Tahap 1 & 2 selesai; Tahap B (CRUD Data Referensi + Akun) — **BERJALAN**
+**Tanggal status:** 2026-12-02
+**Tahap:** Tahap 1 & 2 selesai; Tahap B (CRUD Data Referensi + Akun) — **BERJALAN**, Fase A (Ruang/Foto/Monitoring) DONE
 **Status keseluruhan:** **STAGING / UJI COBA TERBATAS** — database online, hosting GitHub Pages, dan akun nyata Admin/Operator/Guru/Siswa sudah aktif. Import data produksi tetap menunggu persetujuan.
 
 ---
@@ -53,7 +53,7 @@ layak dinyatakan **siap untuk pengujian import data sekolah** (bukan untuk langs
 - Setiap item yang belum tersedia berlabel **Dalam Pengembangan** dan tidak berpura-pura selesai.
 - Halaman data referensi (baca): Profil Sekolah, Tahun Pelajaran, Guru/PTK, Peserta Didik, Rombel & Anggota, Mata Pelajaran, Pembelajaran.
 - Halaman sistem: Pengguna & Role (CRUD), Audit Log, Keamanan & RLS.
-- Halaman **Email Belajar** (import email alternatif login) dan **Ekstrakurikuler** (ekskul, pembina, anggota, Copy/Excel/Import).
+- Halaman **Email Belajar** (import email alternatif login), **Ekstrakurikuler** (ekskul, pembina, anggota, Copy/Excel/Import), **Ruang** (CRUD ruang), dan **Monitoring Pengguna**.
 - Guard rute berbasis role; akses tidak sah menampilkan "Akses ditolak" (dan tetap dijaga RLS).
 
 ### 3.2 Database
@@ -207,6 +207,12 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-22 Generator pilih semua + Semua | DONE | Pilih semua hasil, pagination Semua, chunk 50 + progress; E2E |
 | B-23 Daftar akun, Peserta Didik, Rombel guru, email longgar, export | DONE | Total akun 1.333 (fetchAll); Peserta Didik kelas/filter/sort/export; guru hanya kelas diampu; email 2+ token valid; Copy/Excel/PDF/Print |
 | B-24 Email kelas, filter/sort/export Pembelajaran & Mapel, Rombel tingkat, modal resizable | DONE | Email NIPD >1.000 terbaca (fetchAll) + kelas/filter/sort/export; Pembelajaran filter kelas/mapel/guru + sort/export; Mapel sort/export; Rombel filter tingkat + sort; modal drag-resize |
+| B-25 Data Ruang + ruang pada Rombel | DONE | Tabel `rooms`, `classrooms.room_id`, halaman `/ruang` CRUD Admin/Operator, aksi atur ruang di Rombel, export kolom Ruang; migrasi `20261202130000` |
+| B-26 Foto Profil siswa (Supabase Storage) | DONE | `student_photos` + bucket privat `student-photos`; upload/ganti/hapus Walas/Admin; folder cohort `2627/2526/2425`; auto-detect `.jpg/.jpeg/.png`; signed URL; klik nama di Peserta Didik |
+| B-27 Monitoring Pengguna | DONE | `user_presence` + `user_login_events`; heartbeat Layout saat pindah menu & 60 detik; halaman `/sistem/monitoring`; Admin/Operator/Kepsek semua, Guru/Walas sesuai tugas |
+| B-28 LJO Fase B: Kegiatan Penilaian admin | TODO | Tabel `assessment_events/subjects/participants`; jadwal mapel, No. Peserta, ruang, kartu peserta, kunci jawaban |
+| B-29 LJO Fase C: Lembar Jawaban siswa | TODO | 40 soal/4 halaman, review, submit sekali, skor, read-only, rekap, esai/survey, susulan |
+| B-30 LJO Fase D: Hasil Guru/Walas + PH/PTS guru | TODO | Filter hasil per mapel/kelas, rekap, export; guru membuat PH/PTS kelasnya |
 | B-17 Generator akun Guru/Siswa | DONE | RPC `admin_generate_person_accounts`; maks 50/batch; E2E; belum massal staging |
 | B-18 Modal Rombel + pagination | DONE | Wali kelas clickable (`admin_set_homeroom`), Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
 
@@ -242,3 +248,13 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   per permintaan dengan progress. Akun massal nyata belum dijalankan di staging (menunggu keputusan).
 - **Ubah Tampilan** (aksen, ukuran teks, kerapatan, mode gelap versi awal) tersedia di
   `/pengaturan/tampilan`; preferensi per perangkat.
+- **Fase A (B-25..B-27)** selesai: Data Ruang, Foto Profil, Monitoring Pengguna.
+  Staging memiliki 23 tabel, 45 policy, 64 fungsi; bucket `student-photos` privat.
+  Cohort foto terverifikasi: kelas 7 = `2627`, kelas 8 = `2526`, kelas 9 = `2425`.
+  Tahun pelajaran 2026/2027 dikoreksi menjadi `2026-07-01` s/d `2027-06-30`
+  (sebelumnya `2027-07-01` sehingga cohort salah menjadi `2728`).
+- **E2E terakhir: 120 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **LJO (Kegiatan Penilaian)** sudah dirancang lengkap di `MASTERPLAN-PROJEK.md` bagian 4.5
+  (tabel, alur per peran, kartu peserta, keamanan, Fase B–E) dan **belum diimplementasikan**.
+- Data ruang staging masih 0; Admin perlu mengisi nama/kapasitas ruang nyata.
+- Foto profil disimpan privat; akses memakai signed URL kedaluwarsa 1 jam.

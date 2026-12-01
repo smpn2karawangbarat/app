@@ -14,6 +14,7 @@ import EmailBelajarPage from './pages/EmailBelajarPage'
 import EkskulPage from './pages/EkskulPage'
 import RoomsPage from './pages/RoomsPage'
 import MonitoringPage from './pages/MonitoringPage'
+import AssessmentPage from './pages/AssessmentPage'
 import {
   SekolahPage,
   TahunPelajaranPage,
@@ -117,6 +118,7 @@ const PAGE_ELEMENTS: Record<string, ReactNode> = {
   '/mapel': <MapelPage />,
   '/pembelajaran': <PembelajaranPage />,
   '/email-belajar': <EmailBelajarPage />,
+  '/akademik/penilaian': <AssessmentPage />,
   '/kesiswaan/ekskul': <EkskulPage />,
   '/import': <ImportWizard />,
   '/import/riwayat': <ImportHistoryPage />,

@@ -1149,6 +1149,169 @@ async function main() {
   }
 
   /* ------------------------------------------------------------------ */
+  section('10. LJO Fase B: Kegiatan Penilaian, Jadwal, Peserta, Kartu')
+
+  const { data: activeYear } = await admin
+    .from('academic_years')
+    .select('id,code')
+    .eq('is_active', true)
+    .maybeSingle()
+  const { data: activeSemester } = activeYear
+    ? await admin
+        .from('semesters')
+        .select('id,name')
+        .eq('academic_year_id', activeYear.id)
+        .eq('is_active', true)
+        .maybeSingle()
+    : { data: null }
+  const { data: firstSubject } = await admin
+    .from('subjects')
+    .select('id,name')
+    .eq('is_active', true)
+    .order('name')
+    .limit(1)
+    .maybeSingle()
+
+  check(
+    'Periode aktif tersedia untuk kegiatan penilaian',
+    Boolean(activeYear?.id && activeSemester?.id && firstSubject?.id),
+    `${activeYear?.code ?? '—'} ${activeSemester?.name ?? '—'} ${firstSubject?.name ?? '—'}`,
+  )
+
+  let assessmentEventId = null
+  try {
+    if (activeYear && activeSemester && firstSubject) {
+      const eventTitle = `PSAS E2E ${Date.now()}`
+      const eventSave = await admin.rpc('assessment_event_save', {
+        p_id: null,
+        p_payload: {
+          type: 'PSAS',
+          scope: 'SEKOLAH',
+          title: eventTitle,
+          academic_year_id: activeYear.id,
+          semester_id: activeSemester.id,
+          start_date: new Date().toISOString().slice(0, 10),
+          end_date: new Date().toISOString().slice(0, 10),
+          status: 'active',
+        },
+      })
+      check('Admin dapat membuat Kegiatan Penilaian', Boolean(eventSave.data), eventSave.error?.message)
+      assessmentEventId = eventSave.data ?? null
+
+      const guruEvent = await guru.rpc('assessment_event_save', {
+        p_id: null,
+        p_payload: {
+          type: 'PH',
+          scope: 'KELAS',
+          title: `PH Ilegal ${Date.now()}`,
+          academic_year_id: activeYear.id,
+          semester_id: activeSemester.id,
+          classroom_id: CLASS_7A,
+          status: 'draft',
+        },
+      })
+      check('Guru tidak dapat membuat kegiatan (wajib Admin/Operator)', Boolean(guruEvent.error), guruEvent.error?.message)
+
+      if (assessmentEventId) {
+        const starts = new Date(Date.now() + 60 * 60 * 1000)
+        const ends = new Date(Date.now() + 3 * 60 * 60 * 1000)
+        const subjectSave = await admin.rpc('assessment_subject_save', {
+          p_id: null,
+          p_payload: {
+            event_id: assessmentEventId,
+            subject_id: firstSubject.id,
+            starts_at: starts.toISOString(),
+            ends_at: ends.toISOString(),
+            question_count: 40,
+            per_page: 10,
+            options_count: 4,
+            max_score: 100,
+            answer_key: 'A,B,C,D,A,B,C,D',
+            key_mode: 'delimiter',
+            allow_essay: false,
+          },
+        })
+        check('Admin dapat menambah jadwal mapel + kunci', Boolean(subjectSave.data), subjectSave.error?.message)
+
+        const schedule = await admin.rpc('assessment_subjects_list', {
+          p_event_id: assessmentEventId,
+        })
+        const scheduleRow = (schedule.data ?? [])[0]
+        check(
+          'Jadwal mapel terbaca + kunci hanya untuk admin',
+          scheduleRow?.question_count === 40 && scheduleRow?.answer_key === 'A,B,C,D,A,B,C,D',
+          JSON.stringify(schedule.error ?? scheduleRow),
+        )
+
+        const generate = await admin.rpc('assessment_generate_participants', {
+          p_event_id: assessmentEventId,
+          p_prefix: 'PSAS-E2E',
+        })
+        check(
+          'Generate peserta + nomor peserta berurutan',
+          generate.data?.ok === true && generate.data?.inserted >= 6,
+          JSON.stringify(generate.error ?? generate.data),
+        )
+
+        const cards = await admin.rpc('assessment_participant_cards', {
+          p_event_id: assessmentEventId,
+        })
+        const firstCard = (cards.data ?? [])[0]
+        check(
+          'Kartu peserta memuat identitas + no peserta + ruang',
+          cards.data?.length >= 6 &&
+            Boolean(firstCard?.nisd) &&
+            Boolean(firstCard?.full_name) &&
+            String(firstCard?.participant_no ?? '').startsWith('PSAS-E2E-'),
+          JSON.stringify(cards.error ?? firstCard),
+        )
+
+        const studentCards = await siswa.rpc('assessment_participant_cards', {
+          p_event_id: assessmentEventId,
+        })
+        check(
+          'Siswa dapat melihat kartu pesertanya sendiri',
+          !studentCards.error && Array.isArray(studentCards.data) && studentCards.data.length >= 1,
+          studentCards.error?.message,
+        )
+
+        const keyLeak = await siswa.from('assessment_answer_keys').select('answer_key')
+        check(
+          'Siswa tidak dapat membaca tabel kunci jawaban',
+          !keyLeak.error && (keyLeak.data ?? []).length === 0,
+          JSON.stringify(keyLeak.error ?? keyLeak.data),
+        )
+
+        const importNo = await admin.rpc('assessment_import_participant_numbers', {
+          p_event_id: assessmentEventId,
+          p_rows: [{ identifier: firstCard?.nisd, participant_no: 'PSAS-E2E-9999' }],
+        })
+        check(
+          'Impor nomor peserta berdasarkan NIPD',
+          importNo.data?.updated === 1,
+          JSON.stringify(importNo.error ?? importNo.data),
+        )
+
+        const eventList = await admin.rpc('assessment_event_overview', {
+          p_academic_year_id: activeYear.id,
+          p_semester_id: activeSemester.id,
+        })
+        const listed = (eventList.data ?? []).find((e) => e.id === assessmentEventId)
+        check(
+          'Daftar kegiatan menampilkan jumlah jadwal + peserta',
+          listed?.subject_count === 1 && listed?.participant_count >= 6,
+          JSON.stringify(eventList.error ?? listed),
+        )
+      }
+    }
+  } finally {
+    if (assessmentEventId) {
+      const del = await admin.rpc('assessment_event_delete', { p_id: assessmentEventId })
+      check('Kegiatan uji dapat dihapus', del.data?.ok === true, JSON.stringify(del.error ?? del.data))
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
   console.log('\n' + '='.repeat(64))
   console.log(`HASIL: ${passed} lulus, ${failed} gagal`)
   if (failed > 0) {

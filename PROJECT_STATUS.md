@@ -3,7 +3,7 @@
 **Proyek:** SIM Sekolah (WebApp Digitalisasi Sekolah)
 **Sekolah percontohan:** SMPN 2 Karawang Barat
 **Tanggal status:** 2026-12-02
-**Tahap:** Tahap 1 & 2 selesai; Tahap B (CRUD Data Referensi + Akun) — **BERJALAN**, Fase A (Ruang/Foto/Monitoring) DONE
+**Tahap:** Tahap 1 & 2 selesai; Tahap B (CRUD Data Referensi + Akun) — **BERJALAN**, Fase A + LJO Fase B DONE
 **Status keseluruhan:** **STAGING / UJI COBA TERBATAS** — database online, hosting GitHub Pages, dan akun nyata Admin/Operator/Guru/Siswa sudah aktif. Import data produksi tetap menunggu persetujuan.
 
 ---
@@ -53,7 +53,7 @@ layak dinyatakan **siap untuk pengujian import data sekolah** (bukan untuk langs
 - Setiap item yang belum tersedia berlabel **Dalam Pengembangan** dan tidak berpura-pura selesai.
 - Halaman data referensi (baca): Profil Sekolah, Tahun Pelajaran, Guru/PTK, Peserta Didik, Rombel & Anggota, Mata Pelajaran, Pembelajaran.
 - Halaman sistem: Pengguna & Role (CRUD), Audit Log, Keamanan & RLS.
-- Halaman **Email Belajar** (import email alternatif login), **Ekstrakurikuler** (ekskul, pembina, anggota, Copy/Excel/Import), **Ruang** (CRUD ruang), dan **Monitoring Pengguna**.
+- Halaman **Email Belajar** (import email alternatif login), **Ekstrakurikuler** (ekskul, pembina, anggota, Copy/Excel/Import), **Ruang** (CRUD ruang), **Monitoring Pengguna**, dan **Kegiatan Penilaian** (LJO Fase B).
 - Guard rute berbasis role; akses tidak sah menampilkan "Akses ditolak" (dan tetap dijaga RLS).
 
 ### 3.2 Database
@@ -210,7 +210,7 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-25 Data Ruang + ruang pada Rombel | DONE | Tabel `rooms`, `classrooms.room_id`, halaman `/ruang` CRUD Admin/Operator, aksi atur ruang di Rombel, export kolom Ruang; migrasi `20261202130000` |
 | B-26 Foto Profil siswa (Supabase Storage) | DONE | `student_photos` + bucket privat `student-photos`; upload/ganti/hapus Walas/Admin; folder cohort `2627/2526/2425`; auto-detect `.jpg/.jpeg/.png`; signed URL; klik nama di Peserta Didik |
 | B-27 Monitoring Pengguna | DONE | `user_presence` + `user_login_events`; heartbeat Layout saat pindah menu & 60 detik; halaman `/sistem/monitoring`; Admin/Operator/Kepsek semua, Guru/Walas sesuai tugas |
-| B-28 LJO Fase B: Kegiatan Penilaian admin | TODO | Tabel `assessment_events/subjects/participants`; jadwal mapel, No. Peserta, ruang, kartu peserta, kunci jawaban |
+| B-28 LJO Fase B: Kegiatan Penilaian admin | DONE | Tabel `assessment_events/subjects/answer_keys/participants`; halaman `/akademik/penilaian`; jadwal mapel + kunci admin-only; generate/impor No. Peserta; ruang/kursi/kehadiran; kartu peserta; E2E 132 PASS |
 | B-29 LJO Fase C: Lembar Jawaban siswa | TODO | 40 soal/4 halaman, review, submit sekali, skor, read-only, rekap, esai/survey, susulan |
 | B-30 LJO Fase D: Hasil Guru/Walas + PH/PTS guru | TODO | Filter hasil per mapel/kelas, rekap, export; guru membuat PH/PTS kelasnya |
 | B-17 Generator akun Guru/Siswa | DONE | RPC `admin_generate_person_accounts`; maks 50/batch; E2E; belum massal staging |
@@ -253,8 +253,11 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   Cohort foto terverifikasi: kelas 7 = `2627`, kelas 8 = `2526`, kelas 9 = `2425`.
   Tahun pelajaran 2026/2027 dikoreksi menjadi `2026-07-01` s/d `2027-06-30`
   (sebelumnya `2027-07-01` sehingga cohort salah menjadi `2728`).
-- **E2E terakhir: 120 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
-- **LJO (Kegiatan Penilaian)** sudah dirancang lengkap di `MASTERPLAN-PROJEK.md` bagian 4.5
-  (tabel, alur per peran, kartu peserta, keamanan, Fase B–E) dan **belum diimplementasikan**.
+- **Uji terakhir: 132 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Fase B LJO selesai**: Kegiatan Penilaian, jadwal mapel, kunci admin-only, peserta,
+  nomor peserta, ruang, dan kartu peserta. Migrasi `20261202160000`; 29 tabel, 56 policy,
+  76 fungsi. Fase C (jawaban siswa) dan D (hasil guru/walas) menyusul.
+- **LJO (Kegiatan Penilaian)** Fase B selesai dan teruji; Fase C–D (LJO siswa, hasil
+  guru/walas, PH/PTS oleh guru) belum diimplementasikan.
 - Data ruang staging masih 0; Admin perlu mengisi nama/kapasitas ruang nyata.
 - Foto profil disimpan privat; akses memakai signed URL kedaluwarsa 1 jam.

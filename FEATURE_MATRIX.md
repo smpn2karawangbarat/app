@@ -91,7 +91,7 @@
 
 | Modul | Status | Peran | Rute | Catatan |
 |---|---|---|---|---|
-| Penilaian / LJO | ⏸️ | Staf, Guru, Wali Kelas, Siswa | `/akademik/penilaian` (rencana) | Dirancang di `MASTERPLAN-PROJEK.md` 4.5; Fase B–E belum dikerjakan |
+| Penilaian / LJO | 🟡 | Admin/Operator (tulis); Kepala Sekolah (baca) | `/akademik/penilaian` | Fase B: kegiatan, jadwal, kunci admin-only, peserta, No. Peserta, ruang, kartu; Fase C–D belum |
 | Jurnal Mengajar | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/jurnal` | — |
 | Presensi | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/presensi` | — |
 | CBT / Ujian | ⏸️ | Staf, Guru | `/akademik/cbt` | Digabung ke rencana LJO (**Kegiatan Penilaian**) |
@@ -119,6 +119,7 @@
 | Riwayat Import | ✅ | ✅ | 🚫 | 🚫 | 🚫 | 🚫 |
 | Pengguna & Role | ✅ | 🚫 | 🚫 | 🚫 | 🚫 | 🚫 |
 | Monitoring Pengguna | ✅ | ✅ | ✅ | ✅ terbatas | ✅ terbatas | 🚫 |
+| Kegiatan Penilaian | ✅ | ✅ | ✅ baca | 🚫 | 🚫 | 🚫 |
 | Ruang | ✅ | ✅ | ✅ baca | ✅ baca | ✅ baca | 🚫 |
 | Foto Profil | ✅ | ✅ | ✅ baca | ✅ baca | ✅ tulis kelasnya | ✅ baca diri |
 | Audit Log | ✅ | 🚫 | ✅ | 🚫 | 🚫 | 🚫 |
@@ -139,6 +140,7 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 | Peserta Didik | `src/pages/SiswaPage.tsx` | `students`, `class_memberships`, `classrooms`, `student_photos` | helper RLS, `student_photo_context`, `save_student_photo`, `delete_student_photo` |
 | Ruang | `src/pages/RoomsPage.tsx` | `rooms`, `classrooms.room_id` | RLS admin tulis |
 | Monitoring | `src/pages/MonitoringPage.tsx`, `src/components/Layout.tsx` | `user_presence`, `user_login_events` | `touch_presence`, `log_auth_event`, `monitoring_presence` |
+| Kegiatan Penilaian | `src/pages/AssessmentPage.tsx` | `assessment_events`, `assessment_subjects`, `assessment_answer_keys`, `assessment_participants`, `rooms` | `assessment_event_save/delete/overview`, `assessment_subject_save/delete/list`, `assessment_generate_participants`, `assessment_import_participant_numbers`, `assessment_participant_cards` |
 | Pembelajaran | `src/pages/PembelajaranPage.tsx` | `teaching_assignments`, `classrooms`, `subjects`, `teachers` | helper RLS |
 | Mata Pelajaran | `src/pages/MapelPage.tsx` | `subjects` | helper RLS |
 | Import | `src/pages/import/ImportWizard.tsx`, `src/lib/import-parser.ts`, `src/lib/import-config.ts` | semua entitas | `import_apply` |
@@ -178,7 +180,8 @@ Fitur berikut diverifikasi pada URL online:
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Catatan rilis:** rilis **0.7.0 (Tahap B — Fase A)** menambahkan Data Ruang, Foto Profil
-(bucket privat + signed URL), dan Monitoring Pengguna di atas rilis 0.6.0. Skema online:
-**23 migrasi, 23 tabel, 45 policy, 64 fungsi**. **LJO/Kegiatan Penilaian** sudah dirancang
-(`MASTERPLAN-PROJEK.md` 4.5) dan akan dikerjakan pada Fase B–E berikutnya.
+**Catatan rilis:** rilis **0.8.0 (Tahap B — LJO Fase B)** menambahkan **Kegiatan Penilaian**:
+event PSAS/PSAT/PTS/PH, jadwal mapel, kunci jawaban admin-only, peserta + nomor peserta,
+ruang, dan kartu peserta. Rilis 0.7.0 sebelumnya menambahkan Data Ruang, Foto Profil, dan
+Monitoring Pengguna. Skema online: **24 migrasi, 29 tabel, 56 policy, 76 fungsi**.
+**LJO siswa (Fase C)** dan **hasil Guru/Walas (Fase D)** belum dikerjakan.

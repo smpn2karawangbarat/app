@@ -91,7 +91,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Akademik',
     icon: PenLine,
     items: [
-      { label: 'Penilaian', to: '/akademik/penilaian', icon: PenLine, status: 'wip', roles: [...STAFF, 'guru', 'wali_kelas'] },
+      { label: 'Kegiatan Penilaian', to: '/akademik/penilaian', icon: PenLine, status: 'ready', roles: STAFF },
       { label: 'Jurnal Mengajar', to: '/akademik/jurnal', icon: NotebookPen, status: 'wip', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Presensi', to: '/akademik/presensi', icon: CalendarCheck, status: 'wip', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'CBT / Ujian', to: '/akademik/cbt', icon: MonitorPlay, status: 'wip', roles: [...STAFF, 'guru'] },

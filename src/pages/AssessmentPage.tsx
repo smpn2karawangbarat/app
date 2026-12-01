@@ -1,0 +1,1849 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import {
+  ArrowLeft,
+  CalendarDays,
+  ClipboardList,
+  Pencil,
+  Plus,
+  Printer,
+  Search,
+  Trash2,
+  Upload,
+  UserPlus,
+  Users,
+} from 'lucide-react'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
+import { usePeriod } from '../context/PeriodContext'
+import { fetchAllRows } from '../lib/fetch-all'
+import { PageHeader, Spinner, Alert, EmptyState, Badge } from '../components/ui'
+import { Modal } from '../components/Modal'
+import { Pagination, usePagination } from '../components/Pagination'
+
+type EventType = 'PSAS' | 'PSAT' | 'PTS' | 'PH' | 'LAINNYA'
+type EventStatus = 'draft' | 'active' | 'closed'
+
+interface EventRow {
+  id: string
+  type: EventType
+  scope: 'SEKOLAH' | 'KELAS'
+  title: string
+  description: string | null
+  status: EventStatus
+  start_date: string | null
+  end_date: string | null
+  academic_year_id: string
+  semester_id: string
+  classroom_id: string | null
+  academic_year_code: string
+  semester_name: string
+  classroom_name: string | null
+  subject_count: number
+  participant_count: number
+  present_count: number
+  created_at: string
+}
+
+interface SubjectRow {
+  id: string
+  event_id: string
+  subject_id: string
+  subject_code: string
+  subject_name: string
+  grade_level: number | null
+  starts_at: string
+  ends_at: string
+  question_count: number
+  per_page: number
+  options_count: number
+  max_score: number
+  allow_essay: boolean
+  essay_prompt: string | null
+  survey_schema: unknown
+  is_active: boolean
+  key_mode: string | null
+  answer_key: string | null
+  key_set: boolean
+}
+
+interface CardRow {
+  participant_id: string
+  student_id: string
+  participant_no: string | null
+  seat_no: string | null
+  attendance_status: string
+  room_id: string | null
+  nisd: string
+  nisn: string | null
+  full_name: string
+  gender: string | null
+  birth_place: string | null
+  birth_date: string | null
+  religion: string | null
+  room_name: string | null
+  classroom_name: string | null
+  learning_email: string | null
+  photo_path: string | null
+}
+
+interface SubjectOption {
+  id: string
+  code: string
+  name: string
+}
+
+interface ClassroomOption {
+  id: string
+  name: string
+  grade_level: number
+  academic_year_id: string
+}
+
+interface RoomOption {
+  id: string
+  name: string
+}
+
+const TYPE_LABELS: Record<EventType, string> = {
+  PSAS: 'PSAS (Sumatif Akhir Semester Ganjil)',
+  PSAT: 'PSAT (Sumatif Akhir Semester Genap)',
+  PTS: 'PTS (Penilaian Tengah Semester)',
+  PH: 'PH (Penilaian Harian)',
+  LAINNYA: 'Lainnya',
+}
+
+const STATUS_LABELS: Record<EventStatus, string> = {
+  draft: 'Draf',
+  active: 'Aktif',
+  closed: 'Ditutup',
+}
+
+function dateInput(value: string | null) {
+  return value ? value.slice(0, 10) : ''
+}
+function timeInput(value: string | null) {
+  if (!value) return ''
+  const d = new Date(value)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+function localIso(date: string, time: string) {
+  return new Date(`${date}T${time}:00`).toISOString()
+}
+function toLocalDate(value: string) {
+  return value.slice(0, 10)
+}
+function formatDateTime(value: string | null) {
+  if (!value) return '—'
+  return new Date(value).toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+function formatDate(value: string | null) {
+  if (!value) return '—'
+  return new Date(`${value}T00:00:00`).toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+function statusTone(status: EventStatus) {
+  return status === 'active' ? 'green' : status === 'closed' ? 'slate' : 'amber'
+}
+function defaultParticipantPrefix(event: EventRow) {
+  const year = Number(event.academic_year_code.match(/\d{4}/)?.[0] ?? '')
+  if (!year) return event.type
+  const a = String(year % 100).padStart(2, '0')
+  const b = String((year + 1) % 100).padStart(2, '0')
+  return `${event.type}-${a}${b}`
+}
+
+export default function AssessmentPage() {
+  const { context } = useAuth()
+  const {
+    academicYears,
+    semesters,
+    selectedAcademicYearId,
+    selectedSemesterId,
+    school,
+  } = usePeriod()
+  const roles = context?.roles?.length ? context.roles : context ? [context.primary_role] : []
+  const isAdmin = roles.some((r) => ['superadmin', 'operator'].includes(r))
+
+  const [params, setParams] = useSearchParams()
+  const eventId = params.get('event')
+
+  const [events, setEvents] = useState<EventRow[]>([])
+  const [subjects, setSubjects] = useState<SubjectOption[]>([])
+  const [classrooms, setClassrooms] = useState<ClassroomOption[]>([])
+  const [rooms, setRooms] = useState<RoomOption[]>([])
+  const [subjectRows, setSubjectRows] = useState<SubjectRow[]>([])
+  const [cards, setCards] = useState<CardRow[]>([])
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
+
+  const [loading, setLoading] = useState(true)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const [filterYear, setFilterYear] = useState(selectedAcademicYearId ?? '')
+  const [filterSemester, setFilterSemester] = useState(selectedSemesterId ?? '')
+  const [filterType, setFilterType] = useState('')
+  const [filterStatus, setFilterStatus] = useState('')
+  const [query, setQuery] = useState('')
+
+  const [tab, setTab] = useState<'jadwal' | 'peserta' | 'kartu'>('jadwal')
+  const [eventFormOpen, setEventFormOpen] = useState(false)
+  const [editingEvent, setEditingEvent] = useState<EventRow | null>(null)
+  const [subjectFormOpen, setSubjectFormOpen] = useState(false)
+  const [editingSubject, setEditingSubject] = useState<SubjectRow | null>(null)
+  const [generateOpen, setGenerateOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setFilterYear(selectedAcademicYearId ?? '')
+    setFilterSemester(selectedSemesterId ?? '')
+  }, [selectedAcademicYearId, selectedSemesterId])
+
+  async function loadLookups() {
+    const [s, c, r] = await Promise.all([
+      fetchAllRows<SubjectOption>('subjects', 'id,code,name', {
+        orderBy: { column: 'name' },
+        filter: (q) => q.eq('is_active', true),
+      }),
+      fetchAllRows<ClassroomOption>('classrooms', 'id,name,grade_level,academic_year_id', {
+        orderBy: { column: 'name' },
+      }),
+      fetchAllRows<RoomOption>('rooms', 'id,name', {
+        orderBy: { column: 'name' },
+        filter: (q) => q.eq('is_active', true),
+      }),
+    ])
+    setSubjects(s)
+    setClassrooms(c)
+    setRooms(r)
+  }
+
+  async function loadEvents() {
+    setLoading(true)
+    setError(null)
+    const { data, error: err } = await supabase.rpc('assessment_event_overview', {
+      p_academic_year_id: filterYear || null,
+      p_semester_id: filterSemester || null,
+    })
+    if (err) setError(err.message)
+    else setEvents((data ?? []) as EventRow[])
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    void loadLookups()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    void loadEvents()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterYear, filterSemester])
+
+  async function loadDetail(id: string) {
+    setDetailLoading(true)
+    setError(null)
+    const [subRes, cardRes] = await Promise.all([
+      supabase.rpc('assessment_subjects_list', { p_event_id: id }),
+      supabase.rpc('assessment_participant_cards', { p_event_id: id }),
+    ])
+    if (subRes.error) setError(subRes.error.message)
+    else setSubjectRows((subRes.data ?? []) as SubjectRow[])
+    if (cardRes.error) setError(cardRes.error.message)
+    else setCards((cardRes.data ?? []) as CardRow[])
+    setDetailLoading(false)
+  }
+
+  useEffect(() => {
+    if (eventId) {
+      setTab('jadwal')
+      void loadDetail(eventId)
+    } else {
+      setSubjectRows([])
+      setCards([])
+      setPhotoUrls({})
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventId])
+
+  useEffect(() => {
+    const paths = Array.from(
+      new Set(cards.map((c) => c.photo_path).filter((p): p is string => Boolean(p))),
+    )
+    if (paths.length === 0) {
+      setPhotoUrls({})
+      return
+    }
+    let cancelled = false
+    void (async () => {
+      const { data } = await supabase.storage.from('student-photos').createSignedUrls(paths, 3600)
+      if (cancelled) return
+      const map: Record<string, string> = {}
+      for (const item of data ?? []) {
+        if (item.path && item.signedUrl) map[item.path] = item.signedUrl
+      }
+      setPhotoUrls(map)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [cards])
+
+  const currentEvent = useMemo(
+    () => events.find((e) => e.id === eventId) ?? null,
+    [events, eventId],
+  )
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return events.filter((e) => {
+      if (filterType && e.type !== filterType) return false
+      if (filterStatus && e.status !== filterStatus) return false
+      if (!q) return true
+      return [e.title, e.type, e.classroom_name ?? '', e.academic_year_code, e.semester_name]
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    })
+  }, [events, filterType, filterStatus, query])
+
+  const listPagination = usePagination(filtered.length, 25)
+  useEffect(() => {
+    listPagination.setPage(1)
+  }, [query, filterType, filterStatus, listPagination.setPage])
+
+  const cardPagination = usePagination(cards.length, 25)
+  useEffect(() => {
+    cardPagination.setPage(1)
+  }, [cards.length, cardPagination.setPage])
+
+  function openCreateEvent() {
+    setEditingEvent(null)
+    setFormError(null)
+    setEventFormOpen(true)
+  }
+  function openEditEvent(row: EventRow) {
+    setEditingEvent(row)
+    setFormError(null)
+    setEventFormOpen(true)
+  }
+
+  async function saveEvent(payload: Record<string, unknown>) {
+    setBusy(true)
+    setFormError(null)
+    const { data, error: err } = await supabase.rpc('assessment_event_save', {
+      p_id: editingEvent?.id ?? null,
+      p_payload: payload,
+    })
+    setBusy(false)
+    if (err) {
+      setFormError(err.message)
+      return
+    }
+    setEventFormOpen(false)
+    setNotice(editingEvent ? 'Kegiatan diperbarui.' : 'Kegiatan dibuat.')
+    await loadEvents()
+    if (!editingEvent && data) setParams({ event: String(data) })
+  }
+
+  async function deleteEvent(row: EventRow) {
+    if (!window.confirm(`Hapus kegiatan "${row.title}" beserta jadwal dan pesertanya?`)) return
+    const { error: err } = await supabase.rpc('assessment_event_delete', { p_id: row.id })
+    if (err) setError(err.message)
+    else {
+      setNotice('Kegiatan dihapus.')
+      if (eventId === row.id) setParams({})
+      await loadEvents()
+    }
+  }
+
+  async function saveSubject(payload: Record<string, unknown>) {
+    setBusy(true)
+    setFormError(null)
+    const { error: err } = await supabase.rpc('assessment_subject_save', {
+      p_id: editingSubject?.id ?? null,
+      p_payload: payload,
+    })
+    setBusy(false)
+    if (err) {
+      setFormError(err.message)
+      return
+    }
+    setSubjectFormOpen(false)
+    setNotice(editingSubject ? 'Jadwal mapel diperbarui.' : 'Jadwal mapel ditambahkan.')
+    if (eventId) await loadDetail(eventId)
+    await loadEvents()
+  }
+
+  async function deleteSubject(row: SubjectRow) {
+    if (!window.confirm(`Hapus jadwal ${row.subject_name}?`)) return
+    const { error: err } = await supabase.rpc('assessment_subject_delete', { p_id: row.id })
+    if (err) setError(err.message)
+    else {
+      setNotice('Jadwal mapel dihapus.')
+      if (eventId) await loadDetail(eventId)
+      await loadEvents()
+    }
+  }
+
+  async function generateParticipants(prefix: string) {
+    if (!eventId) return
+    setBusy(true)
+    setFormError(null)
+    const { data, error: err } = await supabase.rpc('assessment_generate_participants', {
+      p_event_id: eventId,
+      p_prefix: prefix || null,
+    })
+    setBusy(false)
+    if (err) {
+      setFormError(err.message)
+      return
+    }
+    setGenerateOpen(false)
+    setNotice(`Peserta: ${(data as { inserted?: number })?.inserted ?? 0} baru ditambahkan.`)
+    await Promise.all([loadDetail(eventId), loadEvents()])
+  }
+
+  async function importNumbers(rows: { identifier: string; participant_no: string }[]) {
+    if (!eventId) return
+    setBusy(true)
+    setFormError(null)
+    const { data, error: err } = await supabase.rpc('assessment_import_participant_numbers', {
+      p_event_id: eventId,
+      p_rows: rows,
+    })
+    setBusy(false)
+    if (err) {
+      setFormError(err.message)
+      return
+    }
+    const result = data as { updated?: number; errors?: number }
+    setImportOpen(false)
+    setNotice(`Impor nomor peserta: ${result.updated ?? 0} diperbarui, ${result.errors ?? 0} gagal.`)
+    if (eventId) await loadDetail(eventId)
+  }
+
+  async function updateParticipant(id: string, patch: Record<string, unknown>) {
+    const { error: err } = await supabase
+      .from('assessment_participants')
+      .update(patch)
+      .eq('id', id)
+    if (err) {
+      setError(err.message)
+      return
+    }
+    setCards((prev) =>
+      prev.map((c) =>
+        c.participant_id === id
+          ? {
+              ...c,
+              room_id: 'room_id' in patch ? (patch.room_id as string | null) : c.room_id,
+              room_name: 'room_id' in patch
+                ? rooms.find((r) => r.id === patch.room_id)?.name ?? null
+                : c.room_name,
+              attendance_status: 'attendance_status' in patch
+                ? String(patch.attendance_status)
+                : c.attendance_status,
+            }
+          : c,
+      ),
+    )
+  }
+
+  const cardExportRows = cards.map((c, i) => [
+    i + 1,
+    c.nisd,
+    c.full_name,
+    c.classroom_name ?? '—',
+    c.learning_email ?? '—',
+    c.nisn ?? '—',
+    c.gender === 'L' ? 'L' : c.gender === 'P' ? 'P' : '—',
+    [c.birth_place, c.birth_date ? formatDate(c.birth_date) : ''].filter(Boolean).join(', ') || '—',
+    c.room_name ?? '—',
+    c.participant_no ?? '—',
+    c.religion ?? '—',
+    c.photo_path ? 'Ada' : 'Belum',
+  ])
+
+  if (eventId && currentEvent) {
+    return (
+      <div>
+        <PageHeader
+          title={currentEvent.title}
+          description={`${TYPE_LABELS[currentEvent.type]} · ${currentEvent.academic_year_code} ${
+            currentEvent.semester_name
+          }${currentEvent.classroom_name ? ` · ${currentEvent.classroom_name}` : ' · Semua kelas'}`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <button className="btn-secondary" onClick={() => setParams({})}>
+                <ArrowLeft className="h-4 w-4" /> Daftar Kegiatan
+              </button>
+              {isAdmin && (
+                <button className="btn-secondary" onClick={() => openEditEvent(currentEvent)}>
+                  <Pencil className="h-4 w-4" /> Edit Kegiatan
+                </button>
+              )}
+            </div>
+          }
+        />
+
+        <div className="mb-4 space-y-2">
+          {notice && <Alert tone="success">{notice}</Alert>}
+          {error && <Alert tone="error" title="Gagal">{error}</Alert>}
+        </div>
+
+        <div className="mb-4 grid gap-3 sm:grid-cols-3">
+          <div className="card card-pad">
+            <div className="text-xs font-semibold uppercase text-slate-500">Status</div>
+            <div className="mt-1">
+              <Badge tone={statusTone(currentEvent.status)}>{STATUS_LABELS[currentEvent.status]}</Badge>
+            </div>
+            <div className="mt-1 text-xs text-slate-400">
+              {formatDate(currentEvent.start_date)} – {formatDate(currentEvent.end_date)}
+            </div>
+          </div>
+          <div className="card card-pad">
+            <div className="text-xs font-semibold uppercase text-slate-500">Jadwal Mapel</div>
+            <div className="mt-1 text-2xl font-bold text-slate-900">{currentEvent.subject_count}</div>
+            <div className="text-xs text-slate-400">mapel dijadwalkan</div>
+          </div>
+          <div className="card card-pad">
+            <div className="text-xs font-semibold uppercase text-slate-500">Peserta</div>
+            <div className="mt-1 text-2xl font-bold text-slate-900">{currentEvent.participant_count}</div>
+            <div className="text-xs text-slate-400">{currentEvent.present_count} hadir</div>
+          </div>
+        </div>
+
+        <div className="mb-4 flex flex-wrap gap-1 border-b border-slate-200">
+          {[
+            { id: 'jadwal', label: 'Jadwal Mapel', icon: CalendarDays },
+            { id: 'peserta', label: 'Peserta', icon: Users },
+            { id: 'kartu', label: 'Kartu Peserta', icon: ClipboardList },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id as typeof tab)}
+              className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium ${
+                tab === t.id
+                  ? 'border-brand-600 text-brand-700'
+                  : 'border-transparent text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              <t.icon className="h-4 w-4" /> {t.label}
+            </button>
+          ))}
+        </div>
+
+        {detailLoading ? (
+          <div className="flex items-center gap-2 text-sm text-slate-500">
+            <Spinner /> Memuat detail kegiatan…
+          </div>
+        ) : tab === 'jadwal' ? (
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-slate-500">
+                Kunci jawaban disimpan terpisah dan tidak pernah dikirim ke siswa.
+              </p>
+              {isAdmin && (
+                <button
+                  className="btn-primary"
+                  onClick={() => {
+                    setEditingSubject(null)
+                    setFormError(null)
+                    setSubjectFormOpen(true)
+                  }}
+                >
+                  <Plus className="h-4 w-4" /> Tambah Jadwal Mapel
+                </button>
+              )}
+            </div>
+            {subjectRows.length === 0 ? (
+              <EmptyState
+                icon={<CalendarDays className="h-5 w-5" />}
+                title="Belum ada jadwal mapel"
+                description="Tambahkan mapel, tanggal, jam, jumlah soal, dan kunci jawaban."
+              />
+            ) : (
+              <div className="card overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-slate-100">
+                    <thead className="bg-slate-50">
+                      <tr>
+                        <th className="th">No</th>
+                        <th className="th">Mapel</th>
+                        <th className="th">Tingkat</th>
+                        <th className="th">Jadwal</th>
+                        <th className="th">Soal</th>
+                        <th className="th">Halaman</th>
+                        <th className="th">Skor</th>
+                        <th className="th">Esai</th>
+                        <th className="th">Kunci</th>
+                        {isAdmin && <th className="th text-right">Aksi</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {subjectRows.map((s, i) => (
+                        <tr key={s.id} className="hover:bg-slate-50/60">
+                          <td className="td text-slate-500">{i + 1}</td>
+                          <td className="td">
+                            <div className="font-medium text-slate-800">{s.subject_name}</div>
+                            <div className="font-mono text-[11px] text-slate-400">{s.subject_code}</div>
+                          </td>
+                          <td className="td">{s.grade_level ? `Kelas ${s.grade_level}` : 'Semua'}</td>
+                          <td className="td text-xs">
+                            <div>{formatDateTime(s.starts_at)}</div>
+                            <div className="text-slate-400">s/d {formatDateTime(s.ends_at)}</div>
+                          </td>
+                          <td className="td">{s.question_count}</td>
+                          <td className="td">{s.per_page}</td>
+                          <td className="td">{s.max_score}</td>
+                          <td className="td">{s.allow_essay ? <Badge tone="blue">Ya</Badge> : '—'}</td>
+                          <td className="td">
+                            {s.key_set ? <Badge tone="green">Terisi</Badge> : <Badge tone="amber">Belum</Badge>}
+                          </td>
+                          {isAdmin && (
+                            <td className="td text-right">
+                              <button
+                                className="btn-secondary !px-2 !py-1 text-xs"
+                                onClick={() => {
+                                  setEditingSubject(s)
+                                  setFormError(null)
+                                  setSubjectFormOpen(true)
+                                }}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                className="btn-secondary ml-1 !px-2 !py-1 text-xs text-red-600"
+                                onClick={() => void deleteSubject(s)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : tab === 'peserta' ? (
+          <ParticipantsTab
+            cards={cards}
+            rooms={rooms}
+            isAdmin={isAdmin}
+            onGenerate={() => {
+              setFormError(null)
+              setGenerateOpen(true)
+            }}
+            onImport={() => {
+              setFormError(null)
+              setImportOpen(true)
+            }}
+            onUpdate={updateParticipant}
+          />
+        ) : (
+          <CardsTab
+            cards={cards}
+            photoUrls={photoUrls}
+            pagination={cardPagination}
+            onExport={() => exportCards(currentEvent, cards, cardExportRows, photoUrls)}
+          />
+        )}
+
+        {eventFormOpen && (
+          <EventFormModal
+            editing={editingEvent}
+            academicYears={academicYears}
+            semesters={semesters}
+            classrooms={classrooms}
+            defaultYearId={filterYear || selectedAcademicYearId || ''}
+            defaultSemesterId={filterSemester || selectedSemesterId || ''}
+            busy={busy}
+            error={formError}
+            onClose={() => setEventFormOpen(false)}
+            onSave={saveEvent}
+          />
+        )}
+        {subjectFormOpen && eventId && (
+          <SubjectFormModal
+            eventId={eventId}
+            editing={editingSubject}
+            subjects={subjects}
+            busy={busy}
+            error={formError}
+            onClose={() => setSubjectFormOpen(false)}
+            onSave={saveSubject}
+          />
+        )}
+        {generateOpen && (
+          <GenerateModal
+            busy={busy}
+            error={formError}
+            defaultPrefix={defaultParticipantPrefix(currentEvent)}
+            onClose={() => setGenerateOpen(false)}
+            onSave={generateParticipants}
+          />
+        )}
+        {importOpen && (
+          <ImportNumbersModal
+            busy={busy}
+            error={formError}
+            onClose={() => setImportOpen(false)}
+            onSave={importNumbers}
+          />
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Kegiatan Penilaian"
+        description="Kelola PSAS, PSAT, PTS, PH, dan penilaian lain: jadwal mapel, jumlah soal, kunci jawaban, peserta, nomor peserta, ruang, dan kartu peserta."
+        actions={
+          isAdmin ? (
+            <button className="btn-primary" onClick={openCreateEvent}>
+              <Plus className="h-4 w-4" /> Buat Kegiatan
+            </button>
+          ) : undefined
+        }
+      />
+
+      <div className="mb-4 space-y-2">
+        {notice && <Alert tone="success">{notice}</Alert>}
+        {error && <Alert tone="error" title="Gagal">{error}</Alert>}
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-end gap-2">
+        <div>
+          <label className="label" htmlFor="filter-year">Tahun Pelajaran</label>
+          <select
+            id="filter-year"
+            className="input"
+            value={filterYear}
+            onChange={(e) => {
+              setFilterYear(e.target.value)
+              setFilterSemester('')
+            }}
+          >
+            <option value="">Semua TP</option>
+            {academicYears.map((y) => (
+              <option key={y.id} value={y.id}>{y.code}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="filter-semester">Semester</label>
+          <select
+            id="filter-semester"
+            className="input"
+            value={filterSemester}
+            onChange={(e) => setFilterSemester(e.target.value)}
+          >
+            <option value="">Semua</option>
+            {semesters
+              .filter((s) => !filterYear || s.academic_year_id === filterYear)
+              .map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="filter-type">Jenis</label>
+          <select
+            id="filter-type"
+            className="input"
+            value={filterType}
+            onChange={(e) => setFilterType(e.target.value)}
+          >
+            <option value="">Semua</option>
+            {Object.entries(TYPE_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>{v.split(' (')[0]}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="filter-status">Status</label>
+          <select
+            id="filter-status"
+            className="input"
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+          >
+            <option value="">Semua</option>
+            {Object.entries(STATUS_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </select>
+        </div>
+        <div className="relative min-w-[220px] flex-1">
+          <label className="label" htmlFor="filter-query">Cari</label>
+          <Search className="pointer-events-none absolute left-3 top-[34px] h-4 w-4 text-slate-400" />
+          <input
+            id="filter-query"
+            className="input pl-9"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Judul kegiatan / kelas…"
+          />
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center gap-2 text-sm text-slate-500">
+          <Spinner /> Memuat kegiatan…
+        </div>
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={<ClipboardList className="h-5 w-5" />}
+          title="Belum ada kegiatan penilaian"
+          description="Buat kegiatan PSAS/PSAT/PTS/PH lalu tambahkan jadwal mapel dan peserta."
+        />
+      ) : (
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-100">
+              <thead className="bg-slate-50">
+                <tr>
+                  <th className="th">No</th>
+                  <th className="th">Kegiatan</th>
+                  <th className="th">Jenis</th>
+                  <th className="th">Periode</th>
+                  <th className="th">Cakupan</th>
+                  <th className="th">Jadwal</th>
+                  <th className="th">Peserta</th>
+                  <th className="th">Status</th>
+                  <th className="th text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {listPagination.slice(filtered).map((e, i) => (
+                  <tr key={e.id} className="hover:bg-slate-50/60">
+                    <td className="td text-slate-500">
+                      {(listPagination.page - 1) * listPagination.pageSize + i + 1}
+                    </td>
+                    <td className="td">
+                      <button
+                        type="button"
+                        className="text-left font-medium text-brand-700 hover:underline"
+                        onClick={() => setParams({ event: e.id })}
+                      >
+                        {e.title}
+                      </button>
+                      <div className="text-[11px] text-slate-400">
+                        {formatDate(e.start_date)} – {formatDate(e.end_date)}
+                      </div>
+                    </td>
+                    <td className="td">{e.type}</td>
+                    <td className="td text-xs">{e.academic_year_code} · {e.semester_name}</td>
+                    <td className="td text-xs">{e.classroom_name ?? 'Semua kelas'}</td>
+                    <td className="td">{e.subject_count}</td>
+                    <td className="td">{e.participant_count}</td>
+                    <td className="td">
+                      <Badge tone={statusTone(e.status)}>{STATUS_LABELS[e.status]}</Badge>
+                    </td>
+                    <td className="td text-right">
+                      <button
+                        className="btn-secondary !px-2 !py-1 text-xs"
+                        onClick={() => setParams({ event: e.id })}
+                      >
+                        Kelola
+                      </button>
+                      {isAdmin && (
+                        <>
+                          <button
+                            className="btn-secondary ml-1 !px-2 !py-1 text-xs"
+                            onClick={() => openEditEvent(e)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            className="btn-secondary ml-1 !px-2 !py-1 text-xs text-red-600"
+                            onClick={() => void deleteEvent(e)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            page={listPagination.page}
+            pageSize={listPagination.pageSize}
+            total={filtered.length}
+            onPageChange={listPagination.setPage}
+            onPageSizeChange={listPagination.setPageSize}
+            itemLabel="kegiatan"
+          />
+        </div>
+      )}
+
+      {eventFormOpen && (
+        <EventFormModal
+          editing={editingEvent}
+          academicYears={academicYears}
+          semesters={semesters}
+          classrooms={classrooms}
+          defaultYearId={filterYear || selectedAcademicYearId || ''}
+          defaultSemesterId={filterSemester || selectedSemesterId || ''}
+          busy={busy}
+          error={formError}
+          onClose={() => setEventFormOpen(false)}
+          onSave={saveEvent}
+        />
+      )}
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Jadwal mapel modal                                                         */
+/* -------------------------------------------------------------------------- */
+function SubjectFormModal({
+  eventId,
+  editing,
+  subjects,
+  busy,
+  error,
+  onClose,
+  onSave,
+}: {
+  eventId: string
+  editing: SubjectRow | null
+  subjects: SubjectOption[]
+  busy: boolean
+  error: string | null
+  onClose: () => void
+  onSave: (payload: Record<string, unknown>) => Promise<void>
+}) {
+  const [form, setForm] = useState({
+    subject_id: editing?.subject_id ?? '',
+    grade_level: editing?.grade_level ? String(editing.grade_level) : '',
+    date: editing ? toLocalDate(editing.starts_at) : new Date().toISOString().slice(0, 10),
+    start_time: timeInput(editing?.starts_at ?? null) || '07:30',
+    end_time: timeInput(editing?.ends_at ?? null) || '09:30',
+    question_count: editing?.question_count ?? 40,
+    per_page: editing?.per_page ?? 10,
+    options_count: editing?.options_count ?? 4,
+    max_score: editing?.max_score ?? 100,
+    answer_key: editing?.answer_key ?? '',
+    key_mode: editing?.key_mode ?? 'delimiter',
+    allow_essay: editing?.allow_essay ?? false,
+    essay_prompt: editing?.essay_prompt ?? '',
+    survey_schema: editing?.survey_schema ? JSON.stringify(editing.survey_schema, null, 2) : '',
+    is_active: editing?.is_active ?? true,
+  })
+  const [localError, setLocalError] = useState<string | null>(null)
+
+  async function submit() {
+    setLocalError(null)
+    if (!form.subject_id) {
+      setLocalError('Mata pelajaran wajib dipilih.')
+      return
+    }
+    if (!form.date || !form.start_time || !form.end_time) {
+      setLocalError('Tanggal dan jam wajib diisi.')
+      return
+    }
+    if (form.end_time <= form.start_time) {
+      setLocalError('Jam selesai harus setelah jam mulai.')
+      return
+    }
+    let survey: unknown = null
+    if (form.survey_schema.trim()) {
+      try {
+        survey = JSON.parse(form.survey_schema)
+      } catch {
+        setLocalError('Skema survey harus JSON yang valid.')
+        return
+      }
+    }
+    await onSave({
+      event_id: eventId,
+      subject_id: form.subject_id,
+      grade_level: form.grade_level || null,
+      starts_at: localIso(form.date, form.start_time),
+      ends_at: localIso(form.date, form.end_time),
+      question_count: form.question_count,
+      per_page: form.per_page,
+      options_count: form.options_count,
+      max_score: form.max_score,
+      answer_key: form.answer_key,
+      key_mode: form.key_mode,
+      allow_essay: form.allow_essay,
+      essay_prompt: form.essay_prompt,
+      survey_schema: survey,
+      is_active: form.is_active,
+    })
+  }
+
+  return (
+    <Modal
+      title={editing ? `Edit Jadwal · ${editing.subject_name}` : 'Tambah Jadwal Mapel'}
+      description="Atur mapel, waktu, jumlah soal, dan kunci jawaban. Kunci disimpan terpisah dari data yang dibaca siswa."
+      onClose={onClose}
+      size="lg"
+    >
+      <div className="space-y-3">
+        {(localError || error) && <Alert tone="error">{localError ?? error}</Alert>}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="subject-id">Mata Pelajaran</label>
+            <select
+              id="subject-id"
+              className="input"
+              value={form.subject_id}
+              onChange={(e) => setForm({ ...form, subject_id: e.target.value })}
+            >
+              <option value="">— Pilih mapel —</option>
+              {subjects.map((s) => (
+                <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="subject-grade">Tingkat</label>
+            <select
+              id="subject-grade"
+              className="input"
+              value={form.grade_level}
+              onChange={(e) => setForm({ ...form, grade_level: e.target.value })}
+            >
+              <option value="">Semua tingkat</option>
+              <option value="7">Kelas 7</option>
+              <option value="8">Kelas 8</option>
+              <option value="9">Kelas 9</option>
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="subject-date">Tanggal</label>
+            <input
+              id="subject-date"
+              type="date"
+              className="input"
+              value={form.date}
+              onChange={(e) => setForm({ ...form, date: e.target.value })}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label" htmlFor="subject-start">Mulai</label>
+              <input
+                id="subject-start"
+                type="time"
+                className="input"
+                value={form.start_time}
+                onChange={(e) => setForm({ ...form, start_time: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="subject-end">Selesai</label>
+              <input
+                id="subject-end"
+                type="time"
+                className="input"
+                value={form.end_time}
+                onChange={(e) => setForm({ ...form, end_time: e.target.value })}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div>
+            <label className="label" htmlFor="subject-questions">Jumlah Soal</label>
+            <input
+              id="subject-questions"
+              type="number"
+              className="input"
+              value={form.question_count}
+              min={1}
+              max={200}
+              onChange={(e) => setForm({ ...form, question_count: Number(e.target.value) })}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="subject-per-page">Per Halaman</label>
+            <input
+              id="subject-per-page"
+              type="number"
+              className="input"
+              value={form.per_page}
+              min={1}
+              max={100}
+              onChange={(e) => setForm({ ...form, per_page: Number(e.target.value) })}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="subject-options">Pilihan</label>
+            <input
+              id="subject-options"
+              type="number"
+              className="input"
+              value={form.options_count}
+              min={2}
+              max={10}
+              onChange={(e) => setForm({ ...form, options_count: Number(e.target.value) })}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="subject-max">Skor Maks</label>
+            <input
+              id="subject-max"
+              type="number"
+              className="input"
+              value={form.max_score}
+              min={1}
+              onChange={(e) => setForm({ ...form, max_score: Number(e.target.value) })}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <label className="label" htmlFor="subject-key">Kunci Jawaban</label>
+            <textarea
+              id="subject-key"
+              className="input min-h-[90px] font-mono text-xs"
+              value={form.answer_key}
+              onChange={(e) => setForm({ ...form, answer_key: e.target.value })}
+              placeholder="Contoh delimiter: A,B,C,D,A,B,...&#10;Contoh string: ABC DAB CD..."
+            />
+            <p className="mt-1 text-[11px] text-slate-400">
+              Delimiter: pisahkan dengan koma/spasi/baris. String: rangkaian huruf tanpa pemisah.
+            </p>
+          </div>
+          <div>
+            <label className="label" htmlFor="subject-key-mode">Mode Kunci</label>
+            <select
+              id="subject-key-mode"
+              className="input"
+              value={form.key_mode}
+              onChange={(e) => setForm({ ...form, key_mode: e.target.value })}
+            >
+              <option value="delimiter">Delimiter</option>
+              <option value="string">String</option>
+            </select>
+            <label className="mt-3 flex items-center gap-2 text-sm text-slate-600">
+              <input
+                type="checkbox"
+                checked={form.allow_essay}
+                onChange={(e) => setForm({ ...form, allow_essay: e.target.checked })}
+              />
+              Wajib isi esai
+            </label>
+            <label className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+              <input
+                type="checkbox"
+                checked={form.is_active}
+                onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+              />
+              Jadwal aktif
+            </label>
+          </div>
+        </div>
+
+        {form.allow_essay && (
+          <div>
+            <label className="label" htmlFor="subject-essay">Pertanyaan / Instruksi Esai</label>
+            <textarea
+              id="subject-essay"
+              className="input min-h-[70px]"
+              value={form.essay_prompt}
+              onChange={(e) => setForm({ ...form, essay_prompt: e.target.value })}
+              placeholder="Tuliskan instruksi esai untuk siswa…"
+            />
+          </div>
+        )}
+
+        <div>
+          <label className="label" htmlFor="subject-survey">Skema Survey (JSON, opsional)</label>
+          <textarea
+            id="subject-survey"
+            className="input min-h-[70px] font-mono text-xs"
+            value={form.survey_schema}
+            onChange={(e) => setForm({ ...form, survey_schema: e.target.value })}
+            placeholder='{"questions":[{"id":"q1","label":"Kepuasan","type":"scale","min":1,"max":5}]}'
+          />
+        </div>
+
+        <div className="flex justify-end gap-2 pt-1">
+          <button className="btn-secondary" onClick={onClose}>Batal</button>
+          <button className="btn-primary" onClick={() => void submit()} disabled={busy}>
+            {busy ? <Spinner /> : <Plus className="h-4 w-4" />} Simpan
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Event form                                                                 */
+/* -------------------------------------------------------------------------- */
+function EventFormModal({
+  editing,
+  academicYears,
+  semesters,
+  classrooms,
+  defaultYearId,
+  defaultSemesterId,
+  busy,
+  error,
+  onClose,
+  onSave,
+}: {
+  editing: EventRow | null
+  academicYears: { id: string; code: string }[]
+  semesters: { id: string; academic_year_id: string; name: string }[]
+  classrooms: ClassroomOption[]
+  defaultYearId: string
+  defaultSemesterId: string
+  busy: boolean
+  error: string | null
+  onClose: () => void
+  onSave: (payload: Record<string, unknown>) => Promise<void>
+}) {
+  const [form, setForm] = useState({
+    type: editing?.type ?? 'PSAS',
+    scope: editing?.scope ?? 'SEKOLAH',
+    title: editing?.title ?? '',
+    description: editing?.description ?? '',
+    academic_year_id: editing?.academic_year_id ?? defaultYearId,
+    semester_id: editing?.semester_id ?? defaultSemesterId,
+    classroom_id: editing?.classroom_id ?? '',
+    start_date: dateInput(editing?.start_date ?? null),
+    end_date: dateInput(editing?.end_date ?? null),
+    status: editing?.status ?? 'draft',
+  })
+  const [localError, setLocalError] = useState<string | null>(null)
+
+  const yearSemesters = semesters.filter((s) => s.academic_year_id === form.academic_year_id)
+  const yearClassrooms = classrooms.filter((c) => c.academic_year_id === form.academic_year_id)
+
+  async function submit() {
+    setLocalError(null)
+    if (!form.title.trim()) {
+      setLocalError('Judul kegiatan wajib diisi.')
+      return
+    }
+    if (!form.academic_year_id || !form.semester_id) {
+      setLocalError('Tahun pelajaran dan semester wajib dipilih.')
+      return
+    }
+    if (form.scope === 'KELAS' && !form.classroom_id) {
+      setLocalError('Pilih kelas untuk kegiatan lingkup kelas.')
+      return
+    }
+    await onSave({
+      type: form.type,
+      scope: form.scope,
+      title: form.title.trim(),
+      description: form.description,
+      academic_year_id: form.academic_year_id,
+      semester_id: form.semester_id,
+      classroom_id: form.scope === 'KELAS' ? form.classroom_id : null,
+      start_date: form.start_date || null,
+      end_date: form.end_date || null,
+      status: form.status,
+    })
+  }
+
+  return (
+    <Modal
+      title={editing ? `Edit Kegiatan · ${editing.title}` : 'Buat Kegiatan Penilaian'}
+      description="PSAS/PSAT mencakup semua siswa; PTS/PH dapat dibatasi ke satu kelas."
+      onClose={onClose}
+      size="lg"
+    >
+      <div className="space-y-3">
+        {(localError || error) && <Alert tone="error">{localError ?? error}</Alert>}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="event-type">Jenis Kegiatan</label>
+            <select
+              id="event-type"
+              className="input"
+              value={form.type}
+              onChange={(e) => setForm({ ...form, type: e.target.value as EventType })}
+            >
+              {Object.entries(TYPE_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="event-scope">Cakupan</label>
+            <select
+              id="event-scope"
+              className="input"
+              value={form.scope}
+              onChange={(e) => setForm({ ...form, scope: e.target.value as 'SEKOLAH' | 'KELAS' })}
+            >
+              <option value="SEKOLAH">Semua siswa (PSAS/PSAT)</option>
+              <option value="KELAS">Satu kelas (PH/PTS)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className="label" htmlFor="event-title">Judul</label>
+          <input
+            id="event-title"
+            className="input"
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            placeholder="contoh: PSAS Ganjil 2026/2027"
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="event-description">Deskripsi (opsional)</label>
+          <textarea
+            id="event-description"
+            className="input min-h-[60px]"
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="event-year">Tahun Pelajaran</label>
+            <select
+              id="event-year"
+              className="input"
+              value={form.academic_year_id}
+              onChange={(e) => {
+                const nextYear = e.target.value
+                const firstSem = semesters.find((s) => s.academic_year_id === nextYear)
+                setForm({
+                  ...form,
+                  academic_year_id: nextYear,
+                  semester_id: firstSem?.id ?? '',
+                  classroom_id: '',
+                })
+              }}
+            >
+              <option value="">— Pilih TP —</option>
+              {academicYears.map((y) => (
+                <option key={y.id} value={y.id}>{y.code}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="event-semester">Semester</label>
+            <select
+              id="event-semester"
+              className="input"
+              value={form.semester_id}
+              onChange={(e) => setForm({ ...form, semester_id: e.target.value })}
+            >
+              <option value="">— Pilih semester —</option>
+              {yearSemesters.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {form.scope === 'KELAS' && (
+          <div>
+            <label className="label" htmlFor="event-classroom">Kelas</label>
+            <select
+              id="event-classroom"
+              className="input"
+              value={form.classroom_id}
+              onChange={(e) => setForm({ ...form, classroom_id: e.target.value })}
+            >
+              <option value="">— Pilih kelas —</option>
+              {yearClassrooms.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label className="label" htmlFor="event-start">Tanggal Mulai</label>
+            <input
+              id="event-start"
+              type="date"
+              className="input"
+              value={form.start_date}
+              onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="event-end">Tanggal Selesai</label>
+            <input
+              id="event-end"
+              type="date"
+              className="input"
+              value={form.end_date}
+              onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="event-status">Status</label>
+            <select
+              id="event-status"
+              className="input"
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value as EventStatus })}
+            >
+              <option value="draft">Draf</option>
+              <option value="active">Aktif</option>
+              <option value="closed">Ditutup</option>
+            </select>
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button className="btn-secondary" onClick={onClose}>Batal</button>
+          <button className="btn-primary" onClick={() => void submit()} disabled={busy}>
+            {busy ? <Spinner /> : <Plus className="h-4 w-4" />} Simpan
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Peserta                                                                    */
+/* -------------------------------------------------------------------------- */
+function ParticipantsTab({
+  cards,
+  rooms,
+  isAdmin,
+  onGenerate,
+  onImport,
+  onUpdate,
+}: {
+  cards: CardRow[]
+  rooms: RoomOption[]
+  isAdmin: boolean
+  onGenerate: () => void
+  onImport: () => void
+  onUpdate: (id: string, patch: Record<string, unknown>) => Promise<void>
+}) {
+  const pagination = usePagination(cards.length, 25)
+  const [query, setQuery] = useState('')
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return cards
+    return cards.filter((c) =>
+      [c.full_name, c.nisd, c.nisn ?? '', c.participant_no ?? '', c.classroom_name ?? '']
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    )
+  }, [cards, query])
+  useEffect(() => {
+    pagination.setPage(1)
+  }, [query, pagination.setPage])
+
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div className="relative max-w-sm flex-1">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <input
+            className="input pl-9"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Cari nama / NIPD / no peserta…"
+          />
+        </div>
+        {isAdmin && (
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-secondary" onClick={onGenerate}>
+              <UserPlus className="h-4 w-4" /> Generate Peserta
+            </button>
+            <button className="btn-secondary" onClick={onImport}>
+              <Upload className="h-4 w-4" /> Impor No. Peserta
+            </button>
+          </div>
+        )}
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<Users className="h-5 w-5" />}
+          title="Belum ada peserta"
+          description="Gunakan Generate Peserta untuk mengisi semua siswa (PSAS/PSAT) atau siswa kelas terkait."
+        />
+      ) : (
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-100">
+              <thead className="bg-slate-50">
+                <tr>
+                  <th className="th">No</th>
+                  <th className="th">Nama</th>
+                  <th className="th">Kelas</th>
+                  <th className="th">No. Peserta</th>
+                  <th className="th">Ruang</th>
+                  <th className="th">Kehadiran</th>
+                  <th className="th">No. Kursi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {pagination.slice(filtered).map((c, i) => (
+                  <tr key={c.participant_id} className="hover:bg-slate-50/60">
+                    <td className="td text-slate-500">
+                      {(pagination.page - 1) * pagination.pageSize + i + 1}
+                    </td>
+                    <td className="td">
+                      <div className="font-medium text-slate-800">{c.full_name}</div>
+                      <div className="font-mono text-[11px] text-slate-400">
+                        {c.nisd}{c.nisn ? ` · ${c.nisn}` : ''}
+                      </div>
+                    </td>
+                    <td className="td">{c.classroom_name ?? '—'}</td>
+                    <td className="td font-mono text-xs">{c.participant_no ?? '—'}</td>
+                    <td className="td">
+                      <select
+                        className="input !py-1 text-xs"
+                        value={c.room_id ?? ''}
+                        onChange={(e) => void onUpdate(c.participant_id, { room_id: e.target.value || null })}
+                        disabled={!isAdmin}
+                      >
+                        <option value="">— Tanpa ruang —</option>
+                        {rooms.map((r) => (
+                          <option key={r.id} value={r.id}>{r.name}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="td">
+                      <select
+                        className="input !py-1 text-xs"
+                        value={c.attendance_status}
+                        onChange={(e) =>
+                          void onUpdate(c.participant_id, { attendance_status: e.target.value })
+                        }
+                        disabled={!isAdmin}
+                      >
+                        <option value="belum">Belum</option>
+                        <option value="hadir">Hadir</option>
+                        <option value="sakit">Sakit</option>
+                        <option value="izin">Izin</option>
+                        <option value="alfa">Alfa</option>
+                      </select>
+                    </td>
+                    <td className="td">
+                      <input
+                        className="input !py-1 text-xs"
+                        defaultValue={c.seat_no ?? ''}
+                        disabled={!isAdmin}
+                        onBlur={(e) => {
+                          if ((e.target.value || '') !== (c.seat_no ?? '')) {
+                            void onUpdate(c.participant_id, { seat_no: e.target.value || null })
+                          }
+                        }}
+                        placeholder="—"
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            total={filtered.length}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+            itemLabel="peserta"
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Kartu peserta                                                              */
+/* -------------------------------------------------------------------------- */
+function CardsTab({
+  cards,
+  photoUrls,
+  pagination,
+  onExport,
+}: {
+  cards: CardRow[]
+  photoUrls: Record<string, string>
+  pagination: ReturnType<typeof usePagination>
+  onExport: () => void
+}) {
+  if (cards.length === 0) {
+    return (
+      <EmptyState
+        icon={<ClipboardList className="h-5 w-5" />}
+        title="Kartu peserta belum tersedia"
+        description="Generate peserta terlebih dahulu."
+      />
+    )
+  }
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-500">
+          Kartu digital memuat identitas, rombel, email belajar, TTL, ruang, nomor peserta, agama, dan foto.
+        </p>
+        <button className="btn-secondary" onClick={onExport}>
+          <Printer className="h-4 w-4" /> Cetak Kartu
+        </button>
+      </div>
+      <div className="card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-100">
+            <thead className="bg-slate-50">
+              <tr>
+                <th className="th">No</th>
+                <th className="th">Foto</th>
+                <th className="th">NIPD</th>
+                <th className="th">Nama</th>
+                <th className="th">Rombel</th>
+                <th className="th">Email Belajar</th>
+                <th className="th">NISN</th>
+                <th className="th">L/P</th>
+                <th className="th">TTL</th>
+                <th className="th">Ruang</th>
+                <th className="th">No. Peserta</th>
+                <th className="th">Agama</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {pagination.slice(cards).map((c, i) => (
+                <tr key={c.participant_id} className="hover:bg-slate-50/60">
+                  <td className="td text-slate-500">
+                    {(pagination.page - 1) * pagination.pageSize + i + 1}
+                  </td>
+                  <td className="td">
+                    {c.photo_path && photoUrls[c.photo_path] ? (
+                      <img
+                        src={photoUrls[c.photo_path]}
+                        alt={`Foto ${c.full_name}`}
+                        className="h-10 w-8 rounded object-cover"
+                      />
+                    ) : (
+                      <span className="text-xs text-slate-400">—</span>
+                    )}
+                  </td>
+                  <td className="td font-mono text-xs">{c.nisd}</td>
+                  <td className="td font-medium text-slate-800">{c.full_name}</td>
+                  <td className="td">{c.classroom_name ?? '—'}</td>
+                  <td className="td text-xs">{c.learning_email ?? '—'}</td>
+                  <td className="td font-mono text-xs">{c.nisn ?? '—'}</td>
+                  <td className="td">{c.gender === 'L' ? 'L' : c.gender === 'P' ? 'P' : '—'}</td>
+                  <td className="td text-xs">
+                    {[c.birth_place, c.birth_date ? formatDate(c.birth_date) : '']
+                      .filter(Boolean)
+                      .join(', ') || '—'}
+                  </td>
+                  <td className="td">{c.room_name ?? '—'}</td>
+                  <td className="td font-mono text-xs">{c.participant_no ?? '—'}</td>
+                  <td className="td">{c.religion ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Pagination
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          total={cards.length}
+          onPageChange={pagination.setPage}
+          onPageSizeChange={pagination.setPageSize}
+          itemLabel="peserta"
+        />
+      </div>
+    </div>
+  )
+}
+
+function GenerateModal({
+  busy,
+  error,
+  defaultPrefix,
+  onClose,
+  onSave,
+}: {
+  busy: boolean
+  error: string | null
+  defaultPrefix: string
+  onClose: () => void
+  onSave: (prefix: string) => Promise<void>
+}) {
+  const [prefix, setPrefix] = useState(defaultPrefix)
+  return (
+    <Modal
+      title="Generate Peserta"
+      description="Sistem menambahkan siswa yang belum terdaftar. Nomor peserta berurutan; ruang diambil dari ruang rombel bila ada."
+      onClose={onClose}
+      size="md"
+    >
+      <div className="space-y-3">
+        {error && <Alert tone="error">{error}</Alert>}
+        <div>
+          <label className="label" htmlFor="gen-prefix">Prefix No. Peserta</label>
+          <input
+            id="gen-prefix"
+            className="input"
+            value={prefix}
+            onChange={(e) => setPrefix(e.target.value)}
+            placeholder="PSAS-2627"
+          />
+          <p className="mt-1 text-[11px] text-slate-400">
+            Hasil: {prefix || 'PSAS-2627'}-0001, {prefix || 'PSAS-2627'}-0002, dst.
+          </p>
+        </div>
+        <div className="flex justify-end gap-2">
+          <button className="btn-secondary" onClick={onClose}>Batal</button>
+          <button className="btn-primary" onClick={() => void onSave(prefix)} disabled={busy}>
+            {busy ? <Spinner /> : <UserPlus className="h-4 w-4" />} Generate
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+function ImportNumbersModal({
+  busy,
+  error,
+  onClose,
+  onSave,
+}: {
+  busy: boolean
+  error: string | null
+  onClose: () => void
+  onSave: (rows: { identifier: string; participant_no: string }[]) => Promise<void>
+}) {
+  const [text, setText] = useState('')
+  const [localError, setLocalError] = useState<string | null>(null)
+
+  function parseRows() {
+    return text
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const parts = line.split(/[;,\t]/).map((p) => p.trim())
+        return { identifier: parts[0] ?? '', participant_no: parts[1] ?? '' }
+      })
+      .filter((r) => r.identifier && r.participant_no)
+  }
+
+  async function submit() {
+    const rows = parseRows()
+    if (rows.length === 0) {
+      setLocalError('Isi minimal satu baris: NIPD/NISN,NO_PESERTA')
+      return
+    }
+    setLocalError(null)
+    await onSave(rows)
+  }
+
+  return (
+    <Modal
+      title="Impor No. Peserta"
+      description="Satu baris per siswa: NIPD/NISN lalu nomor peserta, dipisah koma, titik koma, atau tab."
+      onClose={onClose}
+      size="md"
+    >
+      <div className="space-y-3">
+        {(localError || error) && <Alert tone="error">{localError ?? error}</Alert>}
+        <textarea
+          className="input min-h-[180px] font-mono text-xs"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={'2400000001,PSAS-2627-0001\n2400000002,PSAS-2627-0002'}
+        />
+        <div className="flex justify-end gap-2">
+          <button className="btn-secondary" onClick={onClose}>Batal</button>
+          <button className="btn-primary" onClick={() => void submit()} disabled={busy}>
+            {busy ? <Spinner /> : <Upload className="h-4 w-4" />} Impor
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Export kartu                                                               */
+/* -------------------------------------------------------------------------- */
+function exportCards(
+  event: EventRow,
+  cards: CardRow[],
+  rows: (string | number)[][],
+  photoUrls: Record<string, string>,
+) {
+  const columns = [
+    'No', 'NIPD', 'NAMA', 'Rombel', 'Email Belajar', 'NISN', 'L/P', 'TTL',
+    'Ruang', 'No-Peserta', 'Agama', 'Photo',
+  ]
+  const title = `Kartu Peserta ${event.title}`
+  const subtitle = `${event.type} · ${event.academic_year_code} ${event.semester_name}`
+  const win = window.open('', '_blank', 'width=1200,height=800')
+  if (!win) {
+    window.alert('Popup diblokir. Izinkan popup untuk mencetak/menyimpan PDF.')
+    return
+  }
+  const head = columns.map((c) => `<th>${c}</th>`).join('')
+  const body = rows
+    .map((row, i) => {
+      const card = cards[i]
+      const photoUrl = card?.photo_path ? photoUrls[card.photo_path] : null
+      return `<tr>${row
+        .map((c, j) => {
+          if (j === 0) return `<td class="no">${String(c)}</td>`
+          if (j === 11 && photoUrl) {
+            return `<td class="photo"><img src="${String(photoUrl).replace(/"/g, '&quot;')}" alt="Foto" /></td>`
+          }
+          return `<td>${String(c)}</td>`
+        })
+        .join('')}</tr>`
+    })
+    .join('')
+  win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8">
+    <title>${title}</title>
+    <style>
+      *{box-sizing:border-box} body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;padding:24px}
+      h1{font-size:18px;margin:0 0 4px} p{margin:0 0 14px;color:#64748b;font-size:12px}
+      table{border-collapse:collapse;width:100%;font-size:11px}
+      th,td{border:1px solid #cbd5e1;padding:5px 6px;text-align:left;vertical-align:top}
+      th{background:#e2e8f0;font-weight:600}
+      tr:nth-child(even) td{background:#f8fafc}
+      td.no{text-align:right;color:#64748b;width:38px}
+      td.photo{width:52px;text-align:center}
+      td.photo img{width:36px;height:46px;object-fit:cover;border-radius:3px}
+      @media print{body{padding:0} h1{font-size:16px} table{font-size:10px}}
+    </style></head><body>
+    <h1>${title}</h1>
+    <p>${subtitle} · Dicetak ${new Date().toLocaleString('id-ID')}</p>
+    <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
+    <script>window.onload=function(){setTimeout(function(){window.print()},200)}</script>
+    </body></html>`)
+  win.document.close()
+}

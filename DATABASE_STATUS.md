@@ -11,11 +11,11 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **23 file** (`supabase/migrations/20261201090000` … `20261202150000`) |
-| Tabel `public` | **23** |
-| Fungsi `public` | **64** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence) |
-| RLS aktif | **23 / 23 tabel** |
-| Policy RLS | **45** |
+| Migrasi | **24 file** (`supabase/migrations/20261201090000` … `20261202160000`) |
+| Tabel `public` | **29** |
+| Fungsi `public` | **76** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
+| RLS aktif | **29 / 29 tabel** |
+| Policy RLS | **56** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
 | Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
 | Uji E2E | **120 lulus, 0 gagal** (`node scripts/test-e2e.mjs`) |
@@ -50,6 +50,7 @@
 | `20261202130000_rooms_photos_presence.sql` | **Fase A**: `rooms`, `classrooms.room_id`, `student_photos`, bucket privat `student-photos` + policy Storage, `user_presence`, `user_login_events`, helper cohort/walas/presence, RPC foto & monitoring |
 | `20261202140000_fix_presence_login.sql` | Event login tidak lagi menimpa `current_path/current_label` (heartbeat yang mengisi) |
 | `20261202150000_fix_academic_year_dates.sql` | Koreksi tanggal 2026/2027 ke `2026-07-01`–`2027-06-30`; semester 20261/20262; cohort foto benar |
+| `20261202160000_assessment_core.sql` | **LJO Fase B**: `assessment_events`, `assessment_subjects`, `assessment_answer_keys`, `assessment_participants`, `assessment_answers`, `assessment_makeups` + RLS/RPC |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -178,6 +179,44 @@ Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `c
 - `bigserial` PK; `school_id`, `user_id`, `event` (`login`/`logout`), `user_agent`, `created_at`.
 - Index `(user_id, created_at desc)`; RLS mengikuti `can_view_presence`.
 
+### 3.21 `assessment_events`
+- Payung kegiatan: `type` (`PSAS/PSAT/PTS/PH/LAINNYA`), `scope` (`SEKOLAH/KELAS`),
+  `academic_year_id`, `semester_id`, `classroom_id` (wajib untuk `KELAS`), `title`,
+  tanggal, `status` (`draft/active/closed`), `created_by`.
+- Unique `(school_id, academic_year_id, semester_id, type, title)`.
+- RLS: baca staf/peserta/guru terkait; tulis Admin/Operator (`is_admin()`).
+
+### 3.22 `assessment_subjects`
+- Jadwal mapel: `event_id`, `subject_id`, `grade_level` (null = semua tingkat),
+  `starts_at/ends_at`, `question_count` (default 40), `per_page` (default 10),
+  `options_count` (default 4), `max_score`, `allow_essay`, `essay_prompt`,
+  `survey_schema`, `is_active`.
+- Unique `(event_id, subject_id, grade_level)` dengan `NULLS NOT DISTINCT`.
+- RLS: baca peserta/guru/staf terkait; tulis Admin.
+
+### 3.23 `assessment_answer_keys`
+- PK `assessment_subject_id`; `key_mode` (`delimiter/string`), `answer_key`.
+- **Admin-only**: siswa/guru tidak memiliki policy baca. Fungsi `assessment_subjects_list`
+  hanya mengembalikan `answer_key` bila `is_admin()`.
+
+### 3.24 `assessment_participants`
+- `event_id`, `student_id`, `participant_no`, `room_id`, `seat_no`,
+  `attendance_status` (`belum/hadir/sakit/izin/alfa`), `is_active`, `notes`.
+- Unique `(event_id, student_id)` dan `(event_id, participant_no)`.
+- RLS: baca staf/siswa sendiri/guru terkait; tulis Admin atau Walas siswa.
+
+### 3.25 `assessment_answers`
+- `event_id`, `assessment_subject_id`, `student_id`, `answers jsonb`, `essay_answer`,
+  `survey_answers`, `correct_count`, `score`, `status` (`draft/submitted/graded`),
+  `started_at`, `submitted_at`, `graded_by/at`.
+- Unique `(assessment_subject_id, student_id)`; dipakai Fase C.
+- RLS: baca staf/siswa sendiri/guru terkait; tulis Admin (Fase C memakai RPC).
+
+### 3.26 `assessment_makeups`
+- `assessment_subject_id`, `student_id`, `allowed_until`, `reason`, `approved_by`.
+- Unique `(assessment_subject_id, student_id)`; membuka akses susulan.
+- RLS: baca staf/siswa sendiri/guru terkait; tulis Admin/Walas.
+
 ---
 
 ## 4. Index Penting
@@ -213,6 +252,10 @@ Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `c
 | rooms | baca/tulis | baca/tulis | baca | baca | baca |
 | student_photos | baca/tulis | baca/tulis | baca | baca (walas tulis) | diri sendiri |
 | user_presence, user_login_events | baca | baca | baca | diri/guru terkait | diri sendiri |
+| assessment_events/subjects | baca/tulis | baca/tulis | baca | baca terkait | baca peserta |
+| assessment_answer_keys | baca/tulis | baca/tulis | tidak | tidak | tidak |
+| assessment_participants | baca/tulis | baca/tulis | baca | baca terkait | diri sendiri |
+| assessment_answers/makeups | baca/tulis | baca/tulis | baca | baca terkait | diri sendiri |
 
 Semua policy memakai `current_school_id()` sehingga isolasi antar sekolah berlaku di lapisan database, bukan hanya UI.
 
@@ -240,6 +283,10 @@ Semua policy memakai `current_school_id()` sehingga isolasi antar sekolah berlak
 | `student_id_from_photo_path()`, `can_manage_student_photo_path()`, `can_view_student_photo_path()` | definer | otorisasi Storage berdasarkan nama file |
 | `student_photo_context()`, `save_student_photo()`, `delete_student_photo()` | definer | konteks & CRUD metadata foto (validasi 1 MB, JPG/JPEG/PNG) |
 | `can_view_presence()`, `touch_presence()`, `log_auth_event()`, `monitoring_presence()` | definer | heartbeat, riwayat login, daftar monitoring terfilter per peran |
+| `is_assessment_participant()`, `teaches_assessment_event()`, `can_view_assessment_event()` | definer | batas akses kegiatan LJO |
+| `assessment_event_save/delete/overview()` | definer | CRUD kegiatan + ringkasan jadwal/peserta |
+| `assessment_subject_save/delete/list()` | definer | CRUD jadwal mapel + kunci (kunci hanya admin) |
+| `assessment_generate_participants()`, `assessment_import_participant_numbers()`, `assessment_participant_cards()` | definer | peserta, nomor peserta, kartu peserta |
 
 ---
 
@@ -302,25 +349,27 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 |---|---|
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
-| Skema `public` | ✅ Ada — 23 tabel terverifikasi |
-| Migrasi diterapkan | **23 dari 23** via `supabase db push` |
-| Tabel online | 23 (terverifikasi) |
-| Policy RLS online | 45 (terverifikasi) |
-| Fungsi `public` online | 64 (termasuk email belajar, ekskul, validasi, ruang/foto/presence) |
+| Skema `public` | ✅ Ada — 23 tabel saat ini; 29 setelah migrasi 0024 |
+| Migrasi diterapkan | **23 dari 24** via `supabase db push` (migrasi 0024 menyusul) |
+| Tabel online | 23 saat ini; 29 setelah migrasi 0024 |
+| Policy RLS online | 45 saat ini; 56 setelah migrasi 0024 |
+| Fungsi `public` online | 64 saat ini; 76 setelah migrasi 0024 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (23 tabel, 45 policy RLS, 64 fungsi
-`public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
+**Kesimpulan:** database online saat ini memiliki 23 tabel, 45 policy RLS, dan 64 fungsi
+`public`; migrasi LJO Fase B (0024) menambah 6 tabel, 11 policy, dan 12 fungsi sehingga
+menjadi **29 tabel, 56 policy, 76 fungsi**. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar, ekskul, serta Fase A (ruang/foto/presence)
 diterapkan tanpa menghapus data akademik.
 
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online:
+-- Hasil query langsung ke proyek online sebelum migrasi 0024:
 -- 23 tabel public
 -- 45 policy RLS
 -- 64 fungsi public
+-- Setelah 0024: 29 tabel, 56 policy, 76 fungsi.
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -401,3 +450,19 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Staging | Migrasi diterapkan; bucket ada; ruang 0 (menunggu data nyata); foto 0; presence 0 sebelum dipakai |
 | Uji | E2E bagian 9; total **120 PASS / 0 FAIL**; typecheck/build lulus |
 | Catatan koreksi | `2026/2027` sempat `2027-07-01` sehingga cohort menjadi `2728`; sudah dikoreksi ke `2026-07-01`–`2027-06-30` |
+
+---
+
+## 15. LJO Fase B — Kegiatan Penilaian (2026-12-02)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261202160000_assessment_core.sql` |
+| Tabel baru | `assessment_events`, `assessment_subjects`, `assessment_answer_keys`, `assessment_participants`, `assessment_answers`, `assessment_makeups` |
+| Kunci jawaban | Tabel terpisah `assessment_answer_keys`, **admin-only**; `assessment_subjects_list` menyembunyikan kunci untuk non-admin |
+| Peserta | `assessment_generate_participants` (semua siswa / satu kelas), nomor `PREFIX-0001`, ruang default dari ruang rombel |
+| Impor nomor | `assessment_import_participant_numbers` berdasarkan NIPD/NISN |
+| Kartu | `assessment_participant_cards` mengembalikan identitas, rombel, email belajar, TTL, ruang, no peserta, agama, path foto |
+| UI | `/akademik/penilaian` — daftar kegiatan, jadwal mapel, peserta, kartu peserta; modal create/edit/delete |
+| Staging | Migrasi 0024 belum diterapkan saat dokumen ini ditulis; akan diterapkan bersama deploy Fase B |
+| Uji | E2E bagian 10; total **132 PASS / 0 FAIL**; smoke test browser (buat kegiatan → jadwal → generate 6 peserta → kartu) |

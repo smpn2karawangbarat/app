@@ -4,6 +4,43 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.8.0] - 2026-12-02 - LJO Fase B: Kegiatan Penilaian & Peserta
+
+### Ditambahkan
+- **Kegiatan Penilaian** (`/akademik/penilaian`, Admin/Operator):
+  - Tabel `assessment_events` (PSAS/PSAT/PTS/PH/LAINNYA, cakupan sekolah/kelas).
+  - Tabel `assessment_subjects` (jadwal mapel, jumlah soal, halaman, skor, esai, survey).
+  - Tabel `assessment_answer_keys` terpisah dan **admin-only** agar kunci tidak terbaca
+    siswa/guru sebelum submit.
+  - Tabel `assessment_participants` (nomor peserta, ruang, kursi, kehadiran).
+  - Tabel `assessment_answers` + `assessment_makeups` disiapkan untuk Fase C.
+- **Alur admin**:
+  - Buat/edit/hapus kegiatan, atur periode, kelas, tanggal, dan status.
+  - Tambah/edit/hapus jadwal mapel: mapel, tingkat, tanggal/jam, jumlah soal per halaman,
+    pilihan A–D, skor maks, kunci (delimiter/string), esai, skema survey.
+  - Generate peserta otomatis (semua siswa atau satu kelas) + nomor peserta berurutan
+    (mis. `PSAS-2627-0001`), ruang default dari ruang rombel.
+  - Impor nomor peserta berdasarkan NIPD/NISN.
+  - Atur ruang/kursi/kehadiran peserta langsung dari tabel.
+  - **Kartu Peserta**: No, NIPD, Nama, Rombel, Email Belajar, NISN, L/P, TTL, Ruang,
+    No-Peserta, Agama, Photo; tampil foto via signed URL dan cetak.
+- **RLS & keamanan**:
+  - Admin/Operator menulis; Kepala Sekolah membaca; siswa hanya peserta dirinya.
+  - Guru/Walas dapat membaca kegiatan/peserta sesuai kelas/mapel yang menjadi tugasnya.
+  - Kunci jawaban dipisah di tabel admin-only; siswa terverifikasi tidak dapat membacanya.
+
+### Diuji
+- `npm run typecheck` dan `npm run build`: LULUS.
+- `node scripts/test-e2e.mjs`: **132 PASS / 0 FAIL** (bagian 10: event, jadwal, kunci,
+  generate peserta, kartu, isolasi siswa, impor nomor, hapus).
+- Migrasi total: **24**; tabel **29**; policy public **56**; fungsi public **76**.
+- Smoke test browser: buat kegiatan, tambah jadwal, generate 6 peserta, buka kartu peserta.
+
+### Catatan
+- Fase C (lembar jawaban siswa, submit, skor, read-only, esai/survey, susulan) belum.
+- Fase D (hasil Guru/Walas, PH/PTS oleh guru) belum.
+- Data ruang staging masih kosong; nomor peserta hasil generate memakai prefix `PSAS-2627`.
+
 ## [0.7.0] - 2026-12-02 - Fase A: Ruang, Foto Profil, Monitoring Pengguna
 
 ### Ditambahkan

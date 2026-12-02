@@ -298,7 +298,8 @@ Keputusan sementara untuk esai:
 - Penilaian esai **manual oleh guru**. Rencana pendukung:
   - guru dapat mengunduh jawaban esai (Excel) untuk dinilai;
   - guru dapat mengimpor nilai esai kembali ke sistem;
-  - opsi penilaian otomatis AI memakai API key sekolah (belum diputuskan/biaya belum jelas).
+  - opsi penilaian otomatis AI memakai API key sekolah (belum diputuskan/biaya belum jelas);
+    API key tidak boleh ditaruh di frontend—harus lewat Edge Function/secret server.
 - Nilai pilihan ganda tetap otomatis; nilai esai belum dijumlahkan ke skor akhir sampai
   alur penilaian esai disetujui.
 - Survey disimpan sebagai jawaban tambahan; belum dinilai.

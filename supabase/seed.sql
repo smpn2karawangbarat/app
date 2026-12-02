@@ -53,6 +53,17 @@ values
   ('55555555-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111','401100000','Ilmu Pengetahuan Alam (IPA)')
 on conflict (school_id, code) do nothing;
 
+-- Mapel Pendidikan Agama (agama menentukan siapa yang boleh mengerjakan).
+insert into public.subjects (id, school_id, code, name, religion)
+values
+  ('55555555-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111','100011070','Pendidikan Agama Islam dan Budi Pekerti','Islam'),
+  ('55555555-0000-0000-0000-000000000005','11111111-1111-1111-1111-111111111111','100021070','Pendidikan Agama Kristen dan Budi Pekerti','Kristen'),
+  ('55555555-0000-0000-0000-000000000006','11111111-1111-1111-1111-111111111111','100031070','Pendidikan Agama Katolik dan Budi Pekerti','Katolik'),
+  ('55555555-0000-0000-0000-000000000007','11111111-1111-1111-1111-111111111111','100041070','Pendidikan Agama Hindu dan Budi Pekerti','Hindu'),
+  ('55555555-0000-0000-0000-000000000008','11111111-1111-1111-1111-111111111111','100051070','Pendidikan Agama Buddha dan Budi Pekerti','Buddha'),
+  ('55555555-0000-0000-0000-000000000009','11111111-1111-1111-1111-111111111111','100061070','Pendidikan Agama Khonghucu dan Budi Pekerti','Konghucu')
+on conflict (school_id, code) do nothing;
+
 -- ------------------------------ Guru ---------------------------------------
 insert into public.teachers (id, school_id, full_name, normalized_name, gender, nuptk, nip, employment_type, needs_review)
 values

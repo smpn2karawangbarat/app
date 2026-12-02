@@ -4,6 +4,31 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.17.0] - 2026-12-02 - Mapel Agama Sesuai Agama Peserta
+
+### Ditambahkan
+- Kolom **`subjects.religion`** untuk menandai mapel Pendidikan Agama.
+- Fungsi **`normalize_religion`** dan **`subject_applies_to_student`**.
+- Mapel PA non-Muslim otomatis tersedia: **Kristen, Katolik, Hindu, Buddha,
+  Khonghucu** (kode Dapodik resmi), di samping PAIDBP.
+- Badge agama pada tab **Jadwal Mapel** dan **Hasil Penilaian**.
+- Petunjuk di form jadwal: mapel agama hanya untuk siswa dengan agama tersebut.
+- Dokumen desain & prosedur: `docs/AGAMA-MAPEL-PSAS.md`.
+
+### Diubah
+- **LJO siswa** hanya menampilkan mapel sesuai agama (`ljo_student_overview`).
+- **Buka kertas, simpan draf, dan submit** menolak mapel agama lain
+  (`MAPEL_AGAMA_TIDAK_SESUAI`).
+- **Hasil Penilaian** menyaring siswa yang tidak berhak atas mapel agama.
+- Peserta didik non-Muslim tidak lagi melihat/mengerjakan **PAIDBP**; Admin cukup
+  menambahkan mapel agama yang sesuai ke kegiatan PSAS/PSAT.
+
+### Diuji
+- E2E: **184 PASS / 0 FAIL** (termasuk skenario siswa Kristen ditolak di mapel
+  Islam, hanya melihat mapel Kristen, dan hasil terfilter per agama).
+- Migrasi **32**; tabel **31**; policy **58**; fungsi public **93**.
+- `typecheck`/`build` lulus.
+
 ## [0.16.0] - 2026-12-02 - Desain Ulang Halaman Login
 
 ### Diubah

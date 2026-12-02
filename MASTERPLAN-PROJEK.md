@@ -176,6 +176,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-29 | LJO Fase C: Lembar Jawaban siswa | DONE | `/ljo`: 40 soal/4 halaman, draf, review, submit sekali, skor, read-only, rekap, kartu, esai/survey, susulan; E2E 148 PASS |
 | B-30 | LJO Fase D: Hasil Guru/Walas + PH/PTS guru | DONE | Tab **Hasil Penilaian** di `/akademik/penilaian`; RPC `assessment_results_rows`; filter mapel/kelas; export; guru buat PTS/PH kelasnya; E2E 160 PASS |
 | B-31 | Analisis Butir Soal + reset jawaban | DONE | Tab **Analisis Soal**; P/D/validitas/KR-20/pengecoh; snapshot `assessment_analysis_runs` & `assessment_item_stats`; reset via `ljo_reset_answer`; E2E 173 PASS |
+| B-32 | Mapel agama sesuai agama peserta | DONE | `subjects.religion`; `subject_applies_to_student`; PAIDBP hanya Muslim; LJO & hasil terfilter; Admin menambah PA non-Muslim; E2E 184 PASS |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
 
@@ -357,6 +358,22 @@ Ringkasan:
 - **Reset jawaban** di tab Hasil: ikon hapus + peringatan; RPC `ljo_reset_answer`.
 - Rencana lanjutan: integrasi statistik butir ke **Bank Soal**.
 
+#### 4.5.12 Mapel Pendidikan Agama Sesuai Agama Peserta (DONE)
+
+Dokumen lengkap: `docs/AGAMA-MAPEL-PSAS.md`.
+
+- Kolom `subjects.religion`; `null` = mapel umum.
+- Fungsi `normalize_religion` (Islam/Kristen/Katolik/Buddha/Hindu/Khonghucu) dan
+  `subject_applies_to_student`.
+- Mapel PA non-Muslim otomatis tersedia (kode Dapodik resmi).
+- **PAIDBP** hanya muncul untuk siswa Muslim.
+- LJO (`overview`, `get_paper`, `save_answers`, `submit`) menolak mapel agama lain.
+- **Hasil Penilaian** menyaring siswa per agama.
+- Admin menambahkan mapel agama yang sesuai ke kegiatan PSAS/PSAT; siswa agama
+  lain tidak melihatnya.
+- UI: badge agama di Jadwal Mapel & Hasil, petunjuk di form jadwal.
+- E2E: **184 PASS / 0 FAIL**.
+
 ### 4.6 Backlog Pembina Ekstrakurikuler (rencana, belum dikerjakan)
 
 Fondasi data ekskul + pembina + anggota sudah selesai. Fitur berikut dicatat untuk tahap
@@ -422,6 +439,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-02 | (uncommitted) | Impor Ruang, ruang/no meja/kursi otomatis, impor peserta lengkap | E2E **165 PASS / 0 FAIL**; Uji Coba LJO 1 `Meja-1/Meja-2`; 30 migrasi/89 fungsi | DONE |
 | 2026-12-02 | (uncommitted) | Hasil jadi tab, filter/sort Peserta & Kartu, foto preview, cetak 12 kartu/A4, export tiap tab | typecheck/build LULUS; E2E 165 PASS; rencana logo/kop/TTD dicatat | DONE |
 | 2026-12-02 | (uncommitted) | B-31: Analisis Butir Soal (P/D/validitas/KR-20/pengecoh) + reset jawaban | E2E **173 PASS / 0 FAIL**; riset `docs/ANALISIS-SOAL.md`; 31 migrasi/91 fungsi | DONE |
+| 2026-12-02 | (uncommitted) | B-32: Mapel agama sesuai agama peserta | E2E **184 PASS / 0 FAIL**; `docs/AGAMA-MAPEL-PSAS.md`; 32 migrasi/93 fungsi | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

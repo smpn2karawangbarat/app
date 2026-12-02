@@ -11,11 +11,13 @@ interface SubjectRow {
   id: string
   subject_name: string
   subject_code: string
+  religion: string | null
 }
 
 interface ResultRow {
   subject_id: string
   subject_name: string
+  subject_religion: string | null
   question_count: number
   max_score: number
   student_id: string
@@ -184,7 +186,9 @@ export default function ResultsTab({
           >
             <option value="">Semua mapel</option>
             {subjects.map((s) => (
-              <option key={s.id} value={s.id}>{s.subject_name}</option>
+              <option key={s.id} value={s.id}>
+                {s.subject_name}{s.religion ? ` · ${s.religion}` : ''}
+              </option>
             ))}
           </select>
         </div>
@@ -293,7 +297,12 @@ export default function ResultsTab({
                       </div>
                     </td>
                     <td className="td">{r.classroom_name ?? '—'}</td>
-                    <td className="td">{r.subject_name}</td>
+                    <td className="td">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{r.subject_name}</span>
+                        {r.subject_religion && <Badge tone="violet">{r.subject_religion}</Badge>}
+                      </div>
+                    </td>
                     <td className="td font-mono text-xs">{r.participant_no ?? '—'}</td>
                     <td className="td">{statusLabel(r.status)}</td>
                     <td className="td">{r.correct_count ?? '—'}</td>

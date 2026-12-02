@@ -91,7 +91,7 @@
 
 | Modul | Status | Peran | Rute | Catatan |
 |---|---|---|---|---|
-| Penilaian / LJO | ✅ | Admin/Operator (tulis); Kepala Sekolah (baca); Guru/Walas (hasil + PH/PTS); Siswa (kerjakan) | `/akademik/penilaian`, `/ljo` | `assessment_*` | Tab Jadwal/Peserta/Kartu/Hasil/Analisis; Fase B–D + analisis selesai |
+| Penilaian / LJO | ✅ | Admin/Operator (tulis); Kepala Sekolah (baca); Guru/Walas (hasil + PH/PTS); Siswa (kerjakan) | `/akademik/penilaian`, `/ljo` | `assessment_*` | Tab Jadwal/Peserta/Kartu/Hasil/Analisis; Fase B–D + analisis + mapel agama selesai |
 | Jurnal Mengajar | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/jurnal` | — |
 | Presensi | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/presensi` | — |
 | CBT / Ujian | ⏸️ | Staf, Guru | `/akademik/cbt` | Digabung ke rencana LJO (**Kegiatan Penilaian**) |
@@ -123,6 +123,7 @@
 | LJO | 🚫 | 🚫 | 🚫 | 🚫 | 🚫 | ✅ |
 | Hasil Penilaian | ✅ | ✅ | ✅ | ✅ terbatas | ✅ kelasnya | 🚫 |
 | Analisis Soal | ✅ | ✅ | ✅ | ✅ mapel/kelas | ✅ kelasnya | 🚫 |
+| Mapel agama sesuai agama | ✅ | ✅ | ✅ baca | ✅ baca | ✅ baca | ✅ otomatis |
 | PH/PTS oleh guru | ✅ | ✅ | 🚫 | ✅ kelasnya | ✅ kelasnya | 🚫 |
 | Ruang | ✅ | ✅ | ✅ baca | ✅ baca | ✅ baca | 🚫 |
 | Foto Profil | ✅ | ✅ | ✅ baca | ✅ baca | ✅ tulis kelasnya | ✅ baca diri |
@@ -189,7 +190,8 @@ Fitur berikut diverifikasi pada URL online:
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Catatan rilis:** rilis **0.14.0** menambahkan tab **Analisis Soal** (P, D, validitas,
-KR-20, pengecoh, snapshot) dan reset jawaban siswa di tab Hasil. Rilis 0.13.0 memindahkan
-Hasil Penilaian menjadi tab, menambah filter/sort Peserta & Kartu, preview/filter photo,
-dan cetak 12 kartu/A4. Skema online: **31 migrasi, 31 tabel, 58 policy, 91 fungsi**.
+**Catatan rilis:** rilis **0.17.0** menambahkan **mapel agama sesuai agama peserta**
+(PAIDBP hanya untuk siswa Muslim; mapel Kristen/Katolik/Hindu/Buddha/Khonghucu dapat
+dijadwalkan Admin) dan menyaring LJO serta hasil per agama. Rilis 0.14.0 menambahkan
+tab **Analisis Soal** (P, D, validitas, KR-20, pengecoh, snapshot) dan reset jawaban
+siswa. Skema online: **32 migrasi, 31 tabel, 58 policy, 93 fungsi**.

@@ -11,9 +11,9 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **31 file** (`supabase/migrations/20261201090000` … `20261202230000`) |
+| Migrasi | **32 file** (`supabase/migrations/20261201090000` … `20261202240000`) |
 | Tabel `public` | **31** |
-| Fungsi `public` | **91** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir) |
+| Fungsi `public` | **93** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama) |
 | RLS aktif | **31 / 31 tabel** |
 | Policy RLS | **58** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
@@ -58,6 +58,7 @@
 | `20261202210000_participant_numbering.sql` | Format nomor peserta `YY-GGGG-KKK-T` + `assessment_renumber_participants` |
 | `20261202220000_room_seat_generation.sql` | Ruang dari Rombel + no. meja/kursi otomatis + impor peserta lengkap |
 | `20261202230000_item_analysis.sql` | Analisis butir soal (`assessment_analysis_runs`, `assessment_item_stats`) + `ljo_reset_answer` |
+| `20261202240000_religion_subject_eligibility.sql` | `subjects.religion`, `normalize_religion`, `subject_applies_to_student`, filter mapel agama di LJO & hasil |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -362,24 +363,25 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **31 dari 31** via `supabase db push` |
+| Migrasi diterapkan | **32 dari 32** via `supabase db push` |
 | Tabel online | 31 |
 | Policy RLS online | 58 |
-| Fungsi `public` online | 91 |
+| Fungsi `public` online | 93 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (31 tabel, 58 policy RLS, 91 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (31 tabel, 58 policy RLS, 93 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar, ekskul, Fase A (ruang/foto/presence), LJO Fase B–D,
-serta analisis butir soal diterapkan tanpa menghapus data akademik.
+analisis butir soal, serta mapel agama sesuai agama peserta diterapkan tanpa menghapus data
+akademik.
 
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0031:
+-- Hasil query langsung ke proyek online setelah migrasi 0032:
 -- 31 tabel public
 -- 58 policy RLS
--- 91 fungsi public
+-- 93 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -585,3 +587,19 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | UI | Tab **Analisis Soal**; reset jawaban di tab **Hasil** |
 | Snapshot | Setiap perhitungan disimpan; statistik butir siap dihubungkan ke Bank Soal |
 | Uji | E2E **173 PASS / 0 FAIL** |
+
+---
+
+## 23. Mapel Agama Sesuai Agama Peserta (2026-12-02)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261202240000_religion_subject_eligibility.sql` |
+| Dokumen | `docs/AGAMA-MAPEL-PSAS.md` |
+| Kolom | `subjects.religion` (null = mapel umum) |
+| Fungsi baru | `normalize_religion`, `subject_applies_to_student` |
+| Mapel PA | Islam, Kristen, Katolik, Hindu, Buddha, Khonghucu (kode Dapodik) |
+| LJO | Overview/get-paper/save/submit hanya untuk agama yang sesuai |
+| Hasil | `assessment_results_rows` menyaring siswa per agama |
+| UI | Badge agama di Jadwal Mapel & Hasil; petunjuk di form jadwal |
+| Uji | E2E **184 PASS / 0 FAIL** |

@@ -21,7 +21,7 @@ import { randomUUID } from 'node:crypto'
 const DEMO_PASSWORD = 'Demo123!'
 const DEMO_STUDENT_7A = '2400000001'
 const DEMO_STUDENT_8A = '2400000005'
-const SEED_COUNTS = { teachers: 3, students: 6, classrooms: 3, subjects: 3, assignments: 4, memberships: 6 }
+const SEED_COUNTS = { teachers: 3, students: 6, classrooms: 3, subjects: 9, assignments: 4, memberships: 6 }
 
 function loadDotEnv() {
   if (!existsSync('.env')) return {}
@@ -1879,6 +1879,165 @@ async function main() {
   } finally {
     if (analysisEventId) await admin.from('assessment_events').delete().eq('id', analysisEventId)
     check('Analisis: kegiatan uji dibersihkan', true)
+  }
+
+  /* ------------------------------------------------------------------ */
+  section('14. Mapel Pendidikan Agama sesuai agama siswa')
+
+  let religionEventId = null
+  let religionBackup = []
+  try {
+    if (activeYear && activeSemester) {
+      const { data: paSubjects } = await admin
+        .from('subjects')
+        .select('id,code,name,religion')
+        .in('religion', ['Islam', 'Kristen'])
+      const islamSubject = (paSubjects ?? []).find((s) => s.religion === 'Islam')
+      const kristenSubject = (paSubjects ?? []).find((s) => s.religion === 'Kristen')
+      check(
+        'Agama: mapel PA Islam & Kristen tersedia',
+        Boolean(islamSubject?.id && kristenSubject?.id),
+        JSON.stringify(paSubjects),
+      )
+
+      const selfOverview = await siswa.rpc('ljo_student_overview')
+      const selfStudentId = selfOverview.data?.student?.student_id ?? null
+      const { data: otherRows } = await admin
+        .from('students')
+        .select('id,full_name')
+        .neq('id', selfStudentId ?? '00000000-0000-0000-0000-000000000000')
+        .eq('is_active', true)
+        .limit(1)
+      const otherStudentId = otherRows?.[0]?.id ?? null
+
+      const { data: originals } = await admin
+        .from('students')
+        .select('id,religion')
+        .in('id', [selfStudentId, otherStudentId].filter(Boolean))
+      religionBackup = originals ?? []
+
+      if (islamSubject?.id && kristenSubject?.id && selfStudentId && otherStudentId) {
+        await admin.from('students').update({ religion: 'Kristen' }).eq('id', selfStudentId)
+        await admin.from('students').update({ religion: 'Islam' }).eq('id', otherStudentId)
+
+        const eventSave = await admin.rpc('assessment_event_save', {
+          p_id: null,
+          p_payload: {
+            type: 'PSAS',
+            scope: 'SEKOLAH',
+            title: `Agama E2E ${Date.now()}`,
+            academic_year_id: activeYear.id,
+            semester_id: activeSemester.id,
+            start_date: new Date().toISOString().slice(0, 10),
+            end_date: new Date().toISOString().slice(0, 10),
+            status: 'active',
+          },
+        })
+        religionEventId = eventSave.data ?? null
+        check('Agama: kegiatan PSAS dibuat', Boolean(religionEventId), eventSave.error?.message)
+
+        const schedule = async (subjectId) =>
+          admin.rpc('assessment_subject_save', {
+            p_id: null,
+            p_payload: {
+              event_id: religionEventId,
+              subject_id: subjectId,
+              starts_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+              ends_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+              question_count: 5,
+              per_page: 5,
+              options_count: 4,
+              max_score: 100,
+              answer_key: 'A,B,C,D,A',
+              key_mode: 'delimiter',
+            },
+          })
+        const islamSchedule = (await schedule(islamSubject.id)).data ?? null
+        const kristenSchedule = (await schedule(kristenSubject.id)).data ?? null
+        check(
+          'Agama: jadwal Islam & Kristen dibuat',
+          Boolean(islamSchedule && kristenSchedule),
+          `${islamSchedule ?? '-'}/${kristenSchedule ?? '-'}`,
+        )
+
+        const generate = await admin.rpc('assessment_generate_participants', {
+          p_event_id: religionEventId,
+          p_prefix: null,
+        })
+        check(
+          'Agama: peserta kegiatan digenerate',
+          generate.data?.inserted >= 1,
+          JSON.stringify(generate.error ?? generate.data),
+        )
+
+        const overview = await siswa.rpc('ljo_student_overview')
+        const eventRow = (overview.data?.events ?? []).find((e) => e.id === religionEventId)
+        const subjectIds = (eventRow?.subjects ?? []).map((s) => s.subject_id)
+        check(
+          'Agama: siswa Kristen hanya melihat mapel Kristen',
+          subjectIds.includes(kristenSchedule) && !subjectIds.includes(islamSchedule),
+          JSON.stringify({ subjects: subjectIds, islamSchedule, kristenSchedule }),
+        )
+
+        const blocked = await siswa.rpc('ljo_get_paper', { p_subject_id: islamSchedule })
+        check(
+          'Agama: siswa Kristen ditolak saat membuka mapel Islam',
+          Boolean(blocked.error) && /MAPEL_AGAMA_TIDAK_SESUAI/.test(blocked.error.message),
+          blocked.error?.message,
+        )
+
+        const allowed = await siswa.rpc('ljo_get_paper', { p_subject_id: kristenSchedule })
+        check(
+          'Agama: siswa Kristen dapat membuka mapel Kristen',
+          !allowed.error && allowed.data?.subject_name?.includes('Kristen'),
+          JSON.stringify(allowed.error ?? allowed.data?.subject_name),
+        )
+
+        const blockedDraft = await siswa.rpc('ljo_save_answers', {
+          p_subject_id: islamSchedule,
+          p_answers: { '1': 'A' },
+        })
+        check(
+          'Agama: simpan draf ke mapel agama lain ditolak',
+          Boolean(blockedDraft.error) && /MAPEL_AGAMA_TIDAK_SESUAI/.test(blockedDraft.error.message),
+          blockedDraft.error?.message,
+        )
+
+        const islamResults = await admin.rpc('assessment_results_rows', {
+          p_event_id: religionEventId,
+          p_subject_id: islamSchedule,
+          p_classroom_id: null,
+        })
+        const islamStudentIds = (islamResults.data ?? []).map((r) => r.student_id)
+        check(
+          'Agama: hasil mapel Islam hanya memuat siswa Muslim',
+          !islamResults.error &&
+            islamStudentIds.includes(otherStudentId) &&
+            !islamStudentIds.includes(selfStudentId),
+          JSON.stringify(islamResults.error ?? islamStudentIds),
+        )
+
+        const kristenResults = await admin.rpc('assessment_results_rows', {
+          p_event_id: religionEventId,
+          p_subject_id: kristenSchedule,
+          p_classroom_id: null,
+        })
+        const kristenStudentIds = (kristenResults.data ?? []).map((r) => r.student_id)
+        check(
+          'Agama: hasil mapel Kristen hanya memuat siswa Kristen',
+          !kristenResults.error &&
+            kristenStudentIds.includes(selfStudentId) &&
+            !kristenStudentIds.includes(otherStudentId),
+          JSON.stringify(kristenResults.error ?? kristenStudentIds),
+        )
+      }
+    }
+  } finally {
+    if (religionEventId) await admin.from('assessment_events').delete().eq('id', religionEventId)
+    for (const row of religionBackup) {
+      await admin.from('students').update({ religion: row.religion }).eq('id', row.id)
+    }
+    check('Agama: kegiatan uji dibersihkan', true)
   }
 
   /* ------------------------------------------------------------------ */

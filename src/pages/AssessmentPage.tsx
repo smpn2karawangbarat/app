@@ -9,6 +9,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardList,
+  Info,
   Pencil,
   Plus,
   Printer,
@@ -62,6 +63,7 @@ interface SubjectRow {
   subject_id: string
   subject_code: string
   subject_name: string
+  religion: string | null
   grade_level: number | null
   starts_at: string
   ends_at: string
@@ -102,6 +104,7 @@ interface SubjectOption {
   id: string
   code: string
   name: string
+  religion: string | null
 }
 
 interface ClassroomOption {
@@ -222,7 +225,7 @@ export default function AssessmentPage() {
 
   async function loadLookups() {
     const [s, c, r] = await Promise.all([
-      fetchAllRows<SubjectOption>('subjects', 'id,code,name', {
+      fetchAllRows<SubjectOption>('subjects', 'id,code,name,religion', {
         orderBy: { column: 'name' },
         filter: (q) => q.eq('is_active', true),
       }),
@@ -602,6 +605,7 @@ export default function AssessmentPage() {
     i + 1,
     s.subject_name,
     s.subject_code,
+    s.religion ?? 'Umum',
     s.grade_level ? `Kelas ${s.grade_level}` : 'Semua tingkat',
     formatDateTime(s.starts_at),
     formatDateTime(s.ends_at),
@@ -727,6 +731,15 @@ export default function AssessmentPage() {
           </div>
         ) : tab === 'jadwal' ? (
           <div>
+            <div className="mb-3 flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>
+                Mapel <b>Pendidikan Agama</b> hanya tampil untuk siswa yang agamanya sesuai.
+                Siswa non-Muslim otomatis tidak melihat <b>PAIDBP</b>; tambahkan mapel agama
+                yang sesuai (Kristen, Katolik, Hindu, Buddha, atau Khonghucu) pada kegiatan ini
+                agar mereka mendapat soal.
+              </p>
+            </div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-slate-500">
                 Kunci jawaban disimpan terpisah dan tidak pernah dikirim ke siswa.
@@ -735,7 +748,7 @@ export default function AssessmentPage() {
                 <TableExportToolbar
                   title={`Jadwal Mapel · ${currentEvent.title}`}
                   subtitle={`${currentEvent.academic_year_code} ${currentEvent.semester_name}`}
-                  columns={['No', 'Mapel', 'Kode', 'Tingkat', 'Mulai', 'Selesai', 'Soal', 'Per Halaman', 'Skor Maks', 'Esai', 'Kunci']}
+                  columns={['No', 'Mapel', 'Kode', 'Agama', 'Tingkat', 'Mulai', 'Selesai', 'Soal', 'Per Halaman', 'Skor Maks', 'Esai', 'Kunci']}
                   rows={scheduleExportRows}
                   disabled={subjectRows.length === 0}
                 />
@@ -782,7 +795,10 @@ export default function AssessmentPage() {
                         <tr key={s.id} className="hover:bg-slate-50/60">
                           <td className="td text-slate-500">{i + 1}</td>
                           <td className="td">
-                            <div className="font-medium text-slate-800">{s.subject_name}</div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-medium text-slate-800">{s.subject_name}</span>
+                              {s.religion && <Badge tone="violet">{s.religion}</Badge>}
+                            </div>
                             <div className="font-mono text-[11px] text-slate-400">{s.subject_code}</div>
                           </td>
                           <td className="td">{s.grade_level ? `Kelas ${s.grade_level}` : 'Semua'}</td>
@@ -1167,6 +1183,7 @@ function SubjectFormModal({
     : subjects.filter(
         (s) => allowedSubjectIds.includes(s.id) || s.id === editing?.subject_id,
       )
+  const selectedSubject = subjects.find((s) => s.id === form.subject_id) ?? null
 
   async function submit() {
     setLocalError(null)
@@ -1230,9 +1247,19 @@ function SubjectFormModal({
             >
               <option value="">— Pilih mapel —</option>
               {visibleSubjects.map((s) => (
-                <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.code}){s.religion ? ` · ${s.religion}` : ''}
+                </option>
               ))}
             </select>
+            {selectedSubject?.religion && (
+              <p className="mt-1.5 flex items-start gap-1.5 rounded-md bg-violet-50 px-2 py-1.5 text-[11px] text-violet-800">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                Mapel agama <b>{selectedSubject.religion}</b>: hanya siswa beragama{' '}
+                {selectedSubject.religion} yang akan melihat soal ini. Siswa agama lain tidak
+                akan melihatnya.
+              </p>
+            )}
           </div>
           <div>
             <label className="label" htmlFor="subject-grade">Tingkat</label>

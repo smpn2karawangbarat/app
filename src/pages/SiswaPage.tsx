@@ -192,7 +192,8 @@ export default function SiswaPage() {
       setPhotoPath(profile.storage_path)
     } else if (ctx.cohort_code && ctx.identifier) {
       // File bisa saja sudah ada di folder Storage tetapi belum terindeks DB.
-      for (const ext of ['jpg', 'jpeg', 'png']) {
+      // Coba ekstensi huruf kecil dan besar (Storage peka huruf besar/kecil).
+      for (const ext of ['jpg', 'jpeg', 'png', 'JPG', 'JPEG', 'PNG']) {
         const path = `${ctx.cohort_code}/photo-profil/${ctx.identifier}.${ext}`
         const { data: signed, error: signErr } = await supabase.storage
           .from('student-photos')

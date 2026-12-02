@@ -4,6 +4,28 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.15.0] - 2026-12-02 - Sinkronisasi Foto GitHub ke Supabase Storage
+
+### Ditambahkan
+- **Skrip `scripts/sync-photos.mjs`** untuk mengunggah foto dari folder repo
+  `<cohort>/photo-profil/` ke bucket privat `student-photos` dan mengindeksnya ke
+  tabel `student_photos`, sehingga muncul di Peserta Didik, Kartu Peserta, dan LJO.
+  - Normalisasi ekstensi `.JPG` → `.jpg`, dukungan nama `NAMA-NIPD.JPG`.
+  - Mode `--check`, `--dry-run`, `--only`, `--cohorts`, `--clean`, `--local`.
+- **Workflow `.github/workflows/sync-photos.yml`** untuk sinkronisasi otomatis
+  setiap kali foto di folder `2627/`, `2526/`, atau `2425/` berubah di `main`.
+- Dokumen `docs/FOTO-SINKRONISASI.md`.
+
+### Diperbaiki
+- Foto yang hanya di-push ke GitHub tidak lagi "hilang": sekarang disinkronkan ke
+  Storage. Proses otomatis mendeteksi foto yang sudah ada.
+- Auto-deteksi foto di Peserta Didik kini mencoba ekstensi huruf besar
+  (`.JPG`, `.JPEG`, `.PNG`) selain huruf kecil.
+
+### Data
+- 823 foto profil berhasil diunggah & diindeks ke Storage produksi.
+- 14 file tidak cocok dengan siswa mana pun (NIPD tidak ada di database).
+
 ## [0.14.0] - 2026-12-02 - Analisis Butir Soal + Reset Jawaban
 
 ### Ditambahkan

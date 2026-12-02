@@ -1,0 +1,64 @@
+name: Sinkronisasi Foto ke Supabase Storage
+
+# Foto yang di-push ke folder <cohort>/photo-profil/ TIDAK otomatis muncul di
+# aplikasi. Aplikasi membaca dari Supabase Storage (bucket privat
+# `student-photos`). Workflow ini mengunggah + mengindeks foto setiap kali ada
+# perubahan di folder foto pada branch main.
+#
+# Prasyarat (Settings → Secrets and variables → Actions):
+#   - Variable  VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY   (sudah dipakai deploy)
+#   - Secret    SUPABASE_SERVICE_ROLE_KEY                   (disarankan)
+#     atau      SUPABASE_ADMIN_EMAIL + SUPABASE_ADMIN_PASSWORD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '2627/**'
+      - '2526/**'
+      - '2425/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-photos
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Validasi kredensial
+        env:
+          SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ADMIN_EMAIL: ${{ secrets.SUPABASE_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.SUPABASE_ADMIN_PASSWORD }}
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" || { echo "Variable VITE_SUPABASE_URL belum diisi"; exit 1; }
+          test -n "$ANON_KEY" || { echo "Variable VITE_SUPABASE_ANON_KEY belum diisi"; exit 1; }
+          if [ -z "$SERVICE_KEY" ] && { [ -z "$ADMIN_EMAIL" ] || [ -z "$ADMIN_PASSWORD" ]; }; then
+            echo "Isi secret SUPABASE_SERVICE_ROLE_KEY, atau SUPABASE_ADMIN_EMAIL + SUPABASE_ADMIN_PASSWORD."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Sinkronkan foto
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_ADMIN_EMAIL: ${{ secrets.SUPABASE_ADMIN_EMAIL }}
+          SUPABASE_ADMIN_PASSWORD: ${{ secrets.SUPABASE_ADMIN_PASSWORD }}
+        run: node scripts/sync-photos.mjs

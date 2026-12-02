@@ -28,6 +28,7 @@ import { Modal } from '../components/Modal'
 import { Pagination, usePagination } from '../components/Pagination'
 import { TableExportToolbar } from '../components/TableExportToolbar'
 import ResultsTab from '../components/ResultsTab'
+import AnalysisTab from '../components/AnalysisTab'
 
 type EventType = 'PSAS' | 'PSAT' | 'PTS' | 'PH' | 'LAINNYA'
 type EventStatus = 'draft' | 'active' | 'closed'
@@ -204,7 +205,7 @@ export default function AssessmentPage() {
   const [filterStatus, setFilterStatus] = useState('')
   const [query, setQuery] = useState('')
 
-  const [tab, setTab] = useState<'jadwal' | 'peserta' | 'kartu' | 'hasil'>('jadwal')
+  const [tab, setTab] = useState<'jadwal' | 'peserta' | 'kartu' | 'hasil' | 'analisis'>('jadwal')
   const [eventFormOpen, setEventFormOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<EventRow | null>(null)
   const [subjectFormOpen, setSubjectFormOpen] = useState(false)
@@ -703,6 +704,7 @@ export default function AssessmentPage() {
             { id: 'peserta', label: 'Peserta', icon: Users },
             { id: 'kartu', label: 'Kartu Peserta', icon: ClipboardList },
             { id: 'hasil', label: 'Hasil Penilaian', icon: BarChart3 },
+            { id: 'analisis', label: 'Analisis Soal', icon: BarChart3 },
           ].map((t) => (
             <button
               key={t.id}
@@ -870,10 +872,15 @@ export default function AssessmentPage() {
             exportRows={cardExportRows}
             onPrint={() => void printCardsA4()}
           />
-        ) : (
+        ) : tab === 'hasil' ? (
           <ResultsTab
             eventId={currentEvent.id}
             eventTitle={currentEvent.title}
+            academicYearId={currentEvent.academic_year_id}
+          />
+        ) : (
+          <AnalysisTab
+            eventId={currentEvent.id}
             academicYearId={currentEvent.academic_year_id}
           />
         )}

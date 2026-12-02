@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BarChart3, Search } from 'lucide-react'
+import { BarChart3, Search, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { fetchAllRows } from '../lib/fetch-all'
 import { Spinner, Alert, EmptyState, Badge } from '../components/ui'
+import { Modal } from '../components/Modal'
 import { Pagination, usePagination } from '../components/Pagination'
 import { TableExportToolbar } from '../components/TableExportToolbar'
 
@@ -70,6 +71,10 @@ export default function ResultsTab({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
+  const [resetTarget, setResetTarget] = useState<ResultRow | null>(null)
+  const [resetBusy, setResetBusy] = useState(false)
+  const [resetError, setResetError] = useState<string | null>(null)
 
   useEffect(() => {
     setSubjectId('')
@@ -108,7 +113,24 @@ export default function ResultsTab({
       }
       setLoading(false)
     })()
-  }, [eventId, subjectId, classroomId])
+  }, [eventId, subjectId, classroomId, reloadTick])
+
+  async function resetAnswer() {
+    if (!resetTarget) return
+    setResetBusy(true)
+    setResetError(null)
+    const { error: err } = await supabase.rpc('ljo_reset_answer', {
+      p_subject_id: resetTarget.subject_id,
+      p_student_id: resetTarget.student_id,
+    })
+    setResetBusy(false)
+    if (err) {
+      setResetError(err.message)
+      return
+    }
+    setResetTarget(null)
+    setReloadTick((v) => v + 1)
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -255,6 +277,7 @@ export default function ResultsTab({
                   <th className="th">Benar</th>
                   <th className="th">Nilai</th>
                   <th className="th">Dikirim</th>
+                  <th className="th text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -279,6 +302,20 @@ export default function ResultsTab({
                       <span className="text-[11px] font-normal text-slate-400"> / {r.max_score}</span>
                     </td>
                     <td className="td text-xs">{formatDateTime(r.submitted_at)}</td>
+                    <td className="td text-right">
+                      <button
+                        type="button"
+                        className="btn-secondary !px-2 !py-1 text-xs text-red-600"
+                        onClick={() => {
+                          setResetError(null)
+                          setResetTarget(r)
+                        }}
+                        disabled={r.status === 'not_started'}
+                        title="Hapus jawaban siswa agar dapat mengulang"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -293,6 +330,36 @@ export default function ResultsTab({
             itemLabel="hasil"
           />
         </div>
+      )}
+      {resetTarget && (
+        <Modal
+          title={`Hapus Jawaban · ${resetTarget.full_name}`}
+          description="Tindakan ini menghapus jawaban dan nilai siswa untuk mapel ini."
+          onClose={() => setResetTarget(null)}
+          size="md"
+        >
+          <div className="space-y-3">
+            {resetError && <Alert tone="error">{resetError}</Alert>}
+            <Alert tone="warning" title="Perhatian">
+              Jawaban, nilai, dan status kirim akan dihapus. Siswa dapat mengisi ulang
+              <strong> hanya jika jadwal mapel masih buka atau susulan sudah dibuka</strong>.
+              Jika jadwal sudah tutup, buka susulan terlebih dahulu.
+            </Alert>
+            <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+              {resetTarget.full_name} · NIPD {resetTarget.nisd} · {resetTarget.subject_name}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button className="btn-secondary" onClick={() => setResetTarget(null)}>Batal</button>
+              <button
+                className="btn-primary !bg-red-600 hover:!bg-red-700"
+                onClick={() => void resetAnswer()}
+                disabled={resetBusy}
+              >
+                {resetBusy ? <Spinner /> : <Trash2 className="h-4 w-4" />} Hapus Jawaban
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   )

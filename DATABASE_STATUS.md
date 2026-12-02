@@ -11,11 +11,11 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **30 file** (`supabase/migrations/20261201090000` … `20261202220000`) |
-| Tabel `public` | **29** |
-| Fungsi `public` | **89** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
-| RLS aktif | **29 / 29 tabel** |
-| Policy RLS | **56** |
+| Migrasi | **31 file** (`supabase/migrations/20261201090000` … `20261202230000`) |
+| Tabel `public` | **31** |
+| Fungsi `public` | **91** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir) |
+| RLS aktif | **31 / 31 tabel** |
+| Policy RLS | **58** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
 | Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
 | Uji E2E | **120 lulus, 0 gagal** (`node scripts/test-e2e.mjs`) |
@@ -57,6 +57,7 @@
 | `20261202200000_assessment_subject_guard.sql` | Trigger guard: guru hanya boleh menambah mapel yang diampu pada kelas PH/PTS |
 | `20261202210000_participant_numbering.sql` | Format nomor peserta `YY-GGGG-KKK-T` + `assessment_renumber_participants` |
 | `20261202220000_room_seat_generation.sql` | Ruang dari Rombel + no. meja/kursi otomatis + impor peserta lengkap |
+| `20261202230000_item_analysis.sql` | Analisis butir soal (`assessment_analysis_runs`, `assessment_item_stats`) + `ljo_reset_answer` |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -361,24 +362,24 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **30 dari 30** via `supabase db push` |
-| Tabel online | 29 |
-| Policy RLS online | 56 |
-| Fungsi `public` online | 89 |
+| Migrasi diterapkan | **31 dari 31** via `supabase db push` |
+| Tabel online | 31 |
+| Policy RLS online | 58 |
+| Fungsi `public` online | 91 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 89 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (31 tabel, 58 policy RLS, 91 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
-generator akun, wali kelas, email belajar, ekskul, Fase A (ruang/foto/presence), serta
-LJO Fase B–D diterapkan tanpa menghapus data akademik.
+generator akun, wali kelas, email belajar, ekskul, Fase A (ruang/foto/presence), LJO Fase B–D,
+serta analisis butir soal diterapkan tanpa menghapus data akademik.
 
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0030:
--- 29 tabel public
--- 56 policy RLS
--- 89 fungsi public
+-- Hasil query langsung ke proyek online setelah migrasi 0031:
+-- 31 tabel public
+-- 58 policy RLS
+-- 91 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -569,3 +570,18 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Impor peserta | `NIPD,NoPeserta,Ruang,No.Meja/Kursi`; ruang boleh kode/nama |
 | Staging | Uji Coba LJO 1 sudah diisi `Meja-1/Meja-2` untuk 1.286 peserta |
 | Uji | E2E **165 PASS / 0 FAIL** |
+
+---
+
+## 22. Analisis Butir Soal + Reset Jawaban (2026-12-02)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261202230000_item_analysis.sql` |
+| Riset/rumus | `docs/ANALISIS-SOAL.md` |
+| Tabel | `assessment_analysis_runs`, `assessment_item_stats` |
+| RPC | `assessment_item_analysis`, `ljo_reset_answer` |
+| Metrik | P (kesukaran), D (27% atas/bawah), validitas butir–total terkoreksi, KR-20, pengecoh ≥5% |
+| UI | Tab **Analisis Soal**; reset jawaban di tab **Hasil** |
+| Snapshot | Setiap perhitungan disimpan; statistik butir siap dihubungkan ke Bank Soal |
+| Uji | E2E **173 PASS / 0 FAIL** |

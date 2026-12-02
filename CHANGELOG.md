@@ -4,6 +4,33 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.14.0] - 2026-12-02 - Analisis Butir Soal + Reset Jawaban
+
+### Ditambahkan
+- **Tab Analisis Soal** di Kegiatan Penilaian:
+  - Tingkat kesukaran (P) + kategori.
+  - Daya pembeda (D) 27% kelompok atas/bawah + kategori.
+  - Validitas butir (korelasi butir–total terkoreksi, p-value Fisher z).
+  - Reliabilitas KR-20.
+  - Distribusi pengecoh dan efektivitas ≥5%.
+  - Rekomendasi otomatis per butir.
+  - Copy/Excel/PDF/Print.
+- **Snapshot analisis**:
+  - `assessment_analysis_runs`
+  - `assessment_item_stats`
+  - RPC `assessment_item_analysis`.
+- **Reset jawaban** di tab Hasil Penilaian:
+  - ikon hapus + dialog peringatan;
+  - RPC `ljo_reset_answer` (Admin/Walas/Guru mapel-kelas);
+  - audit `RESET_LJO_ANSWER`.
+- Dokumen riset & rumus: `docs/ANALISIS-SOAL.md`.
+- Rencana integrasi ke Bank Soal dicatat.
+
+### Diuji
+- E2E: **173 PASS / 0 FAIL** (analisis 6 siswa/10 butir, snapshot 10 baris, reset jawaban).
+- Migrasi **31**; tabel **31**; policy **58**; fungsi public **91**.
+- `typecheck`/`build` lulus.
+
 ## [0.13.0] - 2026-12-02 - Tab Hasil, Filter/Sort Peserta & Kartu, Cetak 12/A4
 
 ### Diubah

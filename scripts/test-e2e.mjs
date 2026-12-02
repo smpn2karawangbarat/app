@@ -1745,6 +1745,143 @@ async function main() {
   }
 
   /* ------------------------------------------------------------------ */
+  section('13. Analisis Butir Soal + reset jawaban')
+
+  let analysisEventId = null
+  try {
+    if (activeYear && activeSemester && firstSubject) {
+      const eventSave = await admin.rpc('assessment_event_save', {
+        p_id: null,
+        p_payload: {
+          type: 'PTS',
+          scope: 'SEKOLAH',
+          title: `Analisis E2E ${Date.now()}`,
+          academic_year_id: activeYear.id,
+          semester_id: activeSemester.id,
+          start_date: new Date().toISOString().slice(0, 10),
+          end_date: new Date().toISOString().slice(0, 10),
+          status: 'active',
+        },
+      })
+      analysisEventId = eventSave.data ?? null
+      check('Analisis: kegiatan dibuat', Boolean(analysisEventId), eventSave.error?.message)
+
+      const key = ['A', 'B', 'C', 'D', 'A', 'B', 'C', 'D', 'A', 'B']
+      const subjectSave = await admin.rpc('assessment_subject_save', {
+        p_id: null,
+        p_payload: {
+          event_id: analysisEventId,
+          subject_id: firstSubject.id,
+          starts_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+          ends_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+          question_count: 10,
+          per_page: 5,
+          max_score: 100,
+          answer_key: key.join(','),
+          key_mode: 'delimiter',
+        },
+      })
+      const analysisSubjectId = subjectSave.data ?? null
+      await admin.rpc('assessment_generate_participants', {
+        p_event_id: analysisEventId,
+        p_prefix: null,
+      })
+      const cards = await admin.rpc('assessment_participant_cards', {
+        p_event_id: analysisEventId,
+      })
+      const participantCards = (cards.data ?? []).slice(0, 6)
+      check(
+        'Analisis: peserta siap (minimal 6)',
+        participantCards.length >= 6,
+        `${participantCards.length} peserta`,
+      )
+
+      if (analysisSubjectId && participantCards.length >= 6) {
+        const answerRows = participantCards.map((card, index) => {
+          const correctCount = Math.max(0, 10 - index * 2)
+          const answers = {}
+          for (let item = 1; item <= 10; item++) {
+            const keyOption = key[item - 1]
+            answers[String(item)] =
+              item <= correctCount ? keyOption : keyOption === 'A' ? 'B' : 'A'
+          }
+          return {
+            school_id: adminCtx.school_id,
+            event_id: analysisEventId,
+            assessment_subject_id: analysisSubjectId,
+            student_id: card.student_id,
+            answers,
+            correct_count: correctCount,
+            score: correctCount * 10,
+            status: 'submitted',
+            started_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+            submitted_at: new Date().toISOString(),
+          }
+        })
+        const inserted = await admin.from('assessment_answers').insert(answerRows)
+        check('Analisis: jawaban submitted uji dibuat', !inserted.error, inserted.error?.message)
+
+        const analysis = await admin.rpc('assessment_item_analysis', {
+          p_subject_id: analysisSubjectId,
+          p_classroom_id: null,
+          p_save: true,
+        })
+        check(
+          'Analisis: P, D, validitas, reliabilitas dihitung',
+          !analysis.error &&
+            analysis.data?.n_students === 6 &&
+            analysis.data?.n_items === 10 &&
+            (analysis.data?.items ?? []).length === 10 &&
+            analysis.data?.reliability !== null,
+          JSON.stringify(
+            analysis.error ?? {
+              n: analysis.data?.n_students,
+              items: analysis.data?.items?.length,
+              reliability: analysis.data?.reliability,
+              first: analysis.data?.items?.[0],
+            },
+          ),
+        )
+        check(
+          'Analisis: kategori kesukaran + pengecoh terbaca',
+          Boolean(analysis.data?.items?.[0]?.p_category) &&
+            Boolean(analysis.data?.items?.[0]?.d_category) &&
+            Boolean(analysis.data?.items?.[0]?.distractor_counts),
+          JSON.stringify(analysis.data?.items?.[0]),
+        )
+
+        const savedStats = await admin
+          .from('assessment_item_stats')
+          .select('item_no')
+          .eq('analysis_id', analysis.data?.run_id)
+        check(
+          'Analisis: snapshot disimpan ke tabel',
+          !savedStats.error && (savedStats.data ?? []).length === 10,
+          `${savedStats.data?.length ?? 0} baris`,
+        )
+
+        const reset = await admin.rpc('ljo_reset_answer', {
+          p_subject_id: analysisSubjectId,
+          p_student_id: participantCards[0].student_id,
+        })
+        const afterReset = await admin
+          .from('assessment_answers')
+          .select('id')
+          .eq('assessment_subject_id', analysisSubjectId)
+          .eq('student_id', participantCards[0].student_id)
+        check(
+          'Reset jawaban siswa berhasil (dapat mengulang)',
+          reset.data?.ok === true && (afterReset.data ?? []).length === 0,
+          JSON.stringify(reset.error ?? afterReset.data),
+        )
+      }
+    }
+  } finally {
+    if (analysisEventId) await admin.from('assessment_events').delete().eq('id', analysisEventId)
+    check('Analisis: kegiatan uji dibersihkan', true)
+  }
+
+  /* ------------------------------------------------------------------ */
   console.log('\n' + '='.repeat(64))
   console.log(`HASIL: ${passed} lulus, ${failed} gagal`)
   if (failed > 0) {

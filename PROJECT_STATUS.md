@@ -253,7 +253,12 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   Cohort foto terverifikasi: kelas 7 = `2627`, kelas 8 = `2526`, kelas 9 = `2425`.
   Tahun pelajaran 2026/2027 dikoreksi menjadi `2026-07-01` s/d `2027-06-30`
   (sebelumnya `2027-07-01` sehingga cohort salah menjadi `2728`).
-- **Uji terakhir: 165 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Uji terakhir: 173 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Analisis Butir Soal** tersedia di tab **Analisis Soal**: P, D, validitas, KR-20,
+  pengecoh, rekomendasi; snapshot tersimpan di `assessment_analysis_runs` dan
+  `assessment_item_stats`. Riset/rumus di `docs/ANALISIS-SOAL.md`.
+- **Reset jawaban** di tab Hasil: ikon hapus + peringatan; Admin/Walas/Guru dapat
+  menghapus jawaban siswa agar dapat mengulang (tercatat di audit).
 - **Kegiatan Penilaian** kini memiliki tab **Jadwal Mapel, Peserta, Kartu Peserta, Hasil
   Penilaian** (paling kanan). Setiap tab punya Copy/Excel/PDF/Print.
 - **Peserta**: filter kelas, sort Nama/Kelas/Ruang; kolom Kehadiran dihilangkan sementara.

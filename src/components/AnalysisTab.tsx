@@ -1,0 +1,301 @@
+import { useEffect, useMemo, useState } from 'react'
+import { BarChart3 } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+import { fetchAllRows } from '../lib/fetch-all'
+import { Spinner, Alert, EmptyState, Badge } from '../components/ui'
+import { TableExportToolbar } from '../components/TableExportToolbar'
+
+interface SubjectRow {
+  id: string
+  subject_name: string
+  subject_code: string
+}
+
+interface ClassroomOption {
+  id: string
+  name: string
+  academic_year_id: string
+}
+
+interface AnalysisItem {
+  item_no: number
+  key_option: string
+  correct_count: number
+  p_value: number | null
+  p_category: string | null
+  d_value: number | null
+  d_category: string | null
+  r_value: number | null
+  r_pvalue: number | null
+  validity: string
+  distractor_counts: Record<string, number>
+  distractor_effective: Record<string, boolean>
+  flag: string
+  recommendation: string
+}
+
+interface AnalysisResult {
+  run_id: string | null
+  event_title: string
+  subject_name: string
+  classroom_name: string | null
+  n_students: number
+  n_items: number
+  mean_total: number | null
+  sd_total: number | null
+  reliability: number | null
+  method: string
+  computed_at: string
+  items: AnalysisItem[]
+}
+
+function numberText(value: number | null, digits = 3) {
+  return value === null || value === undefined ? '—' : Number(value).toFixed(digits)
+}
+function pct(value: number | null) {
+  return value === null || value === undefined ? '—' : `${(Number(value) * 100).toFixed(1)}%`
+}
+function categoryTone(category: string | null) {
+  if (!category) return 'slate'
+  if (category === 'Sukar' || category === 'Kurang') return 'red'
+  if (category === 'Sedang' || category === 'Cukup') return 'amber'
+  return 'green'
+}
+function validityTone(validity: string) {
+  return validity === 'Valid' ? 'green' : 'red'
+}
+
+export default function AnalysisTab({
+  eventId,
+  academicYearId,
+}: {
+  eventId: string
+  academicYearId: string
+}) {
+  const [subjects, setSubjects] = useState<SubjectRow[]>([])
+  const [subjectId, setSubjectId] = useState('')
+  const [classrooms, setClassrooms] = useState<ClassroomOption[]>([])
+  const [classroomId, setClassroomId] = useState('')
+  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setSubjectId('')
+    setClassroomId('')
+    setAnalysis(null)
+    if (!eventId) return
+    void (async () => {
+      const [subRes, classRows] = await Promise.all([
+        supabase.rpc('assessment_subjects_list', { p_event_id: eventId }),
+        fetchAllRows<ClassroomOption>('classrooms', 'id,name,academic_year_id', {
+          orderBy: { column: 'name' },
+          filter: (q) => q.eq('academic_year_id', academicYearId),
+        }),
+      ])
+      if (subRes.error) setError(subRes.error.message)
+      else {
+        const list = (subRes.data ?? []) as SubjectRow[]
+        setSubjects(list)
+        setSubjectId(list[0]?.id ?? '')
+      }
+      setClassrooms(classRows)
+    })()
+  }, [eventId, academicYearId])
+
+  useEffect(() => {
+    if (!subjectId) {
+      setAnalysis(null)
+      return
+    }
+    void (async () => {
+      setLoading(true)
+      setError(null)
+      const { data, error: err } = await supabase.rpc('assessment_item_analysis', {
+        p_subject_id: subjectId,
+        p_classroom_id: classroomId || null,
+        p_save: true,
+      })
+      if (err) {
+        setError(err.message)
+        setAnalysis(null)
+      } else {
+        setAnalysis(data as unknown as AnalysisResult)
+      }
+      setLoading(false)
+    })()
+  }, [subjectId, classroomId])
+
+  const exportRows = useMemo(
+    () =>
+      (analysis?.items ?? []).map((it) => [
+        it.item_no,
+        it.key_option,
+        numberText(it.p_value),
+        it.p_category ?? '—',
+        numberText(it.d_value),
+        it.d_category ?? '—',
+        numberText(it.r_value),
+        numberText(it.r_pvalue, 4),
+        it.validity,
+        Object.entries(it.distractor_counts)
+          .map(([opt, n]) => `${opt}:${n}`)
+          .join(' '),
+        it.recommendation,
+      ]),
+    [analysis],
+  )
+
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className="label" htmlFor="analysis-subject">Mapel</label>
+            <select
+              id="analysis-subject"
+              className="input"
+              value={subjectId}
+              onChange={(e) => setSubjectId(e.target.value)}
+            >
+              <option value="">— Pilih mapel —</option>
+              {subjects.map((s) => (
+                <option key={s.id} value={s.id}>{s.subject_name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="analysis-class">Kelas</label>
+            <select
+              id="analysis-class"
+              className="input"
+              value={classroomId}
+              onChange={(e) => setClassroomId(e.target.value)}
+            >
+              <option value="">Semua kelas yang diizinkan</option>
+              {classrooms.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <TableExportToolbar
+          title={`Analisis Soal · ${analysis?.subject_name ?? ''}`}
+          subtitle={`${analysis?.event_title ?? ''}${analysis?.classroom_name ? ` · ${analysis.classroom_name}` : ''}`}
+          columns={[
+            'No', 'Kunci', 'P', 'Kategori P', 'D', 'Kategori D', 'r', 'p-value',
+            'Validitas', 'Pengecoh', 'Catatan',
+          ]}
+          rows={exportRows}
+          disabled={exportRows.length === 0}
+        />
+      </div>
+
+      {error && <Alert tone="error" title="Gagal">{error}</Alert>}
+
+      {loading ? (
+        <div className="flex items-center gap-2 text-sm text-slate-500">
+          <Spinner /> Menghitung analisis butir soal…
+        </div>
+      ) : !subjectId ? (
+        <EmptyState
+          icon={<BarChart3 className="h-5 w-5" />}
+          title="Pilih mapel"
+          description="Analisis membutuhkan jawaban siswa yang sudah dikirim."
+        />
+      ) : !analysis ? (
+        <EmptyState
+          icon={<BarChart3 className="h-5 w-5" />}
+          title="Belum ada data analisis"
+          description="Pastikan sudah ada jawaban siswa yang dikirim pada mapel ini."
+        />
+      ) : (
+        <>
+          <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="card card-pad">
+              <div className="text-xs font-semibold uppercase text-slate-500">Peserta</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{analysis.n_students}</div>
+              <div className="text-xs text-slate-400">jawaban terkirim</div>
+            </div>
+            <div className="card card-pad">
+              <div className="text-xs font-semibold uppercase text-slate-500">Butir Soal</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{analysis.n_items}</div>
+              <div className="text-xs text-slate-400">pilihan ganda</div>
+            </div>
+            <div className="card card-pad">
+              <div className="text-xs font-semibold uppercase text-slate-500">Rata-rata</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{numberText(analysis.mean_total, 2)}</div>
+              <div className="text-xs text-slate-400">skor total</div>
+            </div>
+            <div className="card card-pad">
+              <div className="text-xs font-semibold uppercase text-slate-500">Simpangan Baku</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{numberText(analysis.sd_total, 2)}</div>
+              <div className="text-xs text-slate-400">SD skor total</div>
+            </div>
+            <div className="card card-pad">
+              <div className="text-xs font-semibold uppercase text-slate-500">Reliabilitas</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{numberText(analysis.reliability, 3)}</div>
+              <div className="text-xs text-slate-400">{analysis.method}</div>
+            </div>
+          </div>
+
+          <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+            P = tingkat kesukaran; D = daya pembeda (27% kelompok atas/bawah); r = korelasi
+            butir–total terkoreksi; valid jika p &lt; 0,05 dan r positif; pengecoh efektif jika
+            dipilih ≥5% peserta. Hanya jawaban pilihan ganda yang sudah dikirim.
+          </div>
+
+          <div className="card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-100">
+                <thead className="bg-slate-50">
+                  <tr>
+                    <th className="th">No</th>
+                    <th className="th">Kunci</th>
+                    <th className="th">P</th>
+                    <th className="th">Kategori P</th>
+                    <th className="th">D</th>
+                    <th className="th">Kategori D</th>
+                    <th className="th">r</th>
+                    <th className="th">p-value</th>
+                    <th className="th">Validitas</th>
+                    <th className="th">Pengecoh</th>
+                    <th className="th">Catatan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {analysis.items.map((it) => (
+                    <tr key={it.item_no} className="hover:bg-slate-50/60">
+                      <td className="td text-slate-500">{it.item_no}</td>
+                      <td className="td font-mono font-semibold">{it.key_option}</td>
+                      <td className="td">
+                        <div>{numberText(it.p_value)}</div>
+                        <div className="text-[10px] text-slate-400">{pct(it.p_value)}</div>
+                      </td>
+                      <td className="td"><Badge tone={categoryTone(it.p_category) as never}>{it.p_category ?? '—'}</Badge></td>
+                      <td className="td">{numberText(it.d_value)}</td>
+                      <td className="td"><Badge tone={categoryTone(it.d_category) as never}>{it.d_category ?? '—'}</Badge></td>
+                      <td className="td">{numberText(it.r_value)}</td>
+                      <td className="td">{numberText(it.r_pvalue, 4)}</td>
+                      <td className="td"><Badge tone={validityTone(it.validity) as never}>{it.validity}</Badge></td>
+                      <td className="td text-xs">
+                        {Object.entries(it.distractor_counts)
+                          .map(([opt, n]) => `${opt}:${n}`)
+                          .join(' · ')}
+                      </td>
+                      <td className="td text-xs">
+                        <span className={it.flag === 'Baik' ? 'text-emerald-700' : 'text-amber-700'}>
+                          {it.recommendation}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

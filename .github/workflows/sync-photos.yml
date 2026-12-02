@@ -38,6 +38,7 @@ jobs:
           cache: npm
 
       - name: Validasi kredensial
+        id: check
         env:
           SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ADMIN_EMAIL: ${{ secrets.SUPABASE_ADMIN_EMAIL }}
@@ -45,16 +46,22 @@ jobs:
           SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
         run: |
-          test -n "$SUPABASE_URL" || { echo "Variable VITE_SUPABASE_URL belum diisi"; exit 1; }
-          test -n "$ANON_KEY" || { echo "Variable VITE_SUPABASE_ANON_KEY belum diisi"; exit 1; }
-          if [ -z "$SERVICE_KEY" ] && { [ -z "$ADMIN_EMAIL" ] || [ -z "$ADMIN_PASSWORD" ]; }; then
-            echo "Isi secret SUPABASE_SERVICE_ROLE_KEY, atau SUPABASE_ADMIN_EMAIL + SUPABASE_ADMIN_PASSWORD."
-            exit 1
+          if [ -z "$SUPABASE_URL" ] || [ -z "$ANON_KEY" ]; then
+            echo "::warning::VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY belum diisi. Sinkronisasi dilewati."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          if [ -z "$SERVICE_KEY" ] && { [ -z "$ADMIN_EMAIL" ] || [ -z "$ADMIN_PASSWORD" ]; }; then
+            echo "::warning::Secret sinkronisasi foto belum diisi (SUPABASE_SERVICE_ROLE_KEY atau SUPABASE_ADMIN_EMAIL + SUPABASE_ADMIN_PASSWORD). Sinkronisasi dilewati — jalankan scripts/sync-photos.mjs secara manual."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - run: npm ci
 
       - name: Sinkronkan foto
+        if: steps.check.outputs.ready == 'true'
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}

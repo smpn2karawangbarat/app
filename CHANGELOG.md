@@ -4,6 +4,21 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.16.0] - 2026-12-02 - Desain Ulang Halaman Login
+
+### Diubah
+- **Halaman login** dirancang ulang dengan banner sambutan bergaya aplikasi e-Rapor:
+  - panel hijau bergradasi dengan logo sekolah, nama aplikasi **SPENDA**, dan motto
+    *Belajar • Berkarya • Berprestasi*;
+  - judul **"Sekolah Digital, Masa Depan Cemerlang."** dan deskripsi yang mudah dipahami;
+  - tiga kartu fitur: **Data Sekolah Rapi**, **Ujian Online**, **Akses Sesuai Peran**;
+  - versi ringkas otomatis untuk layar HP.
+- **Kalimat teknis dihapus/diganti** dengan bahasa yang ramah pengguna, misalnya
+  "Selamat datang kembali — Masuk untuk melanjutkan ke dashboard sekolah Anda."
+- Form login lebih bersih: label **Username** dengan petunjuk NIP/NIPD/NISN/email,
+  tombol **lihat password**, tombol **Masuk** dengan panah, dan bantuan akun yang jelas.
+- Tampilan tetap responsif desktop & mobile serta mengikuti warna aksen tema.
+
 ## [0.15.0] - 2026-12-02 - Sinkronisasi Foto GitHub ke Supabase Storage
 
 ### Ditambahkan

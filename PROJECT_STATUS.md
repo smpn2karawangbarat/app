@@ -212,7 +212,7 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 | B-27 Monitoring Pengguna | DONE | `user_presence` + `user_login_events`; heartbeat Layout saat pindah menu & 60 detik; halaman `/sistem/monitoring`; Admin/Operator/Kepsek semua, Guru/Walas sesuai tugas |
 | B-28 LJO Fase B: Kegiatan Penilaian admin | DONE | Tabel `assessment_events/subjects/answer_keys/participants`; halaman `/akademik/penilaian`; jadwal mapel + kunci admin-only; generate/impor No. Peserta; ruang/kursi/kehadiran; kartu peserta; E2E 132 PASS |
 | B-29 LJO Fase C: Lembar Jawaban siswa | DONE | `/ljo`: 40 soal/4 halaman, simpan draf, review + peringatan, submit sekali, skor otomatis, read-only, rekap, kartu digital, esai/survey, susulan; E2E 148 PASS. Fase D (hasil Guru/Walas) belum |
-| B-30 LJO Fase D: Hasil Guru/Walas + PH/PTS guru | DONE | `/akademik/hasil`; hasil terfilter per peran; filter mapel/kelas, rekap rata-rata, Copy/Excel/PDF/Print; guru dapat membuat/mengelola PTS/PH kelasnya; E2E 160 PASS |
+| B-30 LJO Fase D: Hasil Guru/Walas + PH/PTS guru | DONE | Tab **Hasil Penilaian** di `/akademik/penilaian`; hasil terfilter per peran; filter mapel/kelas, rekap rata-rata, Copy/Excel/PDF/Print; guru dapat membuat/mengelola PTS/PH kelasnya; E2E 160 PASS |
 | B-17 Generator akun Guru/Siswa | DONE | RPC `admin_generate_person_accounts`; maks 50/batch; E2E; belum massal staging |
 | B-18 Modal Rombel + pagination | DONE | Wali kelas clickable (`admin_set_homeroom`), Anggota Rombel, Pembelajaran, pagination; E2E 93 PASS |
 
@@ -254,6 +254,13 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   Tahun pelajaran 2026/2027 dikoreksi menjadi `2026-07-01` s/d `2027-06-30`
   (sebelumnya `2027-07-01` sehingga cohort salah menjadi `2728`).
 - **Uji terakhir: 165 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Kegiatan Penilaian** kini memiliki tab **Jadwal Mapel, Peserta, Kartu Peserta, Hasil
+  Penilaian** (paling kanan). Setiap tab punya Copy/Excel/PDF/Print.
+- **Peserta**: filter kelas, sort Nama/Kelas/Ruang; kolom Kehadiran dihilangkan sementara.
+- **Kartu Peserta**: filter kelas + filter photo, sort Nama/Kelas/Ruang/Agama, preview foto,
+  dan **Cetak 12 Kartu/A4**.
+- Rencana kustomisasi kartu (Logo Pemda/Sekolah, Kop, Stempel, TTD Kepsek/Walas) dicatat
+  di MasterPlan.
 - **Impor Ruang** tersedia di `/ruang` (CSV/XLSX + template).
 - **Generate peserta** dapat mencentang ruang dari Rombel dan No. Meja/Kursi otomatis
   (Meja: 2 siswa/meja; Kursi: 1 siswa/kursi).
@@ -261,7 +268,7 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 - **Rombel → Ruang** memakai dropdown pilih ruang di modal, lalu Simpan.
 - Uji Coba LJO 1 staging sudah memakai `Meja-1/Meja-2`; ruang masih kosong sampai Admin
   mengimpor ruang dan menautkannya ke Rombel.
-- **Fase D LJO selesai**: halaman **Hasil Penilaian** (`/akademik/hasil`) untuk Admin/
+- **Fase D LJO selesai**: tab **Hasil Penilaian** di `/akademik/penilaian` untuk Admin/
   Operator/Kepsek, Guru (mapel/kelas diampu), Walas (semua mapel kelasnya); filter
   mapel/kelas, rekap rata-rata, export; guru dapat membuat/mengelola PTS/PH kelasnya
   (hanya mapel yang diampu).

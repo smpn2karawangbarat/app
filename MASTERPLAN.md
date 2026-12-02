@@ -45,7 +45,7 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 | 4 | Perangkat Pembelajaran | [BELUM] | |
 | 5 | Bank Soal | [BELUM] | |
 | 6 | Asesmen dan Penilaian | [SEBAGIAN] | LJO Fase A–D selesai (kegiatan, peserta, jawaban, hasil, susulan, PH/PTS guru); e-Rapor/catatan nilai penuh belum |
-| 6a | LJO — Lembar Jawaban Online | [SELESAI] | `/akademik/penilaian`, `/ljo`, `/akademik/hasil`; Fase A–D teruji |
+| 6a | LJO - Lembar Jawaban Online | [SELESAI] | `/akademik/penilaian` (tab Jadwal/Peserta/Kartu/Hasil), `/ljo`; Fase A-D teruji |
 | 7 | LMS | [BELUM] | |
 | 8 | Jurnal Siswa | [BELUM] | |
 | 9 | Integrasi e-Rapor dan Dapodik lanjutan | [MENUNGGU] | Hanya setelah kelayakan dan izin terverifikasi |
@@ -84,7 +84,7 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 
 **Fungsi backend utama:** `resolve_login_identifier`, `current_user_context`, `import_apply`, `import_rollback`, `security_overview`, helper RLS (`is_homeroom_of`, `teaches_classroom`, dll), `admin_create_account` dkk., `login_period_options`, `admin_set_homeroom`, `admin_generate_person_accounts`, `slugify_username`, `admin_import_learning_emails`, `learning_email_check`, `ekskul_*`/`is_ekskul_pembina`, `is_walas_of_student`, `student_cohort_code`, `student_photo_context`, `save_student_photo`, `delete_student_photo`, `touch_presence`, `log_auth_event`, `monitoring_presence`, `assessment_*` (event/subject/peserta/kartu/hasil), `can_manage_assessment_event`, `ljo_*` (overview/paper/draf/submit/hasil/susulan).
 
-**Halaman:** Dashboard, Login (pilih TP/Semester/Email), data referensi (`DataPage`/`dataConfigs.tsx`, pagination), `RombelPage.tsx` (modal wali/anggota/pembelajaran/ruang), `RoomsPage.tsx` (CRUD ruang), `MonitoringPage.tsx` (presence/menu aktif), `AssessmentPage.tsx` (Kegiatan Penilaian LJO Fase B + PH/PTS guru), `LjoPage.tsx` (LJO siswa Fase C), `AssessmentResultsPage.tsx` (hasil Guru/Walas Fase D), `EmailBelajarPage.tsx`, `EkskulPage.tsx` (pembina/anggota/Copy/Excel/Import), Import Wizard dan Riwayat, `UsersPage.tsx` (tab, profil, generator), `ProfilePage.tsx`, `AppearancePage.tsx` (tema), Audit, Keamanan.
+**Halaman:** Dashboard, Login (pilih TP/Semester/Email), data referensi (`DataPage`/`dataConfigs.tsx`, pagination), `RombelPage.tsx` (modal wali/anggota/pembelajaran/ruang), `RoomsPage.tsx` (CRUD ruang), `MonitoringPage.tsx` (presence/menu aktif), `AssessmentPage.tsx` (Kegiatan Penilaian LJO Fase B + PH/PTS guru + tab Hasil), `LjoPage.tsx` (LJO siswa Fase C), `ResultsTab.tsx` (hasil Guru/Walas Fase D), `EmailBelajarPage.tsx`, `EkskulPage.tsx` (pembina/anggota/Copy/Excel/Import), Import Wizard dan Riwayat, `UsersPage.tsx` (tab, profil, generator), `ProfilePage.tsx`, `AppearancePage.tsx` (tema), Audit, Keamanan.
 
 **Sumber kebenaran wali kelas:** `teaching_assignments.is_homeroom` (dipakai RLS dan `current_user_context`).
 
@@ -154,4 +154,5 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 | 2026-12-02 | Guard mapel PH/PTS guru: hanya mapel yang diampu + filter UI; 28 migrasi, 87 fungsi; E2E 160 PASS | Asisten |
 | 2026-12-02 | Nomor peserta `YY-GGGG-KKK-T` + renumber PSAS 1.286, hapus filter periode, Uji Coba LJO 1; 29 migrasi, 88 fungsi; E2E 161 PASS | Asisten |
 | 2026-12-02 | Impor Ruang, ruang/no meja-kursi otomatis, impor peserta lengkap; 30 migrasi, 89 fungsi; E2E 165 PASS | Asisten |
+| 2026-12-02 | Hasil Penilaian jadi tab, filter/sort Peserta & Kartu, foto preview, cetak 12/A4, export tiap tab | Asisten |
 | 2026-12-02 | LJO Fase E selesai: build/typecheck, E2E 160 PASS, dokumentasi, migrasi 28 terpasang, deploy `fa85b84` sukses | Asisten |

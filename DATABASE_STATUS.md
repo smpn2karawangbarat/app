@@ -522,7 +522,7 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Rekap | Jumlah siswa, sudah kirim, rata-rata nilai, status per mapel, Copy/Excel/PDF/Print |
 | PH/PTS guru | `assessment_event_save` + `assessment_subject_save` + `assessment_generate_participants` mengizinkan guru untuk **PH/PTS, scope KELAS, kelas yang diampu** |
 | Guard | `can_manage_assessment_event`; guru tidak bisa PSAS/PSAT/sekolah/kelas lain |
-| UI | `src/pages/AssessmentResultsPage.tsx` (`/akademik/hasil`); form Kegiatan Penilaian menyesuaikan peran guru |
+| UI | Tab **Hasil Penilaian** di `AssessmentPage.tsx` (komponen `ResultsTab`); form Kegiatan Penilaian menyesuaikan peran guru |
 | Uji | E2E bagian 12; total **160 PASS / 0 FAIL**; smoke test guru (form hanya PTS/PH, kelas 7.A/7.B, scope terkunci) |
 
 ---

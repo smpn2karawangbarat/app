@@ -1,24 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart3, Search } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { usePeriod } from '../context/PeriodContext'
 import { fetchAllRows } from '../lib/fetch-all'
-import { PageHeader, Spinner, Alert, EmptyState, Badge } from '../components/ui'
+import { Spinner, Alert, EmptyState, Badge } from '../components/ui'
 import { Pagination, usePagination } from '../components/Pagination'
 import { TableExportToolbar } from '../components/TableExportToolbar'
-
-interface EventRow {
-  id: string
-  type: string
-  title: string
-  status: string
-  academic_year_id: string
-  academic_year_code: string
-  semester_name: string
-  classroom_name: string | null
-  subject_count: number
-  participant_count: number
-}
 
 interface SubjectRow {
   id: string
@@ -29,7 +15,6 @@ interface SubjectRow {
 interface ResultRow {
   subject_id: string
   subject_name: string
-  subject_code: string
   question_count: number
   max_score: number
   student_id: string
@@ -39,7 +24,6 @@ interface ResultRow {
   classroom_name: string | null
   classroom_id: string | null
   participant_no: string | null
-  attendance_status: string
   status: string
   score: number | null
   correct_count: number | null
@@ -69,77 +53,47 @@ function formatDateTime(value: string | null) {
   })
 }
 
-export default function AssessmentResultsPage() {
-  const { selectedAcademicYearId, selectedSemesterId, selectedAcademicYear, selectedSemester, school } =
-    usePeriod()
-  const [events, setEvents] = useState<EventRow[]>([])
-  const [eventId, setEventId] = useState('')
+export default function ResultsTab({
+  eventId,
+  eventTitle,
+  academicYearId,
+}: {
+  eventId: string
+  eventTitle: string
+  academicYearId: string
+}) {
   const [subjects, setSubjects] = useState<SubjectRow[]>([])
   const [subjectId, setSubjectId] = useState('')
   const [classrooms, setClassrooms] = useState<ClassroomOption[]>([])
   const [classroomId, setClassroomId] = useState('')
   const [rows, setRows] = useState<ResultRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadingRows, setLoadingRows] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
 
   useEffect(() => {
-    void (async () => {
-      setLoading(true)
-      setError(null)
-      const { data, error: err } = await supabase.rpc('assessment_event_overview', {
-        p_academic_year_id: selectedAcademicYearId || null,
-        p_semester_id: selectedSemesterId || null,
-      })
-      if (err) {
-        setError(err.message)
-        setEvents([])
-        setEventId('')
-      } else {
-        const list = (data ?? []) as EventRow[]
-        setEvents(list)
-        setEventId((current) => (list.some((e) => e.id === current) ? current : list[0]?.id ?? ''))
-      }
-      setLoading(false)
-    })()
-  }, [selectedAcademicYearId, selectedSemesterId])
-
-  const currentEvent = useMemo(
-    () => events.find((e) => e.id === eventId) ?? null,
-    [events, eventId],
-  )
-
-  useEffect(() => {
-    if (!eventId) {
-      setSubjects([])
-      setClassrooms([])
-      setSubjectId('')
-      setClassroomId('')
-      setRows([])
-      return
-    }
+    setSubjectId('')
+    setClassroomId('')
+    setRows([])
+    if (!eventId) return
     void (async () => {
       const [subRes, classRows] = await Promise.all([
         supabase.rpc('assessment_subjects_list', { p_event_id: eventId }),
         fetchAllRows<ClassroomOption>('classrooms', 'id,name,academic_year_id', {
           orderBy: { column: 'name' },
-          filter: (q) => q.eq('academic_year_id', currentEvent?.academic_year_id ?? ''),
+          filter: (q) => q.eq('academic_year_id', academicYearId),
         }),
       ])
       if (subRes.error) setError(subRes.error.message)
       else setSubjects((subRes.data ?? []) as SubjectRow[])
       setClassrooms(classRows)
-      setSubjectId('')
-      setClassroomId('')
     })()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventId])
+  }, [eventId, academicYearId])
 
   useEffect(() => {
     if (!eventId) return
     void (async () => {
-      setLoadingRows(true)
+      setLoading(true)
       setError(null)
       const { data, error: err } = await supabase.rpc('assessment_results_rows', {
         p_event_id: eventId,
@@ -152,7 +106,7 @@ export default function AssessmentResultsPage() {
       } else {
         setRows((data ?? []) as ResultRow[])
       }
-      setLoadingRows(false)
+      setLoading(false)
     })()
   }, [eventId, subjectId, classroomId])
 
@@ -197,50 +151,11 @@ export default function AssessmentResultsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Hasil Penilaian"
-        description="Rekap hasil LJO. Admin/Operator/Kepala Sekolah melihat semua; Guru melihat mapel/kelas yang diampu; Walas melihat semua mapel kelasnya."
-        actions={
-          <TableExportToolbar
-            title="Hasil Penilaian"
-            subtitle={`${school?.name ?? ''} · ${currentEvent?.title ?? ''}`}
-            columns={[
-              'No', 'Nama', 'NIPD', 'NISN', 'Kelas', 'Mapel', 'No. Peserta',
-              'Status', 'Benar', 'Nilai', 'Maks', 'Dikirim',
-            ]}
-            rows={exportRows}
-            disabled={filtered.length === 0}
-          />
-        }
-      />
-
-      <div className="mb-4 space-y-2">
-        {error && <Alert tone="error" title="Gagal">{error}</Alert>}
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-end gap-2">
-        <div className="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
-          Periode kerja: <strong>{selectedAcademicYear?.code ?? '—'}</strong>{' '}
-          {selectedSemester?.name ?? ''} · ubah periode dengan logout lalu login
-        </div>
-        <div className="min-w-[220px]">
-          <label className="label" htmlFor="res-event">Kegiatan</label>
-          <select
-            id="res-event"
-            className="input"
-            value={eventId}
-            onChange={(e) => setEventId(e.target.value)}
-          >
-            <option value="">— Pilih kegiatan —</option>
-            {events.map((e) => (
-              <option key={e.id} value={e.id}>{e.title} ({e.type})</option>
-            ))}
-          </select>
-        </div>
+      <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
-          <label className="label" htmlFor="res-subject">Mapel</label>
+          <label className="label" htmlFor="hasil-subject">Mapel</label>
           <select
-            id="res-subject"
+            id="hasil-subject"
             className="input"
             value={subjectId}
             onChange={(e) => setSubjectId(e.target.value)}
@@ -252,9 +167,9 @@ export default function AssessmentResultsPage() {
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="res-class">Kelas</label>
+          <label className="label" htmlFor="hasil-class">Kelas</label>
           <select
-            id="res-class"
+            id="hasil-class"
             className="input"
             value={classroomId}
             onChange={(e) => setClassroomId(e.target.value)}
@@ -266,56 +181,56 @@ export default function AssessmentResultsPage() {
           </select>
         </div>
         <div className="relative min-w-[210px] flex-1">
-          <label className="label" htmlFor="res-query">Cari</label>
+          <label className="label" htmlFor="hasil-query">Cari</label>
           <Search className="pointer-events-none absolute left-3 top-[34px] h-4 w-4 text-slate-400" />
           <input
-            id="res-query"
+            id="hasil-query"
             className="input pl-9"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Nama / NIPD / kelas / mapel…"
           />
         </div>
+        <TableExportToolbar
+          title={`Hasil Penilaian · ${eventTitle}`}
+          subtitle="Admin/Operator/Kepsek semua; Guru mapel/kelas diampu; Walas kelasnya."
+          columns={[
+            'No', 'Nama', 'NIPD', 'NISN', 'Kelas', 'Mapel', 'No. Peserta',
+            'Status', 'Benar', 'Nilai', 'Maks', 'Dikirim',
+          ]}
+          rows={exportRows}
+          disabled={filtered.length === 0}
+        />
       </div>
 
-      {currentEvent && (
-        <div className="mb-4 grid gap-3 sm:grid-cols-4">
-          <div className="card card-pad">
-            <div className="text-xs font-semibold uppercase text-slate-500">Kegiatan</div>
-            <div className="mt-1 text-sm font-medium text-slate-800">{currentEvent.type}</div>
-            <div className="text-xs text-slate-400">{currentEvent.status}</div>
-          </div>
-          <div className="card card-pad">
-            <div className="text-xs font-semibold uppercase text-slate-500">Siswa</div>
-            <div className="mt-1 text-2xl font-bold text-slate-900">{uniqueStudents}</div>
-            <div className="text-xs text-slate-400">dalam filter ini</div>
-          </div>
-          <div className="card card-pad">
-            <div className="text-xs font-semibold uppercase text-slate-500">Sudah Kirim</div>
-            <div className="mt-1 text-2xl font-bold text-slate-900">{submittedRows.length}</div>
-            <div className="text-xs text-slate-400">dari {rows.length} baris</div>
-          </div>
-          <div className="card card-pad">
-            <div className="text-xs font-semibold uppercase text-slate-500">Rata-rata</div>
-            <div className="mt-1 text-2xl font-bold text-slate-900">
-              {average ? average.toFixed(2) : '—'}
-            </div>
-            <div className="text-xs text-slate-400">nilai terkirim</div>
-          </div>
+      {error && <Alert tone="error" title="Gagal">{error}</Alert>}
+
+      <div className="mb-4 grid gap-3 sm:grid-cols-4">
+        <div className="card card-pad">
+          <div className="text-xs font-semibold uppercase text-slate-500">Siswa</div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">{uniqueStudents}</div>
+          <div className="text-xs text-slate-400">dalam filter ini</div>
         </div>
-      )}
+        <div className="card card-pad">
+          <div className="text-xs font-semibold uppercase text-slate-500">Sudah Kirim</div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">{submittedRows.length}</div>
+          <div className="text-xs text-slate-400">dari {rows.length} baris</div>
+        </div>
+        <div className="card card-pad">
+          <div className="text-xs font-semibold uppercase text-slate-500">Rata-rata</div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">
+            {average ? average.toFixed(2) : '—'}
+          </div>
+          <div className="text-xs text-slate-400">nilai terkirim</div>
+        </div>
+        <div className="card card-pad">
+          <div className="text-xs font-semibold uppercase text-slate-500">Mapel</div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">{subjects.length}</div>
+          <div className="text-xs text-slate-400">dalam kegiatan</div>
+        </div>
+      </div>
 
       {loading ? (
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <Spinner /> Memuat kegiatan…
-        </div>
-      ) : !eventId ? (
-        <EmptyState
-          icon={<BarChart3 className="h-5 w-5" />}
-          title="Pilih kegiatan"
-          description="Hasil akan tampil setelah memilih kegiatan yang memiliki jadwal mapel."
-        />
-      ) : loadingRows ? (
         <div className="flex items-center gap-2 text-sm text-slate-500">
           <Spinner /> Memuat hasil…
         </div>

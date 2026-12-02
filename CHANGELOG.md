@@ -4,6 +4,30 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.13.0] - 2026-12-02 - Tab Hasil, Filter/Sort Peserta & Kartu, Cetak 12/A4
+
+### Diubah
+- **Hasil Penilaian dipindah** dari menu utama menjadi tab paling kanan di
+  **Kegiatan Penilaian**, bersama Jadwal Mapel, Peserta, dan Kartu Peserta.
+- **Tab Peserta**:
+  - tambah filter kelas;
+  - hapus kolom Kehadiran untuk sementara;
+  - sort Nama, Kelas, Ruang;
+  - Copy/Excel/PDF/Print.
+- **Tab Kartu Peserta**:
+  - filter kelas dan filter photo (semua/sudah ada/belum ada);
+  - sort Nama, Kelas, Ruang, Agama;
+  - preview foto kecil;
+  - Copy/Excel/PDF/Print + **Cetak 12 Kartu/A4**.
+- **Jadwal Mapel** dan **Hasil** mendapat Copy/Excel/PDF/Print.
+- Layout cetak kartu 2 kolom × 6 baris (12 kartu per A4), dengan kolom nomor peserta,
+  nama, email belajar, NISN/NIPD, TTL, L/P, kelas, ruang, foto, dan area TTD.
+- Catatan rencana: upload Logo Pemda/Sekolah, Kop, Stempel, TTD Kepsek/Walas.
+
+### Diuji
+- `typecheck`/`build` lulus; E2E **165 PASS / 0 FAIL** (backend tidak berubah).
+- Halaman Hasil lama `/akademik/hasil` dihapus dari navigasi.
+
 ## [0.12.0] - 2026-12-02 - Impor Ruang, Ruang/Meja/Kursi Otomatis, Impor Peserta Lengkap
 
 ### Ditambahkan

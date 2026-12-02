@@ -174,7 +174,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-27 | Monitoring Pengguna | DONE | `user_presence`, `user_login_events`, heartbeat 60s, halaman monitoring per peran |
 | B-28 | LJO Fase B: Kegiatan Penilaian admin | DONE | `assessment_events/subjects/answer_keys/participants`, jadwal, generate/impor No. Peserta, ruang, kartu; E2E 132 PASS |
 | B-29 | LJO Fase C: Lembar Jawaban siswa | DONE | `/ljo`: 40 soal/4 halaman, draf, review, submit sekali, skor, read-only, rekap, kartu, esai/survey, susulan; E2E 148 PASS |
-| B-30 | LJO Fase D: Hasil Guru/Walas + PH/PTS guru | DONE | `/akademik/hasil`; RPC `assessment_results_rows`; filter mapel/kelas; export; guru buat PTS/PH kelasnya; E2E 160 PASS |
+| B-30 | LJO Fase D: Hasil Guru/Walas + PH/PTS guru | DONE | Tab **Hasil Penilaian** di `/akademik/penilaian`; RPC `assessment_results_rows`; filter mapel/kelas; export; guru buat PTS/PH kelasnya; E2E 160 PASS |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
 
@@ -331,6 +331,16 @@ Keputusan sementara untuk esai:
 - Impor mencocokkan **kode** lebih dulu, lalu **nama**; data yang ada diperbarui.
 - Rombel diedit lewat tombol **Ruang** → **dropdown pilih ruang** → Simpan.
 
+#### 4.5.10 Kartu Peserta & Kustomisasi (rencana lanjutan)
+
+- Kartu dicetak **12 kartu per lembar A4** (2 kolom × 6 baris).
+- Tab Kartu memiliki filter kelas dan filter photo (sudah/belum ada), serta sort
+  Nama/Kelas/Ruang/Agama.
+- Setiap tab (Jadwal, Peserta, Kartu, Hasil) memiliki Copy/Excel/PDF/Print.
+- **Rencana pengembangan** (belum dibuat): unggah **Logo Pemda**, **Logo Sekolah**,
+  **Kop Sekolah**, **Stempel**, **TTD Kepala Sekolah**, **TTD Walas**, dan pengaturan
+  layout kartu per sekolah.
+
 ### 4.6 Backlog Pembina Ekstrakurikuler (rencana, belum dikerjakan)
 
 Fondasi data ekskul + pembina + anggota sudah selesai. Fitur berikut dicatat untuk tahap
@@ -394,6 +404,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-02 | (uncommitted) | B-30: LJO Fase D — hasil Guru/Walas, filter mapel/kelas, export, guru buat PH/PTS kelasnya | typecheck/build LULUS; E2E **160 PASS / 0 FAIL**; smoke test guru; 27 migrasi/86 fungsi | DONE |
 | 2026-12-02 | (uncommitted) | Nomor peserta `YY-GGGG-KKK-T` + format ulang, hapus filter periode, Uji Coba LJO 1 | E2E **161 PASS / 0 FAIL**; staging PSAS 1.286 peserta diformat ulang; 29 migrasi/88 fungsi | DONE |
 | 2026-12-02 | (uncommitted) | Impor Ruang, ruang/no meja/kursi otomatis, impor peserta lengkap | E2E **165 PASS / 0 FAIL**; Uji Coba LJO 1 `Meja-1/Meja-2`; 30 migrasi/89 fungsi | DONE |
+| 2026-12-02 | (uncommitted) | Hasil jadi tab, filter/sort Peserta & Kartu, foto preview, cetak 12 kartu/A4, export tiap tab | typecheck/build LULUS; E2E 165 PASS; rencana logo/kop/TTD dicatat | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

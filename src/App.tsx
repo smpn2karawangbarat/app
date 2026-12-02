@@ -15,7 +15,6 @@ import EkskulPage from './pages/EkskulPage'
 import RoomsPage from './pages/RoomsPage'
 import MonitoringPage from './pages/MonitoringPage'
 import AssessmentPage from './pages/AssessmentPage'
-import AssessmentResultsPage from './pages/AssessmentResultsPage'
 import LjoPage from './pages/LjoPage'
 import {
   SekolahPage,
@@ -121,7 +120,6 @@ const PAGE_ELEMENTS: Record<string, ReactNode> = {
   '/pembelajaran': <PembelajaranPage />,
   '/email-belajar': <EmailBelajarPage />,
   '/akademik/penilaian': <AssessmentPage />,
-  '/akademik/hasil': <AssessmentResultsPage />,
   '/ljo': <LjoPage />,
   '/kesiswaan/ekskul': <EkskulPage />,
   '/import': <ImportWizard />,

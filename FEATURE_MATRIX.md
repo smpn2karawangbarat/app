@@ -91,7 +91,7 @@
 
 | Modul | Status | Peran | Rute | Catatan |
 |---|---|---|---|---|
-| Penilaian / LJO | ✅ | Admin/Operator (tulis); Kepala Sekolah (baca); Guru/Walas (hasil + PH/PTS); Siswa (kerjakan) | `/akademik/penilaian`, `/akademik/hasil`, `/ljo` | `assessment_*` | Fase B–D selesai |
+| Penilaian / LJO | ✅ | Admin/Operator (tulis); Kepala Sekolah (baca); Guru/Walas (hasil + PH/PTS); Siswa (kerjakan) | `/akademik/penilaian`, `/ljo` | `assessment_*` | Tab Jadwal/Peserta/Kartu/Hasil; Fase B–D selesai |
 | Jurnal Mengajar | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/jurnal` | — |
 | Presensi | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/presensi` | — |
 | CBT / Ujian | ⏸️ | Staf, Guru | `/akademik/cbt` | Digabung ke rencana LJO (**Kegiatan Penilaian**) |
@@ -146,7 +146,7 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 | Kegiatan Penilaian | `src/pages/AssessmentPage.tsx` | `assessment_events`, `assessment_subjects`, `assessment_answer_keys`, `assessment_participants`, `rooms` | `assessment_event_save/delete/overview`, `assessment_subject_save/delete/list`, `assessment_generate_participants`, `assessment_apply_room_seats`, `assessment_import_participant_numbers`, `assessment_participant_cards` |
 | LJO siswa | `src/pages/LjoPage.tsx` | `assessment_participants`, `assessment_subjects`, `assessment_answers`, `assessment_answer_keys`, `assessment_makeups` | `ljo_student_overview`, `ljo_get_paper`, `ljo_save_answers`, `ljo_submit`, `ljo_results` |
 | Susulan LJO | `src/pages/AssessmentPage.tsx` | `assessment_makeups` | `ljo_open_makeup` |
-| Hasil Penilaian | `src/pages/AssessmentResultsPage.tsx` | `assessment_answers`, `assessment_participants`, `assessment_subjects`, `teaching_assignments` | `assessment_results_rows` |
+| Hasil Penilaian | `src/components/ResultsTab.tsx` | `assessment_answers`, `assessment_participants`, `assessment_subjects`, `teaching_assignments` | `assessment_results_rows` |
 | PH/PTS guru | `src/pages/AssessmentPage.tsx` | `assessment_events`, `assessment_subjects`, `assessment_participants` | `assessment_event_save`, `assessment_subject_save`, `assessment_generate_participants`, `can_manage_assessment_event` |
 | Pembelajaran | `src/pages/PembelajaranPage.tsx` | `teaching_assignments`, `classrooms`, `subjects`, `teachers` | helper RLS |
 | Mata Pelajaran | `src/pages/MapelPage.tsx` | `subjects` | helper RLS |
@@ -187,8 +187,8 @@ Fitur berikut diverifikasi pada URL online:
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Catatan rilis:** rilis **0.12.0** menambahkan **Impor Ruang** (CSV/XLSX + template),
-generate **Ruang dari Rombel** dan **No. Meja/Kursi** otomatis, serta impor peserta
-`NIPD,NoPeserta,Ruang,No.Meja/Kursi`. Rilis 0.11.0 menghapus filter periode, memakai
-nomor peserta `YY-GGGG-KKK-T`, dan menambahkan Uji Coba LJO 1.
+**Catatan rilis:** rilis **0.13.0** memindahkan **Hasil Penilaian** menjadi tab di
+Kegiatan Penilaian, menambah filter/sort Peserta & Kartu, preview/filter photo, dan
+**Cetak 12 Kartu/A4**; semua tab punya Copy/Excel/PDF/Print. Rilis 0.12.0 menambahkan
+Impor Ruang, ruang/no meja-kursi otomatis, dan impor peserta lengkap.
 Skema online: **30 migrasi, 29 tabel, 56 policy, 89 fungsi**.

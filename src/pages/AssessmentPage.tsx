@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
+  ArrowUpDown,
+  BarChart3,
   CalendarDays,
   CheckCircle2,
   ClipboardList,
@@ -22,6 +26,8 @@ import { fetchAllRows } from '../lib/fetch-all'
 import { PageHeader, Spinner, Alert, EmptyState, Badge } from '../components/ui'
 import { Modal } from '../components/Modal'
 import { Pagination, usePagination } from '../components/Pagination'
+import { TableExportToolbar } from '../components/TableExportToolbar'
+import ResultsTab from '../components/ResultsTab'
 
 type EventType = 'PSAS' | 'PSAT' | 'PTS' | 'PH' | 'LAINNYA'
 type EventStatus = 'draft' | 'active' | 'closed'
@@ -198,7 +204,7 @@ export default function AssessmentPage() {
   const [filterStatus, setFilterStatus] = useState('')
   const [query, setQuery] = useState('')
 
-  const [tab, setTab] = useState<'jadwal' | 'peserta' | 'kartu'>('jadwal')
+  const [tab, setTab] = useState<'jadwal' | 'peserta' | 'kartu' | 'hasil'>('jadwal')
   const [eventFormOpen, setEventFormOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<EventRow | null>(null)
   const [subjectFormOpen, setSubjectFormOpen] = useState(false)
@@ -208,6 +214,10 @@ export default function AssessmentPage() {
   const [makeupFor, setMakeupFor] = useState<CardRow | null>(null)
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [cardClassFilter, setCardClassFilter] = useState('')
+  const [cardPhotoFilter, setCardPhotoFilter] = useState<'all' | 'has' | 'none'>('all')
+  const [cardSortKey, setCardSortKey] = useState<'name' | 'class' | 'room' | 'religion'>('name')
+  const [cardSortDir, setCardSortDir] = useState<'asc' | 'desc'>('asc')
 
   async function loadLookups() {
     const [s, c, r] = await Promise.all([
@@ -293,6 +303,10 @@ export default function AssessmentPage() {
   useEffect(() => {
     if (eventId) {
       setTab('jadwal')
+      setCardClassFilter('')
+      setCardPhotoFilter('all')
+      setCardSortKey('name')
+      setCardSortDir('asc')
       void loadDetail(eventId)
     } else {
       setSubjectRows([])
@@ -329,15 +343,46 @@ export default function AssessmentPage() {
     listPagination.setPage(1)
   }, [query, filterType, filterStatus, listPagination.setPage])
 
-  const cardPagination = usePagination(cards.length, 25)
+  const cardClasses = useMemo(
+    () =>
+      Array.from(new Set(cards.map((c) => c.classroom_name).filter((v): v is string => Boolean(v)))).sort(
+        (a, b) => a.localeCompare(b, 'id'),
+      ),
+    [cards],
+  )
+
+  const cardFiltered = useMemo(() => {
+    const list = cards.filter((c) => {
+      if (cardClassFilter && c.classroom_name !== cardClassFilter) return false
+      if (cardPhotoFilter === 'has' && !c.photo_path) return false
+      if (cardPhotoFilter === 'none' && c.photo_path) return false
+      return true
+    })
+    const dir = cardSortDir === 'asc' ? 1 : -1
+    list.sort((a, b) => {
+      if (cardSortKey === 'class') {
+        return dir * (a.classroom_name ?? '').localeCompare(b.classroom_name ?? '', 'id')
+      }
+      if (cardSortKey === 'room') {
+        return dir * (a.room_name ?? '').localeCompare(b.room_name ?? '', 'id')
+      }
+      if (cardSortKey === 'religion') {
+        return dir * (a.religion ?? '').localeCompare(b.religion ?? '', 'id')
+      }
+      return dir * a.full_name.localeCompare(b.full_name, 'id')
+    })
+    return list
+  }, [cards, cardClassFilter, cardPhotoFilter, cardSortKey, cardSortDir])
+
+  const cardPagination = usePagination(cardFiltered.length, 25)
   useEffect(() => {
     cardPagination.setPage(1)
-  }, [cards.length, cardPagination.setPage])
+  }, [cardFiltered.length, cardClassFilter, cardPhotoFilter, cardSortKey, cardSortDir, cardPagination.setPage])
 
   // Hanya buat signed URL untuk foto pada halaman kartu yang sedang tampil.
   useEffect(() => {
     const start = (cardPagination.page - 1) * cardPagination.pageSize
-    const visible = cards.slice(start, start + cardPagination.pageSize)
+    const visible = cardFiltered.slice(start, start + cardPagination.pageSize)
     const paths = Array.from(
       new Set(visible.map((c) => c.photo_path).filter((p): p is string => Boolean(p))),
     )
@@ -358,7 +403,7 @@ export default function AssessmentPage() {
     return () => {
       cancelled = true
     }
-  }, [cards, cardPagination.page, cardPagination.pageSize])
+  }, [cardFiltered, cardPagination.page, cardPagination.pageSize])
 
   function openCreateEvent() {
     setEditingEvent(null)
@@ -552,7 +597,21 @@ export default function AssessmentPage() {
     if (eventId) await loadDetail(eventId)
   }
 
-  const cardExportRows = cards.map((c, i) => [
+  const scheduleExportRows = subjectRows.map((s, i) => [
+    i + 1,
+    s.subject_name,
+    s.subject_code,
+    s.grade_level ? `Kelas ${s.grade_level}` : 'Semua tingkat',
+    formatDateTime(s.starts_at),
+    formatDateTime(s.ends_at),
+    s.question_count,
+    s.per_page,
+    s.max_score,
+    s.allow_essay ? 'Ya' : 'Tidak',
+    s.key_set ? 'Terisi' : 'Belum',
+  ])
+
+  const cardExportRows = cardFiltered.map((c, i) => [
     i + 1,
     c.nisd,
     c.full_name,
@@ -566,6 +625,28 @@ export default function AssessmentPage() {
     c.religion ?? '—',
     c.photo_path ? 'Ada' : 'Belum',
   ])
+
+  async function printCardsA4() {
+    if (!currentEvent) return
+    if (cardFiltered.length === 0) {
+      window.alert('Tidak ada kartu pada filter ini.')
+      return
+    }
+    const paths = Array.from(
+      new Set(cardFiltered.map((c) => c.photo_path).filter((p): p is string => Boolean(p))),
+    )
+    const urls: Record<string, string> = {}
+    for (let i = 0; i < paths.length; i += 100) {
+      const chunk = paths.slice(i, i + 100)
+      const { data } = await supabase.storage
+        .from('student-photos')
+        .createSignedUrls(chunk, 3600)
+      for (const item of data ?? []) {
+        if (item.path && item.signedUrl) urls[item.path] = item.signedUrl
+      }
+    }
+    renderCardsA4(currentEvent, cardFiltered, urls, school?.name ?? 'SMPN 2 Karawang Barat')
+  }
 
   if (eventId && currentEvent) {
     return (
@@ -621,6 +702,7 @@ export default function AssessmentPage() {
             { id: 'jadwal', label: 'Jadwal Mapel', icon: CalendarDays },
             { id: 'peserta', label: 'Peserta', icon: Users },
             { id: 'kartu', label: 'Kartu Peserta', icon: ClipboardList },
+            { id: 'hasil', label: 'Hasil Penilaian', icon: BarChart3 },
           ].map((t) => (
             <button
               key={t.id}
@@ -647,18 +729,27 @@ export default function AssessmentPage() {
               <p className="text-sm text-slate-500">
                 Kunci jawaban disimpan terpisah dan tidak pernah dikirim ke siswa.
               </p>
-              {canManageCurrent && (
-                <button
-                  className="btn-primary"
-                  onClick={() => {
-                    setEditingSubject(null)
-                    setFormError(null)
-                    setSubjectFormOpen(true)
-                  }}
-                >
-                  <Plus className="h-4 w-4" /> Tambah Jadwal Mapel
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <TableExportToolbar
+                  title={`Jadwal Mapel · ${currentEvent.title}`}
+                  subtitle={`${currentEvent.academic_year_code} ${currentEvent.semester_name}`}
+                  columns={['No', 'Mapel', 'Kode', 'Tingkat', 'Mulai', 'Selesai', 'Soal', 'Per Halaman', 'Skor Maks', 'Esai', 'Kunci']}
+                  rows={scheduleExportRows}
+                  disabled={subjectRows.length === 0}
+                />
+                {canManageCurrent && (
+                  <button
+                    className="btn-primary"
+                    onClick={() => {
+                      setEditingSubject(null)
+                      setFormError(null)
+                      setSubjectFormOpen(true)
+                    }}
+                  >
+                    <Plus className="h-4 w-4" /> Tambah Jadwal Mapel
+                  </button>
+                )}
+              </div>
             </div>
             {subjectRows.length === 0 ? (
               <EmptyState
@@ -740,6 +831,8 @@ export default function AssessmentPage() {
             isAdmin={isAdmin}
             canGenerate={canManageCurrent}
             canMakeup={canMakeup && Boolean(currentEvent)}
+            title={currentEvent.title}
+            subtitle={`${currentEvent.academic_year_code} ${currentEvent.semester_name}`}
             onGenerate={() => {
               setFormError(null)
               setGenerateOpen(true)
@@ -755,12 +848,33 @@ export default function AssessmentPage() {
             onRenumber={() => void renumberParticipants()}
             onUpdate={updateParticipant}
           />
-        ) : (
+        ) : tab === 'kartu' ? (
           <CardsTab
-            cards={cards}
+            cards={cardFiltered}
             photoUrls={photoUrls}
             pagination={cardPagination}
-            onExport={() => exportCards(currentEvent, cards, cardExportRows, photoUrls)}
+            classes={cardClasses}
+            classFilter={cardClassFilter}
+            onClassFilter={setCardClassFilter}
+            photoFilter={cardPhotoFilter}
+            onPhotoFilter={setCardPhotoFilter}
+            sortKey={cardSortKey}
+            sortDir={cardSortDir}
+            onSort={(key) => {
+              if (key === cardSortKey) setCardSortDir(cardSortDir === 'asc' ? 'desc' : 'asc')
+              else {
+                setCardSortKey(key)
+                setCardSortDir('asc')
+              }
+            }}
+            exportRows={cardExportRows}
+            onPrint={() => void printCardsA4()}
+          />
+        ) : (
+          <ResultsTab
+            eventId={currentEvent.id}
+            eventTitle={currentEvent.title}
+            academicYearId={currentEvent.academic_year_id}
           />
         )}
 
@@ -1508,6 +1622,8 @@ function ParticipantsTab({
   isAdmin,
   canGenerate,
   canMakeup,
+  title,
+  subtitle,
   onGenerate,
   onImport,
   onMakeup,
@@ -1520,55 +1636,122 @@ function ParticipantsTab({
   isAdmin: boolean
   canGenerate: boolean
   canMakeup: boolean
+  title: string
+  subtitle: string
   onGenerate: () => void
   onImport: () => void
   onMakeup: (card: CardRow) => void
   onRenumber: () => void
   onUpdate: (id: string, patch: Record<string, unknown>) => Promise<void>
 }) {
-  const pagination = usePagination(cards.length, 25)
   const [query, setQuery] = useState('')
+  const [classFilter, setClassFilter] = useState('')
+  const [sortKey, setSortKey] = useState<'name' | 'class' | 'room'>('name')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+
+  const classes = useMemo(
+    () =>
+      Array.from(new Set(cards.map((c) => c.classroom_name).filter((v): v is string => Boolean(v)))).sort(
+        (a, b) => a.localeCompare(b, 'id'),
+      ),
+    [cards],
+  )
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return cards
-    return cards.filter((c) =>
-      [c.full_name, c.nisd, c.nisn ?? '', c.participant_no ?? '', c.classroom_name ?? '']
+    const list = cards.filter((c) => {
+      if (classFilter && c.classroom_name !== classFilter) return false
+      if (!q) return true
+      return [c.full_name, c.nisd, c.nisn ?? '', c.participant_no ?? '', c.classroom_name ?? '']
         .join(' ')
         .toLowerCase()
-        .includes(q),
-    )
-  }, [cards, query])
+        .includes(q)
+    })
+    const dir = sortDir === 'asc' ? 1 : -1
+    list.sort((a, b) => {
+      if (sortKey === 'class') return dir * (a.classroom_name ?? '').localeCompare(b.classroom_name ?? '', 'id')
+      if (sortKey === 'room') return dir * (a.room_name ?? '').localeCompare(b.room_name ?? '', 'id')
+      return dir * a.full_name.localeCompare(b.full_name, 'id')
+    })
+    return list
+  }, [cards, query, classFilter, sortKey, sortDir])
+
+  const pagination = usePagination(filtered.length, 25)
   useEffect(() => {
     pagination.setPage(1)
-  }, [query, pagination.setPage])
+  }, [query, classFilter, sortKey, sortDir, pagination.setPage])
+
+  function toggleSort(key: 'name' | 'class' | 'room') {
+    if (key === sortKey) setSortDir(sortDir === 'asc' ? 'desc' : 'asc')
+    else {
+      setSortKey(key)
+      setSortDir('asc')
+    }
+  }
+
+  const exportRows = filtered.map((c, i) => [
+    i + 1,
+    c.full_name,
+    c.nisd,
+    c.nisn ?? '—',
+    c.classroom_name ?? '—',
+    c.participant_no ?? '—',
+    c.room_name ?? '—',
+    c.seat_no ?? '—',
+  ])
 
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <div className="relative max-w-sm flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            className="input pl-9"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari nama / NIPD / no peserta…"
-          />
-        </div>
-        {canGenerate && (
-          <div className="flex flex-wrap gap-2">
-            <button className="btn-secondary" onClick={onGenerate}>
-              <UserPlus className="h-4 w-4" /> Generate Peserta
-            </button>
-            {isAdmin && (
-              <button className="btn-secondary" onClick={onImport}>
-                <Upload className="h-4 w-4" /> Impor No. Peserta
-              </button>
-            )}
-            <button className="btn-secondary" onClick={onRenumber}>
-              <RefreshCw className="h-4 w-4" /> Format Ulang Nomor
-            </button>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              className="input pl-9"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari nama / NIPD / no peserta…"
+            />
           </div>
-        )}
+          <div>
+            <label className="label" htmlFor="peserta-class">Kelas</label>
+            <select
+              id="peserta-class"
+              className="input"
+              value={classFilter}
+              onChange={(e) => setClassFilter(e.target.value)}
+            >
+              <option value="">Semua kelas</option>
+              {classes.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <TableExportToolbar
+            title={`Peserta · ${title}`}
+            subtitle={subtitle}
+            columns={['No', 'Nama', 'NIPD', 'NISN', 'Kelas', 'No. Peserta', 'Ruang', 'No. Meja/Kursi']}
+            rows={exportRows}
+            disabled={filtered.length === 0}
+          />
+          {canGenerate && (
+            <>
+              <button className="btn-secondary" onClick={onGenerate}>
+                <UserPlus className="h-4 w-4" /> Generate Peserta
+              </button>
+              {isAdmin && (
+                <button className="btn-secondary" onClick={onImport}>
+                  <Upload className="h-4 w-4" /> Impor No. Peserta
+                </button>
+              )}
+              <button className="btn-secondary" onClick={onRenumber}>
+                <RefreshCw className="h-4 w-4" /> Format Ulang Nomor
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -1584,11 +1767,22 @@ function ParticipantsTab({
               <thead className="bg-slate-50">
                 <tr>
                   <th className="th">No</th>
-                  <th className="th">Nama</th>
-                  <th className="th">Kelas</th>
+                  <th className="th">
+                    <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('name')}>
+                      Nama {sortKey === 'name' ? (sortDir === 'asc' ? <ArrowUp className="ml-1 h-3.5 w-3.5" /> : <ArrowDown className="ml-1 h-3.5 w-3.5" />) : <ArrowUpDown className="ml-1 h-3.5 w-3.5" />}
+                    </button>
+                  </th>
+                  <th className="th">
+                    <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('class')}>
+                      Kelas {sortKey === 'class' ? (sortDir === 'asc' ? <ArrowUp className="ml-1 h-3.5 w-3.5" /> : <ArrowDown className="ml-1 h-3.5 w-3.5" />) : <ArrowUpDown className="ml-1 h-3.5 w-3.5" />}
+                    </button>
+                  </th>
                   <th className="th">No. Peserta</th>
-                  <th className="th">Ruang</th>
-                  <th className="th">Kehadiran</th>
+                  <th className="th">
+                    <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('room')}>
+                      Ruang {sortKey === 'room' ? (sortDir === 'asc' ? <ArrowUp className="ml-1 h-3.5 w-3.5" /> : <ArrowDown className="ml-1 h-3.5 w-3.5" />) : <ArrowUpDown className="ml-1 h-3.5 w-3.5" />}
+                    </button>
+                  </th>
                   <th className="th">No. Meja/Kursi</th>
                   {canMakeup && <th className="th text-right">Aksi</th>}
                 </tr>
@@ -1618,22 +1812,6 @@ function ParticipantsTab({
                         {rooms.map((r) => (
                           <option key={r.id} value={r.id}>{r.name}</option>
                         ))}
-                      </select>
-                    </td>
-                    <td className="td">
-                      <select
-                        className="input !py-1 text-xs"
-                        value={c.attendance_status}
-                        onChange={(e) =>
-                          void onUpdate(c.participant_id, { attendance_status: e.target.value })
-                        }
-                        disabled={!isAdmin}
-                      >
-                        <option value="belum">Belum</option>
-                        <option value="hadir">Hadir</option>
-                        <option value="sakit">Sakit</option>
-                        <option value="izin">Izin</option>
-                        <option value="alfa">Alfa</option>
                       </select>
                     </td>
                     <td className="td">
@@ -1692,32 +1870,97 @@ function CardsTab({
   cards,
   photoUrls,
   pagination,
-  onExport,
+  classes,
+  classFilter,
+  onClassFilter,
+  photoFilter,
+  onPhotoFilter,
+  sortKey,
+  sortDir,
+  onSort,
+  exportRows,
+  onPrint,
 }: {
   cards: CardRow[]
   photoUrls: Record<string, string>
   pagination: ReturnType<typeof usePagination>
-  onExport: () => void
+  classes: string[]
+  classFilter: string
+  onClassFilter: (value: string) => void
+  photoFilter: 'all' | 'has' | 'none'
+  onPhotoFilter: (value: 'all' | 'has' | 'none') => void
+  sortKey: 'name' | 'class' | 'room' | 'religion'
+  sortDir: 'asc' | 'desc'
+  onSort: (key: 'name' | 'class' | 'room' | 'religion') => void
+  exportRows: (string | number)[][]
+  onPrint: () => void
 }) {
   if (cards.length === 0) {
     return (
       <EmptyState
         icon={<ClipboardList className="h-5 w-5" />}
         title="Kartu peserta belum tersedia"
-        description="Generate peserta terlebih dahulu."
+        description="Generate peserta atau ubah filter kelas/foto."
       />
     )
   }
+
+  function sortIcon(key: 'name' | 'class' | 'room' | 'religion') {
+    if (sortKey !== key) return <ArrowUpDown className="ml-1 h-3.5 w-3.5" />
+    return sortDir === 'asc'
+      ? <ArrowUp className="ml-1 h-3.5 w-3.5" />
+      : <ArrowDown className="ml-1 h-3.5 w-3.5" />
+  }
+
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-500">
-          Kartu digital memuat identitas, rombel, email belajar, TTL, ruang, nomor peserta, agama, dan foto.
-        </p>
-        <button className="btn-secondary" onClick={onExport}>
-          <Printer className="h-4 w-4" /> Cetak Kartu
-        </button>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className="label" htmlFor="kartu-class">Kelas</label>
+            <select
+              id="kartu-class"
+              className="input"
+              value={classFilter}
+              onChange={(e) => onClassFilter(e.target.value)}
+            >
+              <option value="">Semua kelas</option>
+              {classes.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="kartu-photo">Photo</label>
+            <select
+              id="kartu-photo"
+              className="input"
+              value={photoFilter}
+              onChange={(e) => onPhotoFilter(e.target.value as 'all' | 'has' | 'none')}
+            >
+              <option value="all">Semua photo</option>
+              <option value="has">Sudah ada photo</option>
+              <option value="none">Belum ada photo</option>
+            </select>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <TableExportToolbar
+            title="Kartu Peserta"
+            subtitle="Data kartu peserta"
+            columns={[
+              'No', 'NIPD', 'NAMA', 'Rombel', 'Email Belajar', 'NISN', 'L/P', 'TTL',
+              'Ruang', 'No-Peserta', 'Agama', 'Photo',
+            ]}
+            rows={exportRows}
+            disabled={cards.length === 0}
+          />
+          <button className="btn-primary" onClick={onPrint}>
+            <Printer className="h-4 w-4" /> Cetak 12 Kartu/A4
+          </button>
+        </div>
       </div>
+
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-100">
@@ -1726,15 +1969,31 @@ function CardsTab({
                 <th className="th">No</th>
                 <th className="th">Foto</th>
                 <th className="th">NIPD</th>
-                <th className="th">Nama</th>
-                <th className="th">Rombel</th>
+                <th className="th">
+                  <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => onSort('name')}>
+                    Nama {sortIcon('name')}
+                  </button>
+                </th>
+                <th className="th">
+                  <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => onSort('class')}>
+                    Rombel {sortIcon('class')}
+                  </button>
+                </th>
                 <th className="th">Email Belajar</th>
                 <th className="th">NISN</th>
                 <th className="th">L/P</th>
                 <th className="th">TTL</th>
-                <th className="th">Ruang</th>
+                <th className="th">
+                  <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => onSort('room')}>
+                    Ruang {sortIcon('room')}
+                  </button>
+                </th>
                 <th className="th">No. Peserta</th>
-                <th className="th">Agama</th>
+                <th className="th">
+                  <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => onSort('religion')}>
+                    Agama {sortIcon('religion')}
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1748,10 +2007,12 @@ function CardsTab({
                       <img
                         src={photoUrls[c.photo_path]}
                         alt={`Foto ${c.full_name}`}
-                        className="h-10 w-8 rounded object-cover"
+                        className="h-12 w-9 rounded object-cover"
                       />
                     ) : (
-                      <span className="text-xs text-slate-400">—</span>
+                      <span className="inline-flex h-12 w-9 items-center justify-center rounded bg-slate-100 text-[9px] text-slate-400">
+                        FOTO
+                      </span>
                     )}
                   </td>
                   <td className="td font-mono text-xs">{c.nisd}</td>
@@ -2081,59 +2342,138 @@ function ImportNumbersModal({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Export kartu                                                               */
+/* Cetak kartu 12 per A4                                                      */
 /* -------------------------------------------------------------------------- */
-function exportCards(
+function escapeCardHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function renderCardsA4(
   event: EventRow,
   cards: CardRow[],
-  rows: (string | number)[][],
   photoUrls: Record<string, string>,
+  schoolName: string,
 ) {
-  const columns = [
-    'No', 'NIPD', 'NAMA', 'Rombel', 'Email Belajar', 'NISN', 'L/P', 'TTL',
-    'Ruang', 'No-Peserta', 'Agama', 'Photo',
-  ]
-  const title = `Kartu Peserta ${event.title}`
-  const subtitle = `${event.type} · ${event.academic_year_code} ${event.semester_name}`
-  const win = window.open('', '_blank', 'width=1200,height=800')
+  const win = window.open('', '_blank', 'width=1200,height=900')
   if (!win) {
     window.alert('Popup diblokir. Izinkan popup untuk mencetak/menyimpan PDF.')
     return
   }
-  const head = columns.map((c) => `<th>${c}</th>`).join('')
-  const body = rows
-    .map((row, i) => {
-      const card = cards[i]
-      const photoUrl = card?.photo_path ? photoUrls[card.photo_path] : null
-      return `<tr>${row
-        .map((c, j) => {
-          if (j === 0) return `<td class="no">${String(c)}</td>`
-          if (j === 11 && photoUrl) {
-            return `<td class="photo"><img src="${String(photoUrl).replace(/"/g, '&quot;')}" alt="Foto" /></td>`
-          }
-          return `<td>${String(c)}</td>`
+
+  const chunks: CardRow[][] = []
+  for (let i = 0; i < cards.length; i += 12) chunks.push(cards.slice(i, i + 12))
+
+  const sheets = chunks
+    .map((chunk) => {
+      const cardsHtml = chunk
+        .map((c) => {
+          const photoUrl = c.photo_path ? photoUrls[c.photo_path] : null
+          const ttl =
+            [c.birth_place, c.birth_date ? formatDate(c.birth_date) : '']
+              .filter(Boolean)
+              .join(', ') || '—'
+          return `<div class="card">
+            <div class="card-head">
+              <div class="card-title">KARTU TANDA PESERTA</div>
+              <div class="card-sub">${escapeCardHtml(event.title)}</div>
+              <div class="card-school">${escapeCardHtml(schoolName)}</div>
+            </div>
+            <div class="card-body">
+              <div class="photo">${
+                photoUrl
+                  ? `<img src="${escapeCardHtml(photoUrl)}" alt="Foto" />`
+                  : 'FOTO'
+              }</div>
+              <div class="fields">
+                <div>Nomor Peserta</div><div class="strong mono">${escapeCardHtml(c.participant_no ?? '—')}</div>
+                <div>Nama Lengkap</div><div class="strong">${escapeCardHtml(c.full_name)}</div>
+                <div>Email Belajar</div><div>${escapeCardHtml(c.learning_email ?? '—')}</div>
+                <div>NISN/NIPD</div><div class="mono">${escapeCardHtml(c.nisn ?? '—')} / ${escapeCardHtml(c.nisd)}</div>
+                <div>Tempat/Tgl Lahir</div><div>${escapeCardHtml(ttl)}</div>
+                <div>L/P</div><div>${escapeCardHtml(c.gender === 'L' ? 'L' : c.gender === 'P' ? 'P' : '—')}</div>
+              </div>
+              <div class="classbox">
+                <div class="box-label">KELAS</div>
+                <div class="box-value">${escapeCardHtml(c.classroom_name ?? '—')}</div>
+                <div class="box-label">RUANG</div>
+                <div class="box-value room">${escapeCardHtml(c.room_name ?? '—')}</div>
+              </div>
+            </div>
+            <div class="card-foot">
+              <span>${escapeCardHtml(c.seat_no ? `Meja/Kursi: ${c.seat_no}` : '')}</span>
+              <span class="sign">Ttd Kepala Sekolah / Walas</span>
+            </div>
+          </div>`
         })
-        .join('')}</tr>`
+        .join('')
+      return `<section class="sheet">${cardsHtml}</section>`
     })
     .join('')
+
   win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8">
-    <title>${title}</title>
+    <title>Kartu Peserta ${escapeCardHtml(event.title)}</title>
     <style>
-      *{box-sizing:border-box} body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;padding:24px}
-      h1{font-size:18px;margin:0 0 4px} p{margin:0 0 14px;color:#64748b;font-size:12px}
-      table{border-collapse:collapse;width:100%;font-size:11px}
-      th,td{border:1px solid #cbd5e1;padding:5px 6px;text-align:left;vertical-align:top}
-      th{background:#e2e8f0;font-weight:600}
-      tr:nth-child(even) td{background:#f8fafc}
-      td.no{text-align:right;color:#64748b;width:38px}
-      td.photo{width:52px;text-align:center}
-      td.photo img{width:36px;height:46px;object-fit:cover;border-radius:3px}
-      @media print{body{padding:0} h1{font-size:16px} table{font-size:10px}}
+      @page { size: A4 portrait; margin: 6mm; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: #0f172a; }
+      .sheet {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-auto-rows: 43mm;
+        gap: 3mm;
+        page-break-after: always;
+      }
+      .sheet:last-child { page-break-after: auto; }
+      .card {
+        border: 1.2px solid #334155;
+        height: 43mm;
+        padding: 1.4mm;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        break-inside: avoid;
+      }
+      .card-head { text-align: center; border-bottom: 1px solid #334155; padding-bottom: 0.5mm; }
+      .card-title { font-size: 9pt; font-weight: 800; letter-spacing: 0.2px; }
+      .card-sub { font-size: 5.9pt; margin-top: 0.2mm; }
+      .card-school { font-size: 6.4pt; font-weight: 700; }
+      .card-body { display: flex; gap: 1.3mm; flex: 1; padding-top: 1mm; min-height: 0; }
+      .photo {
+        width: 15mm; height: 20mm; border: 1px solid #94a3b8;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 6pt; color: #94a3b8; overflow: hidden; flex-shrink: 0;
+      }
+      .photo img { width: 100%; height: 100%; object-fit: cover; }
+      .fields {
+        flex: 1; display: grid; grid-template-columns: auto 1fr;
+        column-gap: 1mm; row-gap: 0.25mm; font-size: 6.1pt; align-content: start;
+        min-width: 0;
+      }
+      .fields > div:nth-child(odd) { color: #475569; white-space: nowrap; }
+      .fields > div:nth-child(even) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .strong { font-weight: 700; }
+      .mono { font-family: "Consolas", monospace; }
+      .classbox {
+        width: 18mm; border: 1px solid #334155; display: flex; flex-direction: column;
+        justify-content: center; align-items: center; flex-shrink: 0;
+      }
+      .box-label { font-size: 5.2pt; color: #475569; margin-top: 0.6mm; }
+      .box-value { font-size: 10pt; font-weight: 800; line-height: 1; }
+      .box-value.room { color: #b91c1c; }
+      .card-foot {
+        display: flex; justify-content: space-between; align-items: flex-end;
+        border-top: 1px solid #cbd5e1; margin-top: 0.8mm; padding-top: 0.5mm;
+        font-size: 5.4pt; color: #475569; min-height: 5mm;
+      }
+      .sign { text-align: right; }
+      @media print { body { padding: 0; } }
     </style></head><body>
-    <h1>${title}</h1>
-    <p>${subtitle} · Dicetak ${new Date().toLocaleString('id-ID')}</p>
-    <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
-    <script>window.onload=function(){setTimeout(function(){window.print()},200)}</script>
+    ${sheets}
+    <script>window.onload=function(){setTimeout(function(){window.print()},250)}</script>
     </body></html>`)
   win.document.close()
 }

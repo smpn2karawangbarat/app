@@ -429,13 +429,18 @@ export default function AssessmentPage() {
     }
   }
 
-  async function generateParticipants() {
+  async function generateParticipants(options: {
+    useClassroomRoom: boolean
+    seatMode: 'none' | 'meja' | 'kursi'
+  }) {
     if (!eventId) return
     setBusy(true)
     setFormError(null)
     const { data, error: err } = await supabase.rpc('assessment_generate_participants', {
       p_event_id: eventId,
       p_prefix: null,
+      p_use_classroom_room: options.useClassroomRoom,
+      p_seat_mode: options.seatMode,
     })
     setBusy(false)
     if (err) {
@@ -443,7 +448,9 @@ export default function AssessmentPage() {
       return
     }
     setGenerateOpen(false)
-    setNotice(`Peserta: ${(data as { inserted?: number })?.inserted ?? 0} baru ditambahkan.`)
+    setNotice(
+      `Peserta: ${(data as { inserted?: number })?.inserted ?? 0} baru; ruang/meja-kursi diterapkan.`,
+    )
     await Promise.all([loadDetail(eventId), loadEvents()])
   }
 
@@ -470,7 +477,12 @@ export default function AssessmentPage() {
     await Promise.all([loadDetail(eventId), loadEvents()])
   }
 
-  async function importNumbers(rows: { identifier: string; participant_no: string }[]) {
+  async function importNumbers(rows: {
+    identifier: string
+    participant_no: string
+    room: string
+    seat: string
+  }[]) {
     if (!eventId) return
     setBusy(true)
     setFormError(null)
@@ -1577,7 +1589,7 @@ function ParticipantsTab({
                   <th className="th">No. Peserta</th>
                   <th className="th">Ruang</th>
                   <th className="th">Kehadiran</th>
-                  <th className="th">No. Kursi</th>
+                  <th className="th">No. Meja/Kursi</th>
                   {canMakeup && <th className="th text-right">Aksi</th>}
                 </tr>
               </thead>
@@ -1783,8 +1795,15 @@ function GenerateModal({
   busy: boolean
   error: string | null
   onClose: () => void
-  onSave: () => Promise<void>
+  onSave: (options: {
+    useClassroomRoom: boolean
+    seatMode: 'none' | 'meja' | 'kursi'
+  }) => Promise<void>
 }) {
+  const [useClassroomRoom, setUseClassroomRoom] = useState(true)
+  const [seatEnabled, setSeatEnabled] = useState(true)
+  const [seatMode, setSeatMode] = useState<'meja' | 'kursi'>('meja')
+
   return (
     <Modal
       title="Generate Peserta"
@@ -1800,9 +1819,74 @@ function GenerateModal({
             Tahun 2 digit · urutan semua peserta 4 digit · urutan di kelas 3 digit · tingkat 1 digit.
           </div>
         </div>
+
+        <label className="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={useClassroomRoom}
+            onChange={(e) => setUseClassroomRoom(e.target.checked)}
+          />
+          <span>
+            <strong>Ruang samakan dengan Rombel siswa masing-masing</strong>
+            <span className="block text-[11px] text-slate-400">
+              Ruang peserta diisi otomatis dari ruang Rombel siswa. Jika Rombel belum punya ruang,
+              ruang kegiatan dipakai sebagai cadangan.
+            </span>
+          </span>
+        </label>
+
+        <div className="rounded-lg border border-slate-200 px-3 py-2">
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={seatEnabled}
+              onChange={(e) => setSeatEnabled(e.target.checked)}
+            />
+            <span>
+              <strong>Isi No. Meja/Kursi otomatis</strong>
+              <span className="block text-[11px] text-slate-400">
+                Meja: 2 siswa per meja berurutan per kelas. Kursi: 1 siswa per kursi.
+              </span>
+            </span>
+          </label>
+          {seatEnabled && (
+            <div className="mt-2 flex flex-wrap gap-3 pl-6 text-sm text-slate-600">
+              <label className="flex items-center gap-1.5">
+                <input
+                  type="radio"
+                  name="seat-mode"
+                  checked={seatMode === 'meja'}
+                  onChange={() => setSeatMode('meja')}
+                />
+                Pakai No. Meja
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input
+                  type="radio"
+                  name="seat-mode"
+                  checked={seatMode === 'kursi'}
+                  onChange={() => setSeatMode('kursi')}
+                />
+                Pakai No. Kursi
+              </label>
+            </div>
+          )}
+        </div>
+
         <div className="flex justify-end gap-2">
           <button className="btn-secondary" onClick={onClose}>Batal</button>
-          <button className="btn-primary" onClick={() => void onSave()} disabled={busy}>
+          <button
+            className="btn-primary"
+            onClick={() =>
+              void onSave({
+                useClassroomRoom,
+                seatMode: seatEnabled ? seatMode : 'none',
+              })
+            }
+            disabled={busy}
+          >
             {busy ? <Spinner /> : <UserPlus className="h-4 w-4" />} Generate
           </button>
         </div>
@@ -1926,7 +2010,12 @@ function ImportNumbersModal({
   busy: boolean
   error: string | null
   onClose: () => void
-  onSave: (rows: { identifier: string; participant_no: string }[]) => Promise<void>
+  onSave: (rows: {
+    identifier: string
+    participant_no: string
+    room: string
+    seat: string
+  }[]) => Promise<void>
 }) {
   const [text, setText] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
@@ -1938,15 +2027,20 @@ function ImportNumbersModal({
       .filter(Boolean)
       .map((line) => {
         const parts = line.split(/[;,\t]/).map((p) => p.trim())
-        return { identifier: parts[0] ?? '', participant_no: parts[1] ?? '' }
+        return {
+          identifier: parts[0] ?? '',
+          participant_no: parts[1] ?? '',
+          room: parts[2] ?? '',
+          seat: parts[3] ?? '',
+        }
       })
-      .filter((r) => r.identifier && r.participant_no)
+      .filter((r) => r.identifier)
   }
 
   async function submit() {
     const rows = parseRows()
     if (rows.length === 0) {
-      setLocalError('Isi minimal satu baris: NIPD/NISN,NO_PESERTA')
+      setLocalError('Isi minimal satu baris: NIPD/NISN,NO_PESERTA,RUANG,NO_MEJA/KURSI')
       return
     }
     setLocalError(null)
@@ -1956,17 +2050,24 @@ function ImportNumbersModal({
   return (
     <Modal
       title="Impor No. Peserta"
-      description="Satu baris per siswa: NIPD/NISN lalu nomor peserta, dipisah koma, titik koma, atau tab."
+      description="Satu baris per siswa: NIPD/NISN, nomor peserta, ruang, no. meja/kursi. Kolom ruang dan meja/kursi opsional."
       onClose={onClose}
       size="md"
     >
       <div className="space-y-3">
         {(localError || error) && <Alert tone="error">{localError ?? error}</Alert>}
+        <div className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+          Contoh:
+          <pre className="mt-1 whitespace-pre-wrap font-mono text-slate-700">{`2400000001,26-0001-001-7,R.01,Meja-1
+2400000002,26-0002-002-7,R.01,Meja-1
+2400000003,26-0003-003-7,R.01,Kursi-2`}</pre>
+          Ruang dapat berupa kode (R.01) atau nama ruang.
+        </div>
         <textarea
           className="input min-h-[180px] font-mono text-xs"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={'2400000001,PSAS-2627-0001\n2400000002,PSAS-2627-0002'}
+          placeholder={'2400000001,26-0001-001-7,R.01,Meja-1\n2400000002,26-0002-002-7,R.01,Meja-1'}
         />
         <div className="flex justify-end gap-2">
           <button className="btn-secondary" onClick={onClose}>Batal</button>

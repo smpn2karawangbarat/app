@@ -34,7 +34,7 @@
 | Guru / PTK (baca) | 🟡 | Staf, Guru, Wali Kelas | `/guru` | `teachers` | Guru melihat sesuai kewenangan |
 | Peserta Didik | ✅ | Staf, Guru, Wali Kelas | `/siswa` | `students`, `class_memberships`, `classrooms`, `student_photos` | Kolom Kelas, filter kelas, sort Nama/Kelas AZ-ZA, pagination, Copy/Excel/PDF/Print; klik nama → foto profil |
 | Rombel & Anggota | ✅ | Staf, Guru, Wali Kelas | `/rombel` | `classrooms`, `class_memberships`, `teaching_assignments`, `rooms` | Filter Tingkat (bukan TP); sort Rombel/Tingkat/Wali; Copy/Excel/PDF/Print; guru hanya kelas diampu; kolom + aksi Ruang |
-| Ruang | ✅ | Admin/Operator (tulis), staf (baca) | `/ruang` | `rooms` | CRUD nama/kode/kapasitas/lokasi/aktif; dipakai Rombel & peserta LJO; Copy/Excel/PDF/Print |
+| Ruang | ✅ | Admin/Operator (tulis), staf (baca) | `/ruang` | `rooms`, `classrooms.room_id` | CRUD + **Impor CSV/XLSX + template**; dipakai Rombel & peserta LJO; Copy/Excel/PDF/Print |
 | Mata Pelajaran | ✅ | Staf | `/mapel` | `subjects` | Sort Kode/Nama Mapel; Copy/Excel/PDF/Print |
 | Pembelajaran | ✅ | Staf, Guru, Wali Kelas | `/pembelajaran` | `teaching_assignments` | Filter Kelas/Mapel/Guru; sort Kelas/Mapel/Kode/Guru; Copy/Excel/PDF/Print |
 | CRUD manual data referensi | ⏸️ | Admin/Operator | — | — | Gunakan import sementara |
@@ -143,7 +143,7 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 | Peserta Didik | `src/pages/SiswaPage.tsx` | `students`, `class_memberships`, `classrooms`, `student_photos` | helper RLS, `student_photo_context`, `save_student_photo`, `delete_student_photo` |
 | Ruang | `src/pages/RoomsPage.tsx` | `rooms`, `classrooms.room_id` | RLS admin tulis |
 | Monitoring | `src/pages/MonitoringPage.tsx`, `src/components/Layout.tsx` | `user_presence`, `user_login_events` | `touch_presence`, `log_auth_event`, `monitoring_presence` |
-| Kegiatan Penilaian | `src/pages/AssessmentPage.tsx` | `assessment_events`, `assessment_subjects`, `assessment_answer_keys`, `assessment_participants`, `rooms` | `assessment_event_save/delete/overview`, `assessment_subject_save/delete/list`, `assessment_generate_participants`, `assessment_import_participant_numbers`, `assessment_participant_cards` |
+| Kegiatan Penilaian | `src/pages/AssessmentPage.tsx` | `assessment_events`, `assessment_subjects`, `assessment_answer_keys`, `assessment_participants`, `rooms` | `assessment_event_save/delete/overview`, `assessment_subject_save/delete/list`, `assessment_generate_participants`, `assessment_apply_room_seats`, `assessment_import_participant_numbers`, `assessment_participant_cards` |
 | LJO siswa | `src/pages/LjoPage.tsx` | `assessment_participants`, `assessment_subjects`, `assessment_answers`, `assessment_answer_keys`, `assessment_makeups` | `ljo_student_overview`, `ljo_get_paper`, `ljo_save_answers`, `ljo_submit`, `ljo_results` |
 | Susulan LJO | `src/pages/AssessmentPage.tsx` | `assessment_makeups` | `ljo_open_makeup` |
 | Hasil Penilaian | `src/pages/AssessmentResultsPage.tsx` | `assessment_answers`, `assessment_participants`, `assessment_subjects`, `teaching_assignments` | `assessment_results_rows` |
@@ -187,9 +187,8 @@ Fitur berikut diverifikasi pada URL online:
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Catatan rilis:** rilis **0.11.0 (Tahap B — Uji Coba LJO)** menghapus filter tahun
-pelajaran/semester dari menu operasional (periode mengikuti login), memakai nomor peserta
-`YY-GGGG-KKK-T` (contoh `26-0001-001-7`) dengan tombol format ulang, dan menambahkan
-kegiatan **Uji Coba LJO 1**. Rilis 0.10.0 menambahkan Hasil Penilaian + PH/PTS guru;
-0.9.x LJO siswa; 0.8.0 Kegiatan Penilaian; 0.7.0 Ruang/Foto/Monitoring.
-Skema online: **29 migrasi, 29 tabel, 56 policy, 88 fungsi**.
+**Catatan rilis:** rilis **0.12.0** menambahkan **Impor Ruang** (CSV/XLSX + template),
+generate **Ruang dari Rombel** dan **No. Meja/Kursi** otomatis, serta impor peserta
+`NIPD,NoPeserta,Ruang,No.Meja/Kursi`. Rilis 0.11.0 menghapus filter periode, memakai
+nomor peserta `YY-GGGG-KKK-T`, dan menambahkan Uji Coba LJO 1.
+Skema online: **30 migrasi, 29 tabel, 56 policy, 89 fungsi**.

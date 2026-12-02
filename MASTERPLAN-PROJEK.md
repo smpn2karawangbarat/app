@@ -315,8 +315,21 @@ Keputusan sementara untuk esai:
   - Contoh: `26-0001-001-7`.
 - Nomor lama dapat diformat ulang lewat **Format Ulang Nomor** (hanya bila belum ada
   jawaban submitted).
+- **Ruang peserta** dapat otomatis disamakan dengan ruang Rombel siswa.
+- **No. Meja/Kursi** dapat digenerate:
+  - No. Meja: 2 siswa per meja berurutan per kelas (`Meja-1`, `Meja-2`, …),
+    siswa terakhir ganjil duduk sendiri.
+  - No. Kursi: 1 siswa per kursi (`Kursi-1`, `Kursi-2`, …).
+- **Impor No. Peserta** mendukung `NIPD,NoPeserta,Ruang,No.Meja/Kursi`.
 - **Tidak ada filter Tahun Pelajaran/Semester** di menu operasional. Periode mengikuti
   login; untuk pindah periode, logout lalu login ke periode tujuan.
+
+#### 4.5.9 Impor Ruang
+
+- Format CSV/XLSX: `Kode Ruang, Nama Ruang, Kapasitas, Lokasi, Status`.
+- Ekspor Dapodik `Jenis Prasarana, Kode Ruang, Nama Ruang` juga diterima; jenis diabaikan.
+- Impor mencocokkan **kode** lebih dulu, lalu **nama**; data yang ada diperbarui.
+- Rombel diedit lewat tombol **Ruang** → **dropdown pilih ruang** → Simpan.
 
 ### 4.6 Backlog Pembina Ekstrakurikuler (rencana, belum dikerjakan)
 
@@ -380,6 +393,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-02 | (uncommitted) | B-29: LJO Fase C — `/ljo` siswa, 4 halaman, draf, review, submit + skor, read-only, rekap, kartu, esai/survey, susulan | typecheck/build LULUS; E2E **148 PASS / 0 FAIL**; smoke test browser; 25 migrasi/82 fungsi | DONE |
 | 2026-12-02 | (uncommitted) | B-30: LJO Fase D — hasil Guru/Walas, filter mapel/kelas, export, guru buat PH/PTS kelasnya | typecheck/build LULUS; E2E **160 PASS / 0 FAIL**; smoke test guru; 27 migrasi/86 fungsi | DONE |
 | 2026-12-02 | (uncommitted) | Nomor peserta `YY-GGGG-KKK-T` + format ulang, hapus filter periode, Uji Coba LJO 1 | E2E **161 PASS / 0 FAIL**; staging PSAS 1.286 peserta diformat ulang; 29 migrasi/88 fungsi | DONE |
+| 2026-12-02 | (uncommitted) | Impor Ruang, ruang/no meja/kursi otomatis, impor peserta lengkap | E2E **165 PASS / 0 FAIL**; Uji Coba LJO 1 `Meja-1/Meja-2`; 30 migrasi/89 fungsi | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

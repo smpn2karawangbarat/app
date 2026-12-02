@@ -11,9 +11,9 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **29 file** (`supabase/migrations/20261201090000` … `20261202210000`) |
+| Migrasi | **30 file** (`supabase/migrations/20261201090000` … `20261202220000`) |
 | Tabel `public` | **29** |
-| Fungsi `public` | **88** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
+| Fungsi `public` | **89** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
 | RLS aktif | **29 / 29 tabel** |
 | Policy RLS | **56** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
@@ -56,6 +56,7 @@
 | `20261202190000_ljo_results_teacher.sql` | **LJO Fase D**: `can_manage_assessment_event`, guru boleh PH/PTS kelasnya, `assessment_results_rows` |
 | `20261202200000_assessment_subject_guard.sql` | Trigger guard: guru hanya boleh menambah mapel yang diampu pada kelas PH/PTS |
 | `20261202210000_participant_numbering.sql` | Format nomor peserta `YY-GGGG-KKK-T` + `assessment_renumber_participants` |
+| `20261202220000_room_seat_generation.sql` | Ruang dari Rombel + no. meja/kursi otomatis + impor peserta lengkap |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -360,13 +361,13 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **29 dari 29** via `supabase db push` |
+| Migrasi diterapkan | **30 dari 30** via `supabase db push` |
 | Tabel online | 29 |
 | Policy RLS online | 56 |
-| Fungsi `public` online | 88 |
+| Fungsi `public` online | 89 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 88 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 89 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar, ekskul, Fase A (ruang/foto/presence), serta
 LJO Fase B–D diterapkan tanpa menghapus data akademik.
@@ -374,10 +375,10 @@ LJO Fase B–D diterapkan tanpa menghapus data akademik.
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0029:
+-- Hasil query langsung ke proyek online setelah migrasi 0030:
 -- 29 tabel public
 -- 56 policy RLS
--- 88 fungsi public
+-- 89 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -552,3 +553,19 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Uji coba | Kegiatan **Uji Coba LJO 1** (`LAINNYA`, aktif) + mapel dummy `Uji Coba LJO 1` (`UJICOBA1`), 20 soal/4 halaman, **1.286 peserta** |
 | Akses uji coba | Seluruh siswa; jadwal dibuka mulai 2026-12-02 selama 7 hari |
 | Esai | Rencana satu textarea paragraf per mapel, penilaian manual/Excel/AI; **belum dipakai** |
+
+---
+
+## 21. Impor Ruang, Ruang/Meja/Kursi, Impor Peserta Lengkap (2026-12-02)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261202220000_room_seat_generation.sql` |
+| Impor Ruang | UI `/ruang`: CSV/XLSX `Kode Ruang, Nama Ruang, Kapasitas, Lokasi, Status`; mendukung kolom Dapodik |
+| Rombel | Klik tombol **Ruang** → dropdown pilih ruang → Simpan |
+| Generate ruang | `assessment_generate_participants(... p_use_classroom_room, p_seat_mode)` |
+| No. Meja | 2 siswa/meja per kelas berurutan: `Meja-1`, `Meja-2`, … |
+| No. Kursi | 1 siswa/kursi: `Kursi-1`, `Kursi-2`, … |
+| Impor peserta | `NIPD,NoPeserta,Ruang,No.Meja/Kursi`; ruang boleh kode/nama |
+| Staging | Uji Coba LJO 1 sudah diisi `Meja-1/Meja-2` untuk 1.286 peserta |
+| Uji | E2E **165 PASS / 0 FAIL** |

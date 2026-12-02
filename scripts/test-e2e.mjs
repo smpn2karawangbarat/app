@@ -1179,6 +1179,7 @@ async function main() {
   )
 
   let assessmentEventId = null
+  let mejaRoomId = null
   try {
     if (activeYear && activeSemester && firstSubject) {
       const eventTitle = `PSAS E2E ${Date.now()}`
@@ -1197,6 +1198,19 @@ async function main() {
       })
       check('Admin dapat membuat Kegiatan Penilaian', Boolean(eventSave.data), eventSave.error?.message)
       assessmentEventId = eventSave.data ?? null
+
+      const roomName = `Ruang Meja E2E ${Date.now()}`
+      const room = await admin
+        .from('rooms')
+        .insert({ school_id: adminCtx.school_id, name: roomName, code: 'R-MEJA', capacity: 10 })
+        .select('id')
+        .single()
+      mejaRoomId = room.data?.id ?? null
+      check('Ruang untuk uji meja/kursi dibuat', Boolean(mejaRoomId), room.error?.message)
+      if (mejaRoomId) {
+        const assign = await admin.from('classrooms').update({ room_id: mejaRoomId }).eq('id', CLASS_7A)
+        check('Ruang Rombel 7.A ditautkan untuk uji', !assign.error, assign.error?.message)
+      }
 
       const guruEvent = await guru.rpc('assessment_event_save', {
         p_id: null,
@@ -1245,6 +1259,8 @@ async function main() {
         const generate = await admin.rpc('assessment_generate_participants', {
           p_event_id: assessmentEventId,
           p_prefix: null,
+          p_use_classroom_room: true,
+          p_seat_mode: 'kursi',
         })
         check(
           'Generate peserta + nomor peserta berurutan',
@@ -1256,6 +1272,8 @@ async function main() {
           p_event_id: assessmentEventId,
         })
         const firstCard = (cards.data ?? [])[0]
+        const aniCard = (cards.data ?? []).find((c) => c.nisd === DEMO_STUDENT_7A)
+        const bambangCard = (cards.data ?? []).find((c) => c.nisd === '2400000002')
         check(
           'Kartu peserta memuat identitas + no peserta + ruang',
           cards.data?.length >= 6 &&
@@ -1263,6 +1281,14 @@ async function main() {
             Boolean(firstCard?.full_name) &&
             String(firstCard?.participant_no ?? '').match(/^\d{2}-\d{4}-\d{3}-\d$/) !== null,
           JSON.stringify(cards.error ?? firstCard),
+        )
+        check(
+          'Ruang peserta otomatis dari Rombel + No. Kursi',
+          aniCard?.room_name === roomName &&
+            bambangCard?.room_name === roomName &&
+            aniCard?.seat_no === 'Kursi-1' &&
+            bambangCard?.seat_no === 'Kursi-2',
+          JSON.stringify({ ani: aniCard?.room_name, bambang: bambangCard?.room_name, seat1: aniCard?.seat_no, seat2: bambangCard?.seat_no }),
         )
 
         const studentCards = await siswa.rpc('assessment_participant_cards', {
@@ -1283,12 +1309,28 @@ async function main() {
 
         const importNo = await admin.rpc('assessment_import_participant_numbers', {
           p_event_id: assessmentEventId,
-          p_rows: [{ identifier: firstCard?.nisd, participant_no: 'PSAS-E2E-9999' }],
+          p_rows: [
+            {
+              identifier: firstCard?.nisd,
+              participant_no: 'PSAS-E2E-9999',
+              room: 'R-MEJA',
+              seat: 'Meja-9',
+            },
+          ],
         })
         check(
-          'Impor nomor peserta berdasarkan NIPD',
+          'Impor nomor peserta + ruang + meja/kursi berdasarkan NIPD',
           importNo.data?.updated === 1,
           JSON.stringify(importNo.error ?? importNo.data),
+        )
+        const cardsImported = await admin.rpc('assessment_participant_cards', {
+          p_event_id: assessmentEventId,
+        })
+        const importedCard = (cardsImported.data ?? []).find((c) => c.nisd === firstCard?.nisd)
+        check(
+          'Ruang + meja/kursi hasil impor tersimpan',
+          importedCard?.room_name === roomName && importedCard?.seat_no === 'Meja-9',
+          JSON.stringify({ room: importedCard?.room_name, seat: importedCard?.seat_no }),
         )
 
         const renumber = await admin.rpc('assessment_renumber_participants', {
@@ -1319,6 +1361,10 @@ async function main() {
       }
     }
   } finally {
+    if (mejaRoomId) {
+      await admin.from('classrooms').update({ room_id: null }).eq('id', CLASS_7A)
+      await admin.from('rooms').delete().eq('id', mejaRoomId)
+    }
     if (assessmentEventId) {
       const del = await admin.rpc('assessment_event_delete', { p_id: assessmentEventId })
       check('Kegiatan uji dapat dihapus', del.data?.ok === true, JSON.stringify(del.error ?? del.data))

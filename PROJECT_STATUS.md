@@ -253,7 +253,14 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   Cohort foto terverifikasi: kelas 7 = `2627`, kelas 8 = `2526`, kelas 9 = `2425`.
   Tahun pelajaran 2026/2027 dikoreksi menjadi `2026-07-01` s/d `2027-06-30`
   (sebelumnya `2027-07-01` sehingga cohort salah menjadi `2728`).
-- **Uji terakhir: 161 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Uji terakhir: 165 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Impor Ruang** tersedia di `/ruang` (CSV/XLSX + template).
+- **Generate peserta** dapat mencentang ruang dari Rombel dan No. Meja/Kursi otomatis
+  (Meja: 2 siswa/meja; Kursi: 1 siswa/kursi).
+- **Impor No. Peserta** menerima `NIPD,NoPeserta,Ruang,No.Meja/Kursi`.
+- **Rombel → Ruang** memakai dropdown pilih ruang di modal, lalu Simpan.
+- Uji Coba LJO 1 staging sudah memakai `Meja-1/Meja-2`; ruang masih kosong sampai Admin
+  mengimpor ruang dan menautkannya ke Rombel.
 - **Fase D LJO selesai**: halaman **Hasil Penilaian** (`/akademik/hasil`) untuk Admin/
   Operator/Kepsek, Guru (mapel/kelas diampu), Walas (semua mapel kelasnya); filter
   mapel/kelas, rekap rata-rata, export; guru dapat membuat/mengelola PTS/PH kelasnya

@@ -4,6 +4,28 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.12.0] - 2026-12-02 - Impor Ruang, Ruang/Meja/Kursi Otomatis, Impor Peserta Lengkap
+
+### Ditambahkan
+- **Impor Ruang** di `/ruang`:
+  - CSV/XLSX dengan kolom `Kode Ruang, Nama Ruang, Kapasitas, Lokasi, Status`.
+  - Menerima ekspor Dapodik `Jenis Prasarana, Kode Ruang, Nama Ruang` (jenis diabaikan).
+  - Pratinjau 10 baris + unduh template XLSX.
+- **Generate peserta** punya opsi:
+  - centang **Ruang samakan dengan Rombel siswa masing-masing**;
+  - centang **Isi No. Meja/Kursi otomatis** dengan pilihan **No. Meja** atau **No. Kursi**.
+  - No. Meja: 2 siswa per meja berurutan per kelas (`Meja-1`, `Meja-2`, …); siswa ganjil terakhir sendiri.
+  - No. Kursi: 1 siswa per kursi (`Kursi-1`, `Kursi-2`, …).
+- **Impor No. Peserta** diperluas menjadi:
+  `NIPD,NoPeserta,Ruang,No.Meja/Kursi`
+  - ruang boleh kode (`R.01`) atau nama ruang;
+  - nomor peserta/ruang/meja-kursi boleh sebagian.
+- RPC baru `assessment_apply_room_seats`.
+
+### Diuji
+- E2E: **165 PASS / 0 FAIL** (ruang dari Rombel, Kursi-1/Kursi-2, impor ruang+meja, renumber).
+- Staging: Uji Coba LJO 1 diisi `Meja-1/Meja-2` otomatis; PSAS 1.286 peserta memakai format baru.
+
 ## [0.11.0] - 2026-12-02 - Periode Login, Nomor Peserta Baru, Uji Coba LJO
 
 ### Diubah

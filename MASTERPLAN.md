@@ -45,7 +45,7 @@ Legenda: [SELESAI] selesai dan teruji | [SEBAGIAN] ada tetapi belum teruji penuh
 | 4 | Perangkat Pembelajaran | [BELUM] | |
 | 5 | Bank Soal | [BELUM] | |
 | 6 | Asesmen dan Penilaian | [SEBAGIAN] | LJO Fase A–D selesai (kegiatan, peserta, jawaban, hasil, susulan, PH/PTS guru); e-Rapor/catatan nilai penuh belum |
-| 6a | LJO - Lembar Jawaban Online | [SELESAI] | `/akademik/penilaian` (tab Jadwal/Peserta/Kartu/Hasil), `/ljo`; Fase A-D teruji |
+| 6a | LJO - Lembar Jawaban Online | [SELESAI] | `/akademik/penilaian` (tab Jadwal/Peserta/Kartu/Hasil/Analisis), `/ljo`; Fase A-D + analisis teruji |
 | 7 | LMS | [BELUM] | |
 | 8 | Jurnal Siswa | [BELUM] | |
 | 9 | Integrasi e-Rapor dan Dapodik lanjutan | [MENUNGGU] | Hanya setelah kelayakan dan izin terverifikasi |

@@ -253,7 +253,7 @@ Guru/Walas + PH/PTS guru, dan Fase E (E2E/build/docs/deploy) selesai.**
 | `assessment_events` | `school_id`, `type` (`PSAS/PSAT/PTS/PH/LAINNYA`), `scope` (`SEKOLAH/KELAS`), `academic_year_id`, `semester_id`, `classroom_id`, `title`, `start_date`, `end_date`, `status` (`draft/active/closed`), `created_by` | PSAS/PSAT scope sekolah (semua siswa); PH/PTS scope kelas. |
 | `assessment_subjects` | `event_id`, `subject_id`, `grade_level`, `schedule_date`, `start_time`, `end_time`, `question_count` (default 40), `per_page` (default 10), `max_score`, `allow_essay`, `essay_prompt`, `survey_schema jsonb`, `is_active` | Kunci jawaban **tidak boleh** dikirim ke siswa sebelum submit. |
 | `assessment_answer_keys` | `assessment_subject_id`, `key_mode` (`delimiter/string`), `answer_key` | Tabel terpisah **admin-only**; tidak pernah dibaca siswa/guru lewat RLS. |
-| `assessment_participants` | `event_id`, `student_id`, `participant_no`, `room_id`, `seat_no`, `attendance_status` (`belum/hadir/sakit/izin/alfa`), `is_active` | No. peserta digenerate (mis. `PSAS-2627-0001`) atau diimpor Admin. |
+| `assessment_participants` | `event_id`, `student_id`, `participant_no`, `room_id`, `seat_no`, `attendance_status` (`belum/hadir/sakit/izin/alfa`), `is_active` | No. peserta digenerate otomatis `YY-GGGG-KKK-T` (contoh `26-0001-001-7`) atau diimpor Admin. |
 | `assessment_answers` | `event_id`, `assessment_subject_id`, `student_id`, `answers jsonb`, `essay_answer`, `survey_answers jsonb`, `correct_count`, `score`, `status` (`draft/submitted/graded`), `started_at`, `submitted_at` | Unik per jadwal+siswa; setelah submit read-only. |
 | `assessment_makeups` | `assessment_subject_id`, `student_id`, `allowed_until`, `reason`, `approved_by` | Membuka akses susulan oleh Admin/Walas/Guru sesuai tugas. |
 
@@ -288,6 +288,34 @@ Photo**. Photo memakai bucket privat `student-photos` (signed URL). Tersedia Cop
 | **C** | LJO siswa: jawaban 4 halaman, review, submit, skor, read-only, rekap, esai/survey, susulan | **DONE** |
 | **D** | Hasil Guru/Walas + pembuatan PH/PTS oleh guru + export | **DONE** |
 | **E** | E2E, build, dokumentasi, deploy staging | **DONE** |
+
+#### 4.5.7 Rencana Esai & Survey (belum diimplementasikan)
+
+Keputusan sementara untuk esai:
+- **Satu kotak teks paragraf per mapel**, bukan satu input per soal. Jika ada 5 soal esai,
+  semua jawaban diketik dalam satu textarea.
+- Admin tetap dapat mengaktifkan/mematikan esai per mapel dan mengisi instruksi esai.
+- Penilaian esai **manual oleh guru**. Rencana pendukung:
+  - guru dapat mengunduh jawaban esai (Excel) untuk dinilai;
+  - guru dapat mengimpor nilai esai kembali ke sistem;
+  - opsi penilaian otomatis AI memakai API key sekolah (belum diputuskan/biaya belum jelas).
+- Nilai pilihan ganda tetap otomatis; nilai esai belum dijumlahkan ke skor akhir sampai
+  alur penilaian esai disetujui.
+- Survey disimpan sebagai jawaban tambahan; belum dinilai.
+- **Status: rencana, belum dipakai pada uji coba.**
+
+#### 4.5.8 Aturan Nomor Peserta & Periode
+
+- Nomor peserta digenerate dengan format **`YY-GGGG-KKK-T`**:
+  - `YY` tahun pelajaran 2 digit (2026 → `26`);
+  - `GGGG` urutan semua peserta 4 digit;
+  - `KKK` urutan peserta dalam kelas 3 digit;
+  - `T` tingkat/grade 1 digit (7/8/9; `0` bila siswa belum punya kelas).
+  - Contoh: `26-0001-001-7`.
+- Nomor lama dapat diformat ulang lewat **Format Ulang Nomor** (hanya bila belum ada
+  jawaban submitted).
+- **Tidak ada filter Tahun Pelajaran/Semester** di menu operasional. Periode mengikuti
+  login; untuk pindah periode, logout lalu login ke periode tujuan.
 
 ### 4.6 Backlog Pembina Ekstrakurikuler (rencana, belum dikerjakan)
 
@@ -350,6 +378,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-02 | (uncommitted) | B-28: LJO Fase B — Kegiatan Penilaian, jadwal mapel, kunci admin-only, peserta, No. Peserta, ruang, kartu | typecheck/build LULUS; E2E **132 PASS / 0 FAIL**; smoke test UI; 24 migrasi/29 tabel/56 policy/76 fungsi | DONE |
 | 2026-12-02 | (uncommitted) | B-29: LJO Fase C — `/ljo` siswa, 4 halaman, draf, review, submit + skor, read-only, rekap, kartu, esai/survey, susulan | typecheck/build LULUS; E2E **148 PASS / 0 FAIL**; smoke test browser; 25 migrasi/82 fungsi | DONE |
 | 2026-12-02 | (uncommitted) | B-30: LJO Fase D — hasil Guru/Walas, filter mapel/kelas, export, guru buat PH/PTS kelasnya | typecheck/build LULUS; E2E **160 PASS / 0 FAIL**; smoke test guru; 27 migrasi/86 fungsi | DONE |
+| 2026-12-02 | (uncommitted) | Nomor peserta `YY-GGGG-KKK-T` + format ulang, hapus filter periode, Uji Coba LJO 1 | E2E **161 PASS / 0 FAIL**; staging PSAS 1.286 peserta diformat ulang; 29 migrasi/88 fungsi | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

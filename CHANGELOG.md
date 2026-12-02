@@ -4,6 +4,33 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.11.0] - 2026-12-02 - Periode Login, Nomor Peserta Baru, Uji Coba LJO
+
+### Diubah
+- **Filter Tahun Pelajaran/Semester dihapus** dari menu operasional:
+  - Kegiatan Penilaian, Hasil Penilaian, dan Ekstrakurikuler kini mengikuti periode login.
+  - Untuk pindah tahun pelajaran: logout lalu login ke periode tujuan.
+  - Form kegiatan menampilkan periode aktif (read-only), bukan pemilih tahun.
+- **Format nomor peserta baru** `YY-GGGG-KKK-T`:
+  - `YY` tahun 2 digit, `GGGG` urutan semua peserta, `KKK` urutan kelas, `T` tingkat.
+  - Contoh `26-0001-001-7`.
+  - Generate peserta otomatis memakai format ini.
+  - Tombol **Format Ulang Nomor** untuk kegiatan lama (ditolak jika sudah ada jawaban submitted).
+  - Event PSAS staging (1.286 peserta) sudah diformat ulang.
+
+### Ditambahkan
+- **Uji Coba LJO 1**: kegiatan terpisah + mapel dummy `Uji Coba LJO 1` (`UJICOBA1`),
+  20 soal/4 halaman, status aktif, 1.286 peserta. Siswa dapat mencoba alur LJO
+  sebelum PSAS dimulai.
+
+### Rencana (belum dipakai)
+- Esai: satu textarea paragraf per mapel; penilaian manual guru; unduh Excel; impor nilai;
+  opsi AI API key. Belum diaktifkan pada uji coba.
+
+### Diuji
+- `node scripts/test-e2e.mjs`: **161 PASS / 0 FAIL** (termasuk format nomor & renumber).
+- Migrasi total **29**; fungsi public **88**; tabel **29**; policy **56**.
+
 ## [0.10.1] - 2026-12-02 - Guard Mapel PH/PTS Guru
 
 ### Diperbaiki

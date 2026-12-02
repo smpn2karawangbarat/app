@@ -187,8 +187,9 @@ Fitur berikut diverifikasi pada URL online:
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Catatan rilis:** rilis **0.10.0 (Tahap B — LJO Fase D)** menambahkan halaman **Hasil
-Penilaian** untuk Admin/Operator/Kepsek, Guru (mapel/kelas diampu), dan Walas (semua mapel
-kelasnya), filter mapel/kelas, rekap, export, serta pembuatan **PTS/PH** oleh guru untuk
-kelasnya. Rilis 0.9.x menambahkan LJO siswa; 0.8.0 Kegiatan Penilaian; 0.7.0 Ruang/Foto/
-Monitoring. Skema online: **28 migrasi, 29 tabel, 56 policy, 87 fungsi**.
+**Catatan rilis:** rilis **0.11.0 (Tahap B — Uji Coba LJO)** menghapus filter tahun
+pelajaran/semester dari menu operasional (periode mengikuti login), memakai nomor peserta
+`YY-GGGG-KKK-T` (contoh `26-0001-001-7`) dengan tombol format ulang, dan menambahkan
+kegiatan **Uji Coba LJO 1**. Rilis 0.10.0 menambahkan Hasil Penilaian + PH/PTS guru;
+0.9.x LJO siswa; 0.8.0 Kegiatan Penilaian; 0.7.0 Ruang/Foto/Monitoring.
+Skema online: **29 migrasi, 29 tabel, 56 policy, 88 fungsi**.

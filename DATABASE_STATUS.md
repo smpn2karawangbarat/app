@@ -11,9 +11,9 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **28 file** (`supabase/migrations/20261201090000` … `20261202200000`) |
+| Migrasi | **29 file** (`supabase/migrations/20261201090000` … `20261202210000`) |
 | Tabel `public` | **29** |
-| Fungsi `public` | **87** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
+| Fungsi `public` | **88** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO) |
 | RLS aktif | **29 / 29 tabel** |
 | Policy RLS | **56** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
@@ -55,6 +55,7 @@
 | `20261202180000_ljo_access_tightening.sql` | Perketat akses: guru hanya peserta/answer mapel & kelas yang diampu; kartu peserta difilter; susulan hanya kelas sendiri |
 | `20261202190000_ljo_results_teacher.sql` | **LJO Fase D**: `can_manage_assessment_event`, guru boleh PH/PTS kelasnya, `assessment_results_rows` |
 | `20261202200000_assessment_subject_guard.sql` | Trigger guard: guru hanya boleh menambah mapel yang diampu pada kelas PH/PTS |
+| `20261202210000_participant_numbering.sql` | Format nomor peserta `YY-GGGG-KKK-T` + `assessment_renumber_participants` |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -359,13 +360,13 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **28 dari 28** via `supabase db push` |
+| Migrasi diterapkan | **29 dari 29** via `supabase db push` |
 | Tabel online | 29 |
 | Policy RLS online | 56 |
-| Fungsi `public` online | 87 |
+| Fungsi `public` online | 88 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 87 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (29 tabel, 56 policy RLS, 88 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar, ekskul, Fase A (ruang/foto/presence), serta
 LJO Fase B–D diterapkan tanpa menghapus data akademik.
@@ -373,10 +374,10 @@ LJO Fase B–D diterapkan tanpa menghapus data akademik.
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0028:
+-- Hasil query langsung ke proyek online setelah migrasi 0029:
 -- 29 tabel public
 -- 56 policy RLS
--- 87 fungsi public
+-- 88 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -535,3 +536,19 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | UI | Pilihan mapel di form jadwal guru difilter ke mapel yang diampu |
 | Tujuan | Mencegah guru membuat jadwal mapel yang tidak diampu sehingga hasilnya tidak bisa ia lihat |
 | Uji | E2E 160 PASS (guru memakai mapel yang diampu); build/typecheck lulus |
+
+---
+
+## 20. Nomor Peserta Baru, Filter Periode, Uji Coba LJO (2026-12-02)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261202210000_participant_numbering.sql` |
+| Format nomor | `YY-GGGG-KKK-T` → contoh `26-0001-001-7` (tahun, urutan semua, urutan kelas, tingkat) |
+| Generate | `assessment_generate_participants` otomatis memakai format baru |
+| Format ulang | `assessment_renumber_participants`; menolak jika sudah ada jawaban submitted |
+| Staging | PSAS Ganjil 2026/2027: **1.286 peserta diformat ulang**; contoh `26-0001-001-7` |
+| Filter periode | Tahun/Semester tidak lagi difilter di menu operasional; mengikuti login |
+| Uji coba | Kegiatan **Uji Coba LJO 1** (`LAINNYA`, aktif) + mapel dummy `Uji Coba LJO 1` (`UJICOBA1`), 20 soal/4 halaman, **1.286 peserta** |
+| Akses uji coba | Seluruh siswa; jadwal dibuka mulai 2026-12-02 selama 7 hari |
+| Esai | Rencana satu textarea paragraf per mapel, penilaian manual/Excel/AI; **belum dipakai** |

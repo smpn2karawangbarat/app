@@ -8,6 +8,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  RefreshCw,
   Search,
   Trash2,
   Upload,
@@ -157,21 +158,14 @@ function formatDate(value: string | null) {
 function statusTone(status: EventStatus) {
   return status === 'active' ? 'green' : status === 'closed' ? 'slate' : 'amber'
 }
-function defaultParticipantPrefix(event: EventRow) {
-  const year = Number(event.academic_year_code.match(/\d{4}/)?.[0] ?? '')
-  if (!year) return event.type
-  const a = String(year % 100).padStart(2, '0')
-  const b = String((year + 1) % 100).padStart(2, '0')
-  return `${event.type}-${a}${b}`
-}
 
 export default function AssessmentPage() {
   const { context } = useAuth()
   const {
-    academicYears,
-    semesters,
     selectedAcademicYearId,
     selectedSemesterId,
+    selectedAcademicYear,
+    selectedSemester,
     school,
   } = usePeriod()
   const roles = context?.roles?.length ? context.roles : context ? [context.primary_role] : []
@@ -200,8 +194,6 @@ export default function AssessmentPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const [filterYear, setFilterYear] = useState(selectedAcademicYearId ?? '')
-  const [filterSemester, setFilterSemester] = useState(selectedSemesterId ?? '')
   const [filterType, setFilterType] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [query, setQuery] = useState('')
@@ -216,11 +208,6 @@ export default function AssessmentPage() {
   const [makeupFor, setMakeupFor] = useState<CardRow | null>(null)
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
-
-  useEffect(() => {
-    setFilterYear(selectedAcademicYearId ?? '')
-    setFilterSemester(selectedSemesterId ?? '')
-  }, [selectedAcademicYearId, selectedSemesterId])
 
   async function loadLookups() {
     const [s, c, r] = await Promise.all([
@@ -245,8 +232,8 @@ export default function AssessmentPage() {
     setLoading(true)
     setError(null)
     const { data, error: err } = await supabase.rpc('assessment_event_overview', {
-      p_academic_year_id: filterYear || null,
-      p_semester_id: filterSemester || null,
+      p_academic_year_id: selectedAcademicYearId || null,
+      p_semester_id: selectedSemesterId || null,
     })
     if (err) setError(err.message)
     else setEvents((data ?? []) as EventRow[])
@@ -287,7 +274,7 @@ export default function AssessmentPage() {
   useEffect(() => {
     void loadEvents()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterYear, filterSemester])
+  }, [selectedAcademicYearId, selectedSemesterId])
 
   async function loadDetail(id: string) {
     setDetailLoading(true)
@@ -442,13 +429,13 @@ export default function AssessmentPage() {
     }
   }
 
-  async function generateParticipants(prefix: string) {
+  async function generateParticipants() {
     if (!eventId) return
     setBusy(true)
     setFormError(null)
     const { data, error: err } = await supabase.rpc('assessment_generate_participants', {
       p_event_id: eventId,
-      p_prefix: prefix || null,
+      p_prefix: null,
     })
     setBusy(false)
     if (err) {
@@ -457,6 +444,29 @@ export default function AssessmentPage() {
     }
     setGenerateOpen(false)
     setNotice(`Peserta: ${(data as { inserted?: number })?.inserted ?? 0} baru ditambahkan.`)
+    await Promise.all([loadDetail(eventId), loadEvents()])
+  }
+
+  async function renumberParticipants() {
+    if (!eventId) return
+    if (
+      !window.confirm(
+        'Format ulang SEMUA nomor peserta kegiatan ini? Nomor lama akan diganti dengan format YY-GGGG-KKK-T.',
+      )
+    ) {
+      return
+    }
+    setBusy(true)
+    setFormError(null)
+    const { data, error: err } = await supabase.rpc('assessment_renumber_participants', {
+      p_event_id: eventId,
+    })
+    setBusy(false)
+    if (err) {
+      setError(err.message)
+      return
+    }
+    setNotice(`Nomor peserta diformat ulang: ${(data as { renumbered?: number })?.renumbered ?? 0} peserta.`)
     await Promise.all([loadDetail(eventId), loadEvents()])
   }
 
@@ -730,6 +740,7 @@ export default function AssessmentPage() {
               setFormError(null)
               setMakeupFor(card)
             }}
+            onRenumber={() => void renumberParticipants()}
             onUpdate={updateParticipant}
           />
         ) : (
@@ -744,11 +755,10 @@ export default function AssessmentPage() {
         {eventFormOpen && (
           <EventFormModal
             editing={editingEvent}
-            academicYears={academicYears}
-            semesters={semesters}
+            academicYearId={selectedAcademicYearId ?? ''}
+            semesterId={selectedSemesterId ?? ''}
+            periodLabel={`${selectedAcademicYear?.code ?? '—'} · ${selectedSemester?.name ?? '—'}`}
             classrooms={classrooms}
-            defaultYearId={filterYear || selectedAcademicYearId || ''}
-            defaultSemesterId={filterSemester || selectedSemesterId || ''}
             isAdmin={isAdmin}
             allowedClassIds={allowedClassIds}
             busy={busy}
@@ -774,7 +784,6 @@ export default function AssessmentPage() {
           <GenerateModal
             busy={busy}
             error={formError}
-            defaultPrefix={defaultParticipantPrefix(currentEvent)}
             onClose={() => setGenerateOpen(false)}
             onSave={generateParticipants}
           />
@@ -821,38 +830,9 @@ export default function AssessmentPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-2">
-        <div>
-          <label className="label" htmlFor="filter-year">Tahun Pelajaran</label>
-          <select
-            id="filter-year"
-            className="input"
-            value={filterYear}
-            onChange={(e) => {
-              setFilterYear(e.target.value)
-              setFilterSemester('')
-            }}
-          >
-            <option value="">Semua TP</option>
-            {academicYears.map((y) => (
-              <option key={y.id} value={y.id}>{y.code}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="filter-semester">Semester</label>
-          <select
-            id="filter-semester"
-            className="input"
-            value={filterSemester}
-            onChange={(e) => setFilterSemester(e.target.value)}
-          >
-            <option value="">Semua</option>
-            {semesters
-              .filter((s) => !filterYear || s.academic_year_id === filterYear)
-              .map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-          </select>
+        <div className="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
+          Periode kerja: <strong>{selectedAcademicYear?.code ?? '—'}</strong>{' '}
+          {selectedSemester?.name ?? ''} · ubah periode dengan logout lalu login
         </div>
         <div>
           <label className="label" htmlFor="filter-type">Jenis</label>
@@ -991,11 +971,10 @@ export default function AssessmentPage() {
       {eventFormOpen && (
         <EventFormModal
           editing={editingEvent}
-          academicYears={academicYears}
-          semesters={semesters}
+          academicYearId={selectedAcademicYearId ?? ''}
+          semesterId={selectedSemesterId ?? ''}
+          periodLabel={`${selectedAcademicYear?.code ?? '—'} · ${selectedSemester?.name ?? '—'}`}
           classrooms={classrooms}
-          defaultYearId={filterYear || selectedAcademicYearId || ''}
-          defaultSemesterId={filterSemester || selectedSemesterId || ''}
           isAdmin={isAdmin}
           allowedClassIds={allowedClassIds}
           busy={busy}
@@ -1304,11 +1283,10 @@ function SubjectFormModal({
 /* -------------------------------------------------------------------------- */
 function EventFormModal({
   editing,
-  academicYears,
-  semesters,
+  academicYearId,
+  semesterId,
+  periodLabel,
   classrooms,
-  defaultYearId,
-  defaultSemesterId,
   isAdmin,
   allowedClassIds,
   busy,
@@ -1317,11 +1295,10 @@ function EventFormModal({
   onSave,
 }: {
   editing: EventRow | null
-  academicYears: { id: string; code: string }[]
-  semesters: { id: string; academic_year_id: string; name: string }[]
+  academicYearId: string
+  semesterId: string
+  periodLabel: string
   classrooms: ClassroomOption[]
-  defaultYearId: string
-  defaultSemesterId: string
   isAdmin: boolean
   allowedClassIds: string[]
   busy: boolean
@@ -1334,8 +1311,8 @@ function EventFormModal({
     scope: editing?.scope ?? (isAdmin ? 'SEKOLAH' : 'KELAS'),
     title: editing?.title ?? '',
     description: editing?.description ?? '',
-    academic_year_id: editing?.academic_year_id ?? defaultYearId,
-    semester_id: editing?.semester_id ?? defaultSemesterId,
+    academic_year_id: editing?.academic_year_id ?? academicYearId,
+    semester_id: editing?.semester_id ?? semesterId,
     classroom_id: editing?.classroom_id ?? '',
     start_date: dateInput(editing?.start_date ?? null),
     end_date: dateInput(editing?.end_date ?? null),
@@ -1343,10 +1320,9 @@ function EventFormModal({
   })
   const [localError, setLocalError] = useState<string | null>(null)
 
-  const yearSemesters = semesters.filter((s) => s.academic_year_id === form.academic_year_id)
   const yearClassrooms = classrooms.filter(
     (c) =>
-      c.academic_year_id === form.academic_year_id &&
+      c.academic_year_id === (academicYearId || form.academic_year_id) &&
       (isAdmin || allowedClassIds.includes(c.id)),
   )
   const typeOptions = isAdmin
@@ -1372,8 +1348,8 @@ function EventFormModal({
       scope: form.scope,
       title: form.title.trim(),
       description: form.description,
-      academic_year_id: form.academic_year_id,
-      semester_id: form.semester_id,
+      academic_year_id: academicYearId || form.academic_year_id,
+      semester_id: semesterId || form.semester_id,
       classroom_id: form.scope === 'KELAS' ? form.classroom_id : null,
       start_date: form.start_date || null,
       end_date: form.end_date || null,
@@ -1442,43 +1418,10 @@ function EventFormModal({
             onChange={(e) => setForm({ ...form, description: e.target.value })}
           />
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="label" htmlFor="event-year">Tahun Pelajaran</label>
-            <select
-              id="event-year"
-              className="input"
-              value={form.academic_year_id}
-              onChange={(e) => {
-                const nextYear = e.target.value
-                const firstSem = semesters.find((s) => s.academic_year_id === nextYear)
-                setForm({
-                  ...form,
-                  academic_year_id: nextYear,
-                  semester_id: firstSem?.id ?? '',
-                  classroom_id: '',
-                })
-              }}
-            >
-              <option value="">— Pilih TP —</option>
-              {academicYears.map((y) => (
-                <option key={y.id} value={y.id}>{y.code}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="event-semester">Semester</label>
-            <select
-              id="event-semester"
-              className="input"
-              value={form.semester_id}
-              onChange={(e) => setForm({ ...form, semester_id: e.target.value })}
-            >
-              <option value="">— Pilih semester —</option>
-              {yearSemesters.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </select>
+        <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+          Periode: <strong>{periodLabel}</strong>
+          <div className="text-[11px] text-slate-400">
+            Tahun pelajaran mengikuti login. Untuk mengganti periode, logout lalu login ke periode tujuan.
           </div>
         </div>
         {form.scope === 'KELAS' && (
@@ -1556,6 +1499,7 @@ function ParticipantsTab({
   onGenerate,
   onImport,
   onMakeup,
+  onRenumber,
   onUpdate,
 }: {
   cards: CardRow[]
@@ -1567,6 +1511,7 @@ function ParticipantsTab({
   onGenerate: () => void
   onImport: () => void
   onMakeup: (card: CardRow) => void
+  onRenumber: () => void
   onUpdate: (id: string, patch: Record<string, unknown>) => Promise<void>
 }) {
   const pagination = usePagination(cards.length, 25)
@@ -1607,6 +1552,9 @@ function ParticipantsTab({
                 <Upload className="h-4 w-4" /> Impor No. Peserta
               </button>
             )}
+            <button className="btn-secondary" onClick={onRenumber}>
+              <RefreshCw className="h-4 w-4" /> Format Ulang Nomor
+            </button>
           </div>
         )}
       </div>
@@ -1829,42 +1777,32 @@ function CardsTab({
 function GenerateModal({
   busy,
   error,
-  defaultPrefix,
   onClose,
   onSave,
 }: {
   busy: boolean
   error: string | null
-  defaultPrefix: string
   onClose: () => void
-  onSave: (prefix: string) => Promise<void>
+  onSave: () => Promise<void>
 }) {
-  const [prefix, setPrefix] = useState(defaultPrefix)
   return (
     <Modal
       title="Generate Peserta"
-      description="Sistem menambahkan siswa yang belum terdaftar. Nomor peserta berurutan; ruang diambil dari ruang rombel bila ada."
+      description="Sistem menambahkan siswa yang belum terdaftar. Nomor peserta otomatis memakai format baku."
       onClose={onClose}
       size="md"
     >
       <div className="space-y-3">
         {error && <Alert tone="error">{error}</Alert>}
-        <div>
-          <label className="label" htmlFor="gen-prefix">Prefix No. Peserta</label>
-          <input
-            id="gen-prefix"
-            className="input"
-            value={prefix}
-            onChange={(e) => setPrefix(e.target.value)}
-            placeholder="PSAS-2627"
-          />
-          <p className="mt-1 text-[11px] text-slate-400">
-            Hasil: {prefix || 'PSAS-2627'}-0001, {prefix || 'PSAS-2627'}-0002, dst.
-          </p>
+        <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+          Format nomor peserta: <strong className="font-mono">26-0001-001-7</strong>
+          <div className="mt-1 text-[11px] text-slate-400">
+            Tahun 2 digit · urutan semua peserta 4 digit · urutan di kelas 3 digit · tingkat 1 digit.
+          </div>
         </div>
         <div className="flex justify-end gap-2">
           <button className="btn-secondary" onClick={onClose}>Batal</button>
-          <button className="btn-primary" onClick={() => void onSave(prefix)} disabled={busy}>
+          <button className="btn-primary" onClick={() => void onSave()} disabled={busy}>
             {busy ? <Spinner /> : <UserPlus className="h-4 w-4" />} Generate
           </button>
         </div>

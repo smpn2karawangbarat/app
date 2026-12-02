@@ -115,13 +115,12 @@ function slugName(name: string) {
 
 export default function EkskulPage() {
   const { context } = useAuth()
-  const { academicYears, selectedAcademicYearId } = usePeriod()
+  const { selectedAcademicYearId } = usePeriod()
   const roles = context?.roles?.length ? context.roles : context ? [context.primary_role] : []
   const isAdmin = roles.some((r) => ['superadmin', 'operator'].includes(r))
   const isStaff = roles.some((r) => ['superadmin', 'operator', 'kepala_sekolah'].includes(r))
   const myTeacherId = context?.teacher_id ?? null
 
-  const [yearId, setYearId] = useState<string>(selectedAcademicYearId ?? '')
   const [rows, setRows] = useState<Ekskul[]>([])
   const [teachers, setTeachers] = useState<TeacherOption[]>([])
   const [loading, setLoading] = useState(true)
@@ -141,15 +140,11 @@ export default function EkskulPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [membersFor, setMembersFor] = useState<Ekskul | null>(null)
 
-  useEffect(() => {
-    setYearId(selectedAcademicYearId ?? '')
-  }, [selectedAcademicYearId])
-
   async function load() {
     setLoading(true)
     setError(null)
     const [eRes, tRes] = await Promise.all([
-      supabase.rpc('ekskul_overview', { p_academic_year_id: yearId || null }),
+      supabase.rpc('ekskul_overview', { p_academic_year_id: selectedAcademicYearId || null }),
       supabase
         .from('teachers')
         .select('id,full_name')
@@ -167,7 +162,7 @@ export default function EkskulPage() {
   useEffect(() => {
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [yearId])
+  }, [selectedAcademicYearId])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -224,7 +219,7 @@ export default function EkskulPage() {
       p_category: form.category,
       p_pembina_teacher_id: form.pembina_teacher_id || null,
       p_description: form.description,
-      p_academic_year_id: yearId || selectedAcademicYearId || null,
+      p_academic_year_id: selectedAcademicYearId || null,
       p_is_active: form.is_active,
     })
     setSaving(false)
@@ -254,19 +249,6 @@ export default function EkskulPage() {
         description="Data ekskul, pembina, dan anggota. Admin/Operator mengelola ekskul; Pembina Ekskul dapat mengelola anggota ekskulnya."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              className="input max-w-[200px]"
-              value={yearId}
-              onChange={(e) => setYearId(e.target.value)}
-              aria-label="Tahun pelajaran"
-            >
-              <option value="">Semua tahun</option>
-              {academicYears.map((y) => (
-                <option key={y.id} value={y.id}>
-                  {y.code}
-                </option>
-              ))}
-            </select>
             {isAdmin && (
               <button className="btn-primary" onClick={openCreate}>
                 <Plus className="h-4 w-4" /> Tambah Ekskul
@@ -382,7 +364,7 @@ export default function EkskulPage() {
       {formOpen && (
         <Modal
           title={editing ? `Edit Ekskul · ${editing.name}` : 'Tambah Ekskul'}
-          description="Tentukan nama, kategori, pembina, dan tahun pelajaran."
+          description="Tentukan nama, kategori, dan pembina. Data masuk ke tahun pelajaran yang sedang aktif."
           onClose={() => setFormOpen(false)}
           size="lg"
         >

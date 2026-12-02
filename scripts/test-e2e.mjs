@@ -1244,7 +1244,7 @@ async function main() {
 
         const generate = await admin.rpc('assessment_generate_participants', {
           p_event_id: assessmentEventId,
-          p_prefix: 'PSAS-E2E',
+          p_prefix: null,
         })
         check(
           'Generate peserta + nomor peserta berurutan',
@@ -1261,7 +1261,7 @@ async function main() {
           cards.data?.length >= 6 &&
             Boolean(firstCard?.nisd) &&
             Boolean(firstCard?.full_name) &&
-            String(firstCard?.participant_no ?? '').startsWith('PSAS-E2E-'),
+            String(firstCard?.participant_no ?? '').match(/^\d{2}-\d{4}-\d{3}-\d$/) !== null,
           JSON.stringify(cards.error ?? firstCard),
         )
 
@@ -1289,6 +1289,21 @@ async function main() {
           'Impor nomor peserta berdasarkan NIPD',
           importNo.data?.updated === 1,
           JSON.stringify(importNo.error ?? importNo.data),
+        )
+
+        const renumber = await admin.rpc('assessment_renumber_participants', {
+          p_event_id: assessmentEventId,
+        })
+        const cardsAfter = await admin.rpc('assessment_participant_cards', {
+          p_event_id: assessmentEventId,
+        })
+        const allFormatted = (cardsAfter.data ?? []).every((c) =>
+          /^\d{2}-\d{4}-\d{3}-\d$/.test(String(c.participant_no ?? '')),
+        )
+        check(
+          'Format ulang nomor peserta YY-GGGG-KKK-T',
+          renumber.data?.ok === true && allFormatted,
+          JSON.stringify(renumber.error ?? { count: renumber.data?.renumbered, allFormatted }),
         )
 
         const eventList = await admin.rpc('assessment_event_overview', {
@@ -1357,7 +1372,7 @@ async function main() {
 
       const generate = await admin.rpc('assessment_generate_participants', {
         p_event_id: ljoEventId,
-        p_prefix: 'LJO-E2E',
+        p_prefix: null,
       })
       check('LJO: peserta digenerate', generate.data?.inserted >= 1, JSON.stringify(generate.error ?? generate.data))
 
@@ -1492,7 +1507,7 @@ async function main() {
         const closedSubjectId = closedSubject.data ?? null
         await admin.rpc('assessment_generate_participants', {
           p_event_id: makeupEventId,
-          p_prefix: 'PTS-E2E',
+          p_prefix: null,
         })
         const studentCtx = await siswa.rpc('current_user_context')
         const studentId = studentCtx.data?.student_id
@@ -1585,7 +1600,7 @@ async function main() {
 
           const generate = await guru.rpc('assessment_generate_participants', {
             p_event_id: teacherEventId,
-            p_prefix: 'PTS-GURU',
+            p_prefix: null,
           })
           check(
             'Fase D: guru dapat generate peserta kelasnya',

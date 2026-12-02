@@ -70,10 +70,8 @@ function formatDateTime(value: string | null) {
 }
 
 export default function AssessmentResultsPage() {
-  const { academicYears, semesters, selectedAcademicYearId, selectedSemesterId, school } =
+  const { selectedAcademicYearId, selectedSemesterId, selectedAcademicYear, selectedSemester, school } =
     usePeriod()
-  const [yearId, setYearId] = useState(selectedAcademicYearId ?? '')
-  const [semesterId, setSemesterId] = useState(selectedSemesterId ?? '')
   const [events, setEvents] = useState<EventRow[]>([])
   const [eventId, setEventId] = useState('')
   const [subjects, setSubjects] = useState<SubjectRow[]>([])
@@ -87,17 +85,12 @@ export default function AssessmentResultsPage() {
   const [query, setQuery] = useState('')
 
   useEffect(() => {
-    setYearId(selectedAcademicYearId ?? '')
-    setSemesterId(selectedSemesterId ?? '')
-  }, [selectedAcademicYearId, selectedSemesterId])
-
-  useEffect(() => {
     void (async () => {
       setLoading(true)
       setError(null)
       const { data, error: err } = await supabase.rpc('assessment_event_overview', {
-        p_academic_year_id: yearId || null,
-        p_semester_id: semesterId || null,
+        p_academic_year_id: selectedAcademicYearId || null,
+        p_semester_id: selectedSemesterId || null,
       })
       if (err) {
         setError(err.message)
@@ -110,7 +103,7 @@ export default function AssessmentResultsPage() {
       }
       setLoading(false)
     })()
-  }, [yearId, semesterId])
+  }, [selectedAcademicYearId, selectedSemesterId])
 
   const currentEvent = useMemo(
     () => events.find((e) => e.id === eventId) ?? null,
@@ -226,30 +219,9 @@ export default function AssessmentResultsPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-2">
-        <div>
-          <label className="label" htmlFor="res-year">Tahun Pelajaran</label>
-          <select id="res-year" className="input" value={yearId} onChange={(e) => setYearId(e.target.value)}>
-            <option value="">Semua TP</option>
-            {academicYears.map((y) => (
-              <option key={y.id} value={y.id}>{y.code}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="res-semester">Semester</label>
-          <select
-            id="res-semester"
-            className="input"
-            value={semesterId}
-            onChange={(e) => setSemesterId(e.target.value)}
-          >
-            <option value="">Semua</option>
-            {semesters
-              .filter((s) => !yearId || s.academic_year_id === yearId)
-              .map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-          </select>
+        <div className="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
+          Periode kerja: <strong>{selectedAcademicYear?.code ?? '—'}</strong>{' '}
+          {selectedSemester?.name ?? ''} · ubah periode dengan logout lalu login
         </div>
         <div className="min-w-[220px]">
           <label className="label" htmlFor="res-event">Kegiatan</label>

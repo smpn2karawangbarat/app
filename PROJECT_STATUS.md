@@ -253,11 +253,19 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   Cohort foto terverifikasi: kelas 7 = `2627`, kelas 8 = `2526`, kelas 9 = `2425`.
   Tahun pelajaran 2026/2027 dikoreksi menjadi `2026-07-01` s/d `2027-06-30`
   (sebelumnya `2027-07-01` sehingga cohort salah menjadi `2728`).
-- **Uji terakhir: 160 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Uji terakhir: 161 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
 - **Fase D LJO selesai**: halaman **Hasil Penilaian** (`/akademik/hasil`) untuk Admin/
   Operator/Kepsek, Guru (mapel/kelas diampu), Walas (semua mapel kelasnya); filter
   mapel/kelas, rekap rata-rata, export; guru dapat membuat/mengelola PTS/PH kelasnya
-  (hanya mapel yang diampu). Migrasi `20261202190000` + `20261202200000`; 87 fungsi public.
+  (hanya mapel yang diampu).
+- **Periode mengikuti login**: filter Tahun Pelajaran/Semester dihapus dari menu operasional;
+  untuk pindah periode logout lalu login ke periode tujuan.
+- **Nomor peserta baru** `YY-GGGG-KKK-T` (contoh `26-0001-001-7`); event PSAS staging
+  (1.286 peserta) sudah diformat ulang. Tersedia tombol Format Ulang Nomor.
+- **Uji Coba LJO 1** sudah aktif di staging: mapel dummy `Uji Coba LJO 1`, 20 soal/4 halaman,
+  1.286 peserta, dapat dicoba siswa sebelum PSAS.
+- **Esai belum dipakai**; rencana satu textarea paragraf per mapel, penilaian manual guru,
+  unduh Excel, impor nilai, opsi AI API key (dictat di MasterPlan).
 - **LJO (Kegiatan Penilaian)** Fase B selesai dan teruji; Fase C–D (LJO siswa, hasil
   guru/walas, PH/PTS oleh guru) belum diimplementasikan.
 - Data ruang staging masih 0; Admin perlu mengisi nama/kapasitas ruang nyata.

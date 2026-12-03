@@ -4,6 +4,41 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.18.0] - 2026-12-03 - Foto Peserta, Monitoring Perangkat, Email Guru, Rekap
+
+### Ditambahkan
+- **Peserta Didik**:
+  - checkbox **Tampilkan Foto** (default tidak dicentang) dengan pratinjau kecil;
+  - filter foto **Semua / Sudah ada / Belum ada**;
+  - sort **JK (L/P)**.
+- **Monitoring Pengguna**:
+  - **Online saja** aktif secara default saat halaman dibuka;
+  - sort kolom **Nama, Role, Kelas, Menu Aktif, Status, Login Terakhir**;
+  - ringkasan perangkat (browser · OS) dan **modal detail** berisi jenis
+    perangkat, browser + versi, OS, login terakhir, dan user agent.
+- **Email Belajar Guru**:
+  - tabel & impor email guru (`teacher_learning_emails`);
+  - domain `@guru.smp.belajar.id` / `@admin.smp.belajar.id`;
+  - guru dapat **login memakai email belajar** (identitas `email` di `user_identities`);
+  - 39 email guru berhasil diimpor ke produksi.
+- **Tab Rekap dan Laporan** di Kegiatan Penilaian (antara Hasil dan Analisis):
+  - rekap peserta **sudah/belum kirim** + persentase;
+  - grafik distribusi nilai;
+  - nilai **tertinggi, terendah, rata-rata**;
+  - tabel rekap per kelas dan per mapel;
+  - filter mapel & kelas + Copy/Excel/PDF/Print.
+- Foto profil dipindahkan ke **`files/<cohort>/photo-profil/`**.
+- Batas ukuran foto dinaikkan menjadi **2 MB**.
+
+### Diperbaiki
+- Foto kelas 9 (**2425**) disinkronkan ke Storage: **416 foto** berhasil.
+- Sinkronisasi foto membaca folder baru `files/`.
+
+### Diuji
+- E2E: **189 PASS / 0 FAIL** (termasuk rekap, email guru, login lewat email).
+- Migrasi **34**; tabel **32**; policy **60**; fungsi public **98**.
+- `typecheck`/`build` lulus.
+
 ## [0.17.0] - 2026-12-02 - Mapel Agama Sesuai Agama Peserta
 
 ### Ditambahkan

@@ -25,8 +25,14 @@ interface MembershipRow {
   classroom: { id: string; name: string } | null
 }
 
-type SortKey = 'name' | 'kelas'
+type SortKey = 'name' | 'kelas' | 'gender'
 type SortDir = 'asc' | 'desc'
+
+interface PhotoRow {
+  student_id: string
+  storage_path: string
+  photo_type: string
+}
 
 interface PhotoItem {
   photo_type: string
@@ -49,10 +55,14 @@ export default function SiswaPage() {
   const { selectedAcademicYearId, selectedAcademicYear, selectedSemester } = usePeriod()
   const [students, setStudents] = useState<StudentRow[]>([])
   const [memberships, setMemberships] = useState<MembershipRow[]>([])
+  const [photos, setPhotos] = useState<PhotoRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [classFilter, setClassFilter] = useState('all')
+  const [photoFilter, setPhotoFilter] = useState<'all' | 'has' | 'none'>('all')
+  const [showPhotos, setShowPhotos] = useState(false)
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
   const [sortKey, setSortKey] = useState<SortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [photoFor, setPhotoFor] = useState<StudentRow | null>(null)
@@ -68,7 +78,7 @@ export default function SiswaPage() {
       setLoading(true)
       setError(null)
       try {
-        const [studentRows, membershipRows] = await Promise.all([
+        const [studentRows, membershipRows, photoRows] = await Promise.all([
           fetchAllRows<StudentRow>(
             'students',
             'id,full_name,nisd,nisn,gender,status',
@@ -79,10 +89,16 @@ export default function SiswaPage() {
             'student_id,academic_year_id,is_active,classroom:classrooms(id,name)',
             { filter: (q) => q.eq('is_active', true) },
           ),
+          fetchAllRows<PhotoRow>(
+            'student_photos',
+            'student_id,storage_path,photo_type',
+            { filter: (q) => q.eq('photo_type', 'profile') },
+          ).catch(() => [] as PhotoRow[]),
         ])
         if (!cancelled) {
           setStudents(studentRows)
           setMemberships(membershipRows)
+          setPhotos(photoRows)
         }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : String(e))
@@ -121,12 +137,21 @@ export default function SiswaPage() {
     return Array.from(names).sort((a, b) => a.localeCompare(b, 'id'))
   }, [memberships, selectedAcademicYearId])
 
+  const photoByStudent = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const p of photos) map.set(p.student_id, p.storage_path)
+    return map
+  }, [photos])
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const out = students.filter((s) => {
       const kelas = classByStudent.get(s.id) ?? ''
+      const hasPhoto = photoByStudent.has(s.id)
       if (classFilter === '__none__' && kelas) return false
       if (classFilter !== 'all' && classFilter !== '__none__' && kelas !== classFilter) return false
+      if (photoFilter === 'has' && !hasPhoto) return false
+      if (photoFilter === 'none' && hasPhoto) return false
       if (!q) return true
       return (
         s.full_name.toLowerCase().includes(q) ||
@@ -136,18 +161,62 @@ export default function SiswaPage() {
       )
     })
     out.sort((a, b) => {
-      const av = sortKey === 'name' ? a.full_name : classByStudent.get(a.id) ?? ''
-      const bv = sortKey === 'name' ? b.full_name : classByStudent.get(b.id) ?? ''
+      const av =
+        sortKey === 'name'
+          ? a.full_name
+          : sortKey === 'kelas'
+            ? classByStudent.get(a.id) ?? ''
+            : a.gender ?? ''
+      const bv =
+        sortKey === 'name'
+          ? b.full_name
+          : sortKey === 'kelas'
+            ? classByStudent.get(b.id) ?? ''
+            : b.gender ?? ''
       const cmp = av.localeCompare(bv, 'id', { numeric: true, sensitivity: 'base' })
       return sortDir === 'asc' ? cmp : -cmp
     })
     return out
-  }, [students, query, classFilter, sortKey, sortDir, classByStudent])
+  }, [students, query, classFilter, photoFilter, sortKey, sortDir, classByStudent, photoByStudent])
 
   const pagination = usePagination(filtered.length, 25)
   useEffect(() => {
     pagination.setPage(1)
-  }, [query, classFilter, pagination.setPage])
+  }, [query, classFilter, photoFilter, pagination.setPage])
+
+  // Ambil signed URL hanya untuk foto pada halaman yang sedang tampil.
+  useEffect(() => {
+    if (!showPhotos) {
+      setPhotoUrls({})
+      return
+    }
+    const start = (pagination.page - 1) * pagination.pageSize
+    const pageStudents = filtered.slice(start, start + pagination.pageSize)
+    const paths = Array.from(
+      new Set(
+        pageStudents
+          .map((s) => photoByStudent.get(s.id))
+          .filter((p): p is string => Boolean(p)),
+      ),
+    )
+    if (paths.length === 0) {
+      setPhotoUrls({})
+      return
+    }
+    let cancelled = false
+    void (async () => {
+      const { data } = await supabase.storage.from('student-photos').createSignedUrls(paths, 3600)
+      if (cancelled) return
+      const map: Record<string, string> = {}
+      for (const item of data ?? []) {
+        if (item.path && item.signedUrl) map[item.path] = item.signedUrl
+      }
+      setPhotoUrls(map)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [showPhotos, filtered, pagination.page, pagination.pageSize, photoByStudent])
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
@@ -216,8 +285,8 @@ export default function SiswaPage() {
       setPhotoError('Format harus JPG, JPEG, atau PNG.')
       return
     }
-    if (file.size > 1048576) {
-      setPhotoError('Ukuran maksimal 1 MB.')
+    if (file.size > 2097152) {
+      setPhotoError('Ukuran maksimal 2 MB.')
       return
     }
     setPhotoBusy(true)
@@ -326,6 +395,24 @@ export default function SiswaPage() {
           ))}
           <option value="__none__">Tanpa kelas</option>
         </select>
+        <select
+          className="input max-w-[200px]"
+          value={photoFilter}
+          onChange={(e) => setPhotoFilter(e.target.value as 'all' | 'has' | 'none')}
+          aria-label="Filter foto"
+        >
+          <option value="all">Semua foto</option>
+          <option value="has">Sudah ada foto</option>
+          <option value="none">Belum ada foto</option>
+        </select>
+        <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
+          <input
+            type="checkbox"
+            checked={showPhotos}
+            onChange={(e) => setShowPhotos(e.target.checked)}
+          />
+          Tampilkan Foto
+        </label>
       </div>
 
       {loading ? (
@@ -356,7 +443,11 @@ export default function SiswaPage() {
                       Kelas <SortIcon column="kelas" />
                     </button>
                   </th>
-                  <th className="th">JK</th>
+                  <th className="th">
+                    <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('gender')}>
+                      JK <SortIcon column="gender" />
+                    </button>
+                  </th>
                   <th className="th">Status</th>
                 </tr>
               </thead>
@@ -365,15 +456,30 @@ export default function SiswaPage() {
                   <tr key={s.id} className="hover:bg-slate-50/60">
                     <td className="td text-slate-500">{(pagination.page - 1) * pagination.pageSize + idx + 1}</td>
                     <td className="td">
-                      <button
-                        type="button"
-                        onClick={() => void openPhoto(s)}
-                        className="inline-flex items-center gap-1.5 text-left font-medium text-brand-700 hover:underline"
-                        title="Lihat / ubah foto profil"
-                      >
-                        <Camera className="h-3.5 w-3.5 text-slate-400" />
-                        {s.full_name}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {showPhotos && (
+                          <div className="flex h-9 w-7 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50">
+                            {photoByStudent.get(s.id) && photoUrls[photoByStudent.get(s.id)!] ? (
+                              <img
+                                src={photoUrls[photoByStudent.get(s.id)!]}
+                                alt={`Foto ${s.full_name}`}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <UserRound className="h-4 w-4 text-slate-300" />
+                            )}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void openPhoto(s)}
+                          className="inline-flex items-center gap-1.5 text-left font-medium text-brand-700 hover:underline"
+                          title="Lihat / ubah foto profil"
+                        >
+                          <Camera className="h-3.5 w-3.5 text-slate-400" />
+                          {s.full_name}
+                        </button>
+                      </div>
                     </td>
                     <td className="td font-mono text-xs">{s.nisd}</td>
                     <td className="td font-mono text-xs">{s.nisn || '—'}</td>
@@ -405,7 +511,7 @@ export default function SiswaPage() {
       {photoFor && (
         <Modal
           title={`Foto Profil · ${photoFor.full_name}`}
-          description="Walas/Admin dapat mengunggah JPG/JPEG/PNG maksimal 1 MB. Foto otomatis tampil jika sudah ada."
+          description="Walas/Admin dapat mengunggah JPG/JPEG/PNG maksimal 2 MB. Foto otomatis tampil jika sudah ada."
           onClose={() => setPhotoFor(null)}
           size="md"
         >

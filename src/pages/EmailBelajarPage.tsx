@@ -9,6 +9,7 @@ import { PageHeader, Spinner, Alert, EmptyState, Badge } from '../components/ui'
 import { Modal } from '../components/Modal'
 import { Pagination, usePagination } from '../components/Pagination'
 import { TableExportToolbar } from '../components/TableExportToolbar'
+import TeacherEmailSection from '../components/TeacherEmailSection'
 
 interface StudentRow {
   id: string
@@ -150,6 +151,7 @@ async function parseFile(file: File): Promise<ImportRow[]> {
 
 export default function EmailBelajarPage() {
   const { school, selectedAcademicYearId, selectedAcademicYear, selectedSemester } = usePeriod()
+  const [mode, setMode] = useState<'siswa' | 'guru'>('siswa')
   const [students, setStudents] = useState<StudentRow[]>([])
   const [emails, setEmails] = useState<EmailRow[]>([])
   const [memberships, setMemberships] = useState<MembershipRow[]>([])
@@ -472,9 +474,14 @@ export default function EmailBelajarPage() {
   return (
     <div>
       <PageHeader
-        title="Email Belajar Siswa"
-        description="Email belajar alternatif login siswa. Format import: No, NIPD, NAMA, KLS, EMAIL_BELAJAR. Wajib domain @smp.belajar.id; baris kosong/strip/format salah dilewati; email dicek terhadap NIPD & nama agar tidak tertukar."
+        title={mode === 'siswa' ? 'Email Belajar Siswa' : 'Email Belajar Guru'}
+        description={
+          mode === 'siswa'
+            ? 'Email belajar alternatif login siswa. Format import: No, NIPD, NAMA, KLS, EMAIL_BELAJAR. Wajib domain @smp.belajar.id; baris kosong/strip/format salah dilewati; email dicek terhadap NIPD & nama agar tidak tertukar.'
+            : 'Email belajar guru untuk login selain username/NIP. Domain @guru.smp.belajar.id atau @admin.smp.belajar.id. Data guru diambil dari daftar Guru/PTK.'
+        }
         actions={
+          mode === 'siswa' ? (
           <div className="flex flex-wrap items-center gap-2">
             <TableExportToolbar
               title="Email Belajar"
@@ -492,9 +499,39 @@ export default function EmailBelajarPage() {
               <Upload className="h-4 w-4" /> Import Email
             </button>
           </div>
+          ) : undefined
         }
       />
 
+      <div className="mb-4 flex w-fit items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
+        <button
+          type="button"
+          onClick={() => setMode('siswa')}
+          className={
+            mode === 'siswa'
+              ? 'rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white'
+              : 'rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100'
+          }
+        >
+          Siswa
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('guru')}
+          className={
+            mode === 'guru'
+              ? 'rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white'
+              : 'rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100'
+          }
+        >
+          Guru
+        </button>
+      </div>
+
+      {mode === 'guru' && <TeacherEmailSection />}
+
+      {mode === 'siswa' && (
+      <>
       <div className="mb-4 space-y-2">
         {notice && <Alert tone="success">{notice}</Alert>}
         {error && <Alert tone="error" title="Gagal">{error}</Alert>}
@@ -726,6 +763,8 @@ export default function EmailBelajarPage() {
             </div>
           </div>
         </Modal>
+      )}
+      </>
       )}
     </div>
   )

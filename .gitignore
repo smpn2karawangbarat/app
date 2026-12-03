@@ -17,3 +17,6 @@ test-accounts*.json
 # Data sumber asli & riset internal — jangan didistribusikan
 docs/hasil_dapodik.md
 docs/riset/
+
+# Pengaturan internal OpenCode
+.qwen/

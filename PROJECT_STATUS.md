@@ -253,7 +253,13 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   Cohort foto terverifikasi: kelas 7 = `2627`, kelas 8 = `2526`, kelas 9 = `2425`.
   Tahun pelajaran 2026/2027 dikoreksi menjadi `2026-07-01` s/d `2027-06-30`
   (sebelumnya `2027-07-01` sehingga cohort salah menjadi `2728`).
-- **Uji terakhir: 184 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Uji terakhir: 189 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Peserta Didik**: tampilkan foto (default mati), filter foto, dan sort JK.
+- **Monitoring Pengguna**: online default, sort kolom, ringkasan + detail perangkat.
+- **Email Belajar Guru**: impor email guru dan login lewat email; 39 email sudah masuk.
+- **Rekap dan Laporan**: tab baru antara Hasil dan Analisis (peserta kirim, grafik nilai,
+  min/max/rata-rata, rekap per kelas/mapel).
+- **Foto**: folder dipindah ke `files/`; foto kelas 9 (2425) disinkronkan (416 foto).
 - **Analisis Butir Soal** tersedia di tab **Analisis Soal**: P, D, validitas, KR-20,
   pengecoh, rekomendasi; snapshot tersimpan di `assessment_analysis_runs` dan
   `assessment_item_stats`. Riset/rumus di `docs/ANALISIS-SOAL.md`.

@@ -91,7 +91,7 @@
 
 | Modul | Status | Peran | Rute | Catatan |
 |---|---|---|---|---|
-| Penilaian / LJO | ✅ | Admin/Operator (tulis); Kepala Sekolah (baca); Guru/Walas (hasil + PH/PTS); Siswa (kerjakan) | `/akademik/penilaian`, `/ljo` | `assessment_*` | Tab Jadwal/Peserta/Kartu/Hasil/Analisis; Fase B–D + analisis + mapel agama selesai |
+| Penilaian / LJO | ✅ | Admin/Operator (tulis); Kepala Sekolah (baca); Guru/Walas (hasil + PH/PTS); Siswa (kerjakan) | `/akademik/penilaian`, `/ljo` | `assessment_*` | Tab Jadwal/Peserta/Kartu/Hasil/Rekap/Analisis; Fase B–D + analisis + mapel agama + rekap selesai |
 | Jurnal Mengajar | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/jurnal` | — |
 | Presensi | ⏸️ | Staf, Guru, Wali Kelas | `/akademik/presensi` | — |
 | CBT / Ujian | ⏸️ | Staf, Guru | `/akademik/cbt` | Digabung ke rencana LJO (**Kegiatan Penilaian**) |
@@ -122,7 +122,9 @@
 | Kegiatan Penilaian | ✅ | ✅ | ✅ baca | ✅ baca | ✅ baca | 🚫 |
 | LJO | 🚫 | 🚫 | 🚫 | 🚫 | 🚫 | ✅ |
 | Hasil Penilaian | ✅ | ✅ | ✅ | ✅ terbatas | ✅ kelasnya | 🚫 |
+| Rekap dan Laporan | ✅ | ✅ | ✅ | ✅ terbatas | ✅ kelasnya | 🚫 |
 | Analisis Soal | ✅ | ✅ | ✅ | ✅ mapel/kelas | ✅ kelasnya | 🚫 |
+| Email Belajar Guru | ✅ | ✅ | ✅ baca | ✅ baca | ✅ baca | 🚫 |
 | Mapel agama sesuai agama | ✅ | ✅ | ✅ baca | ✅ baca | ✅ baca | ✅ otomatis |
 | PH/PTS oleh guru | ✅ | ✅ | 🚫 | ✅ kelasnya | ✅ kelasnya | 🚫 |
 | Ruang | ✅ | ✅ | ✅ baca | ✅ baca | ✅ baca | 🚫 |
@@ -190,8 +192,7 @@ Fitur berikut diverifikasi pada URL online:
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Catatan rilis:** rilis **0.17.0** menambahkan **mapel agama sesuai agama peserta**
-(PAIDBP hanya untuk siswa Muslim; mapel Kristen/Katolik/Hindu/Buddha/Khonghucu dapat
-dijadwalkan Admin) dan menyaring LJO serta hasil per agama. Rilis 0.14.0 menambahkan
-tab **Analisis Soal** (P, D, validitas, KR-20, pengecoh, snapshot) dan reset jawaban
-siswa. Skema online: **32 migrasi, 31 tabel, 58 policy, 93 fungsi**.
+**Catatan rilis:** rilis **0.18.0** menambahkan foto di Peserta Didik (tampilkan/filter/sort
+JK), monitoring perangkat, email belajar guru + login email, dan tab **Rekap dan Laporan**.
+Rilis 0.17.0 menambahkan mapel agama sesuai agama peserta. Skema online:
+**34 migrasi, 32 tabel, 60 policy, 98 fungsi**.

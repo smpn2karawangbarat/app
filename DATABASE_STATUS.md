@@ -11,9 +11,9 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **32 file** (`supabase/migrations/20261201090000` … `20261202240000`) |
-| Tabel `public` | **31** |
-| Fungsi `public` | **93** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama) |
+| Migrasi | **34 file** (`supabase/migrations/20261201090000` … `20261203091000`) |
+| Tabel `public` | **32** |
+| Fungsi `public` | **98** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap) |
 | RLS aktif | **31 / 31 tabel** |
 | Policy RLS | **58** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
@@ -59,6 +59,8 @@
 | `20261202220000_room_seat_generation.sql` | Ruang dari Rombel + no. meja/kursi otomatis + impor peserta lengkap |
 | `20261202230000_item_analysis.sql` | Analisis butir soal (`assessment_analysis_runs`, `assessment_item_stats`) + `ljo_reset_answer` |
 | `20261202240000_religion_subject_eligibility.sql` | `subjects.religion`, `normalize_religion`, `subject_applies_to_student`, filter mapel agama di LJO & hasil |
+| `20261203090000_teacher_emails_monitoring_recap.sql` | `teacher_learning_emails`, impor email guru, `monitoring_presence` + user agent, `assessment_recap` |
+| `20261203091000_photo_limit_2mb.sql` | Batas foto profil 2 MB (bucket + `save_student_photo`) |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -363,25 +365,25 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **32 dari 32** via `supabase db push` |
-| Tabel online | 31 |
-| Policy RLS online | 58 |
-| Fungsi `public` online | 93 |
+| Migrasi diterapkan | **34 dari 34** via `supabase db push` |
+| Tabel online | 32 |
+| Policy RLS online | 60 |
+| Fungsi `public` online | 98 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (31 tabel, 58 policy RLS, 93 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (32 tabel, 60 policy RLS, 98 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
-generator akun, wali kelas, email belajar, ekskul, Fase A (ruang/foto/presence), LJO Fase B–D,
-analisis butir soal, serta mapel agama sesuai agama peserta diterapkan tanpa menghapus data
-akademik.
+generator akun, wali kelas, email belajar siswa/guru, ekskul, Fase A (ruang/foto/presence),
+LJO Fase B–D, analisis butir soal, mapel agama, serta rekap penilaian diterapkan tanpa
+menghapus data akademik.
 
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0032:
--- 31 tabel public
--- 58 policy RLS
--- 93 fungsi public
+-- Hasil query langsung ke proyek online setelah migrasi 0034:
+-- 32 tabel public
+-- 60 policy RLS
+-- 98 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -603,3 +605,19 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Hasil | `assessment_results_rows` menyaring siswa per agama |
 | UI | Badge agama di Jadwal Mapel & Hasil; petunjuk di form jadwal |
 | Uji | E2E **184 PASS / 0 FAIL** |
+
+---
+
+## 24. Foto Peserta, Monitoring Perangkat, Email Guru, Rekap (2026-12-03)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261203090000_teacher_emails_monitoring_recap.sql`, `20261203091000_photo_limit_2mb.sql` |
+| Tabel baru | `teacher_learning_emails` |
+| Fungsi baru | `sync_teacher_learning_email_identity`, `trg_teacher_learning_email_sync`, `trg_teacher_user_email_sync`, `admin_import_teacher_learning_emails`, `assessment_recap` |
+| Monitoring | `monitoring_presence` menyertakan `user_agent`, `first_seen_at`, `presence_updated_at` |
+| Foto | batas 2 MB; folder repo dipindah ke `files/<cohort>/photo-profil` |
+| Email guru | 39 email diimpor; identitas login `email` tersinkron |
+| Rekap | peserta sudah/belum kirim, persentase, distribusi nilai, min/max/rata-rata per kelas & mapel |
+| UI | Peserta Didik (foto/filter/JK), Monitoring (sort + detail perangkat), Email Belajar (tab Guru), tab Rekap |
+| Uji | E2E **189 PASS / 0 FAIL** |

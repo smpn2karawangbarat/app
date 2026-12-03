@@ -29,6 +29,7 @@ import { Modal } from '../components/Modal'
 import { Pagination, usePagination } from '../components/Pagination'
 import { TableExportToolbar } from '../components/TableExportToolbar'
 import ResultsTab from '../components/ResultsTab'
+import RecapTab from '../components/RecapTab'
 import AnalysisTab from '../components/AnalysisTab'
 
 type EventType = 'PSAS' | 'PSAT' | 'PTS' | 'PH' | 'LAINNYA'
@@ -208,7 +209,7 @@ export default function AssessmentPage() {
   const [filterStatus, setFilterStatus] = useState('')
   const [query, setQuery] = useState('')
 
-  const [tab, setTab] = useState<'jadwal' | 'peserta' | 'kartu' | 'hasil' | 'analisis'>('jadwal')
+  const [tab, setTab] = useState<'jadwal' | 'peserta' | 'kartu' | 'hasil' | 'rekap' | 'analisis'>('jadwal')
   const [eventFormOpen, setEventFormOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<EventRow | null>(null)
   const [subjectFormOpen, setSubjectFormOpen] = useState(false)
@@ -708,6 +709,7 @@ export default function AssessmentPage() {
             { id: 'peserta', label: 'Peserta', icon: Users },
             { id: 'kartu', label: 'Kartu Peserta', icon: ClipboardList },
             { id: 'hasil', label: 'Hasil Penilaian', icon: BarChart3 },
+            { id: 'rekap', label: 'Rekap dan Laporan', icon: BarChart3 },
             { id: 'analisis', label: 'Analisis Soal', icon: BarChart3 },
           ].map((t) => (
             <button
@@ -892,6 +894,11 @@ export default function AssessmentPage() {
           <ResultsTab
             eventId={currentEvent.id}
             eventTitle={currentEvent.title}
+            academicYearId={currentEvent.academic_year_id}
+          />
+        ) : tab === 'rekap' ? (
+          <RecapTab
+            eventId={currentEvent.id}
             academicYearId={currentEvent.academic_year_id}
           />
         ) : (

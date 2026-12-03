@@ -85,7 +85,19 @@ function mimeFor(ext) {
 function collectFiles(cohorts, only) {
   const files = []
   for (const cohort of cohorts) {
-    const dir = join(ROOT, cohort, 'photo-profil')
+    // Struktur baru: files/<cohort>/photo-profil. Fallback ke root lama.
+    const candidates = [
+      join(ROOT, 'files', cohort, 'photo-profil'),
+      join(ROOT, cohort, 'photo-profil'),
+    ]
+    const dir = candidates.find((p) => {
+      try {
+        return statSync(p).isDirectory()
+      } catch {
+        return false
+      }
+    })
+    if (!dir) continue
     let entries = []
     try {
       entries = readdirSync(dir)
@@ -251,9 +263,9 @@ async function main() {
         return
       }
       const bytes = readFileSync(file.full)
-      if (bytes.length > 1048576) {
+      if (bytes.length > 2097152) {
         stats.skipped++
-        failures.push(`${label}: > 1 MB`)
+        failures.push(`${label}: > 2 MB`)
         return
       }
       const { error: uploadError } = await client.storage

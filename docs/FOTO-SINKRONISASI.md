@@ -5,9 +5,12 @@
 Foto yang di-push ke GitHub di folder:
 
 ```
-2627/photo-profil/<NISN-atau-NIPD>.JPG
-2526/photo-profil/<NISN-atau-NIPD>.JPG
+files/2627/photo-profil/<NISN-atau-NIPD>.JPG
+files/2526/photo-profil/<NISN-atau-NIPD>.JPG
+files/2425/photo-profil/<NISN-atau-NIPD>.JPG
 ```
+
+> Skrip masih mendukung struktur lama di root (`2627/...`) sebagai fallback.
 
 **tidak otomatis muncul di aplikasi**. Aplikasi membaca foto dari **Supabase
 Storage** (bucket privat `student-photos`) lewat signed URL, bukan dari repo
@@ -47,7 +50,8 @@ Kredensial dibaca dari `.env.production.local` + `.test-accounts.local`
 - `SUPABASE_SERVICE_ROLE_KEY` (bypass RLS).
 
 Skrip akan:
-1. Membaca file `*.jpg|*.jpeg|*.png` dari `<cohort>/photo-profil/`.
+1. Membaca file `*.jpg|*.jpeg|*.png` dari `files/<cohort>/photo-profil/`
+   (fallback ke `<cohort>/photo-profil/`).
 2. Menormalkan ekstensi menjadi huruf kecil (`.JPG` → `.jpg`).
 3. Mendukung nama `NAMA-NIPD.JPG` → memakai `NIPD`.
 4. Mengunggah ke `student-photos` pada path `<cohort>/photo-profil/<id>.<ext>`.
@@ -75,7 +79,7 @@ belum diisi, jalankan skrip secara manual setelah menambah foto.
 
 - Gunakan **NISN** (utama) atau **NIPD** sebagai nama file, tanpa spasi.
 - Ekstensi boleh `.JPG`, `.JPEG`, atau `.PNG` (akan dinormalkan).
-- Ukuran maksimal **1 MB** per foto.
+- Ukuran maksimal **2 MB** per foto.
 - Foto dengan nama `NAMA-NIPD` tetap dikenali, tetapi disarankan cukup NIPD.
 
 ## Verifikasi

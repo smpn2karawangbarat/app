@@ -1860,6 +1860,29 @@ async function main() {
           `${savedStats.data?.length ?? 0} baris`,
         )
 
+        const recap = await admin.rpc('assessment_recap', {
+          p_event_id: analysisEventId,
+          p_subject_id: analysisSubjectId,
+          p_classroom_id: null,
+        })
+        const recapTotals = recap.data?.totals ?? {}
+        check(
+          'Rekap: peserta, sudah/belum kirim, dan statistik nilai',
+          !recap.error &&
+            recapTotals.submitted === 6 &&
+            recapTotals.not_submitted === 0 &&
+            recapTotals.percentage === 100 &&
+            (recap.data?.by_class ?? []).length > 0 &&
+            (recap.data?.distribution ?? []).reduce((s, d) => s + Number(d.count), 0) === 6,
+          JSON.stringify(
+            recap.error ?? {
+              totals: recapTotals,
+              classes: recap.data?.by_class?.length,
+              distribution: recap.data?.distribution,
+            },
+          ),
+        )
+
         const reset = await admin.rpc('ljo_reset_answer', {
           p_subject_id: analysisSubjectId,
           p_student_id: participantCards[0].student_id,
@@ -2038,6 +2061,47 @@ async function main() {
       await admin.from('students').update({ religion: row.religion }).eq('id', row.id)
     }
     check('Agama: kegiatan uji dibersihkan', true)
+  }
+
+  /* ------------------------------------------------------------------ */
+  section('15. Email belajar guru + login lewat email')
+
+  const teacherTestEmail = `guru.e2e.${Date.now()}@guru.smp.belajar.id`
+  try {
+    const imported = await admin.rpc('admin_import_teacher_learning_emails', {
+      p_rows: [{ nip: '', name: 'Budi Santoso', email: teacherTestEmail }],
+    })
+    check(
+      'Email guru: impor berhasil',
+      imported.data?.created === 1,
+      JSON.stringify(imported.error ?? imported.data),
+    )
+
+    const resolved = await makeClient().rpc('resolve_login_identifier', {
+      p_identifier: teacherTestEmail,
+    })
+    check(
+      'Email guru: dikenali sebagai identitas login',
+      Boolean(resolved.data),
+      JSON.stringify(resolved.error ?? resolved.data),
+    )
+
+    try {
+      const teacherClient = await signIn(teacherTestEmail)
+      check('Email guru: login dengan email belajar berhasil', Boolean(teacherClient), teacherTestEmail)
+    } catch (e) {
+      check('Email guru: login dengan email belajar berhasil', false, e.message)
+    }
+  } finally {
+    await admin.from('teacher_learning_emails').delete().eq('email', teacherTestEmail)
+    const afterDelete = await makeClient().rpc('resolve_login_identifier', {
+      p_identifier: teacherTestEmail,
+    })
+    check(
+      'Email guru: identitas login ikut terhapus',
+      !afterDelete.data,
+      JSON.stringify(afterDelete.error ?? afterDelete.data),
+    )
   }
 
   /* ------------------------------------------------------------------ */

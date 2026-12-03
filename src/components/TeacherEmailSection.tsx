@@ -304,7 +304,7 @@ export default function TeacherEmailSection() {
   function downloadTemplate() {
     const ws = XLSX.utils.aoa_to_sheet([
       ['No', 'NAMA', 'NIP', 'EMAIL_BELAJAR'],
-      ['1', 'Nama Guru Contoh', '198001012005011001', 'namaguru@smp.belajar.id'],
+      ['1', 'Nama Guru Contoh', '198001012005011001', 'namaguru@guru.smp.belajar.id'],
     ])
     ws['!cols'] = [{ wch: 5 }, { wch: 30 }, { wch: 20 }, { wch: 38 }]
     const wb = XLSX.utils.book_new()

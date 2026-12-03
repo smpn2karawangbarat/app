@@ -40,6 +40,7 @@ type SortDir = 'asc' | 'desc'
 
 interface DeviceInfo {
   device: string
+  model: string
   browser: string
   version: string
   os: string
@@ -47,13 +48,21 @@ interface DeviceInfo {
 
 function parseDevice(userAgent: string | null): DeviceInfo {
   const ua = userAgent ?? ''
-  if (!ua) return { device: '—', browser: '—', version: '—', os: '—' }
+  if (!ua) return { device: '—', model: '—', browser: '—', version: '—', os: '—' }
 
   const device = /iPad|Tablet/i.test(ua)
     ? 'Tablet'
     : /Mobi|Android|iPhone|iPod/i.test(ua)
       ? 'HP'
       : 'Desktop'
+
+  let model = '—'
+  const androidModel = ua.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build|[;)])/i)
+  if (androidModel) model = androidModel[1].trim()
+  else if (/iPhone/i.test(ua)) model = 'iPhone'
+  else if (/iPad/i.test(ua)) model = 'iPad'
+  else if (/Windows/i.test(ua)) model = 'PC / Laptop'
+  else if (/Macintosh/i.test(ua)) model = 'Mac'
 
   const os = /Windows NT 10/i.test(ua)
     ? 'Windows 10/11'
@@ -86,7 +95,7 @@ function parseDevice(userAgent: string | null): DeviceInfo {
       break
     }
   }
-  return { device, browser, version, os }
+  return { device, model, browser, version, os }
 }
 
 function formatDateTime(value: string | null) {
@@ -380,6 +389,7 @@ export default function MonitoringPage() {
                 ['Terakhir terlihat', formatDateTime(detailFor.last_seen_at)],
                 ['Pertama terlihat', formatDateTime(detailFor.first_seen_at)],
                 ['Jenis perangkat', detailDevice.device],
+                ['Model / Merk', detailDevice.model],
                 ['Browser', `${detailDevice.browser} ${detailDevice.version}`.trim()],
                 ['Sistem operasi', detailDevice.os],
               ].map(([label, value]) => (

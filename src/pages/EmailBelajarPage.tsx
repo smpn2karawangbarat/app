@@ -161,6 +161,7 @@ export default function EmailBelajarPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'has' | 'empty'>('all')
   const [classFilter, setClassFilter] = useState('all')
+  const [tingkatFilter, setTingkatFilter] = useState('all')
   const [sortKey, setSortKey] = useState<SortKey>('name')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [showImport, setShowImport] = useState(false)
@@ -343,6 +344,7 @@ export default function EmailBelajarPage() {
       const kelas = classByStudent.get(s.id) ?? ''
       if (filter === 'has' && !email) return false
       if (filter === 'empty' && email) return false
+      if (tingkatFilter !== 'all' && !kelas.startsWith(`${tingkatFilter}.`)) return false
       if (classFilter === '__none__' && kelas) return false
       if (classFilter !== 'all' && classFilter !== '__none__' && kelas !== classFilter) return false
       if (!q) return true
@@ -361,12 +363,12 @@ export default function EmailBelajarPage() {
       return sortDir === 'asc' ? cmp : -cmp
     })
     return out
-  }, [students, query, filter, classFilter, sortKey, sortDir, emailByStudent, classByStudent])
+  }, [students, query, filter, classFilter, tingkatFilter, sortKey, sortDir, emailByStudent, classByStudent])
 
   const pagination = usePagination(filtered.length, 25)
   useEffect(() => {
     pagination.setPage(1)
-  }, [query, filter, classFilter, sortKey, sortDir, pagination.setPage])
+  }, [query, filter, classFilter, tingkatFilter, sortKey, sortDir, pagination.setPage])
 
   const withEmail = students.filter((s) => emailByStudent.has(s.id)).length
   const linkedAccounts = students.filter((s) => s.user_id).length
@@ -572,6 +574,17 @@ export default function EmailBelajarPage() {
           <option value="all">Semua siswa</option>
           <option value="has">Sudah punya email</option>
           <option value="empty">Belum punya email</option>
+        </select>
+        <select
+          className="input max-w-[160px]"
+          value={tingkatFilter}
+          onChange={(e) => { setTingkatFilter(e.target.value); setClassFilter('all') }}
+          aria-label="Filter tingkat"
+        >
+          <option value="all">Semua tingkat</option>
+          <option value="7">Tingkat 7</option>
+          <option value="8">Tingkat 8</option>
+          <option value="9">Tingkat 9</option>
         </select>
         <select
           className="input max-w-[180px]"

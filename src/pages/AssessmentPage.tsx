@@ -54,6 +54,7 @@ interface EventRow {
   participant_count: number
   present_count: number
   created_by: string | null
+  created_by_name: string | null
   can_manage: boolean
   created_at: string
 }
@@ -170,6 +171,24 @@ function statusTone(status: EventStatus) {
   return status === 'active' ? 'green' : status === 'closed' ? 'slate' : 'amber'
 }
 
+/** Pisahkan kunci jawaban menjadi array token. */
+function splitKey(key: string, mode: string): string[] {
+  if (!key) return []
+  if (mode === 'string') return key.replace(/\s/g, '').split('')
+  return key.split(/[\s,;/\n]+/).filter(Boolean)
+}
+
+/** Gabungkan array token menjadi kunci sesuai mode. */
+function joinKey(tokens: string[], mode: string): string {
+  return mode === 'string' ? tokens.join('') : tokens.join(',')
+}
+
+/** Token "-" (atau "X") berarti soal dianulir. */
+function normalizeKeyToken(token: string): string {
+  const t = token.trim().toUpperCase()
+  return t === '-' || t === 'X' || t === '–' || t === '—' ? '-' : t
+}
+
 export default function AssessmentPage() {
   const { context } = useAuth()
   const {
@@ -221,8 +240,12 @@ export default function AssessmentPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [cardClassFilter, setCardClassFilter] = useState('')
   const [cardPhotoFilter, setCardPhotoFilter] = useState<'all' | 'has' | 'none'>('all')
-  const [cardSortKey, setCardSortKey] = useState<'name' | 'class' | 'room' | 'religion'>('name')
+  const [cardSortKey, setCardSortKey] = useState<'name' | 'class' | 'room' | 'religion' | 'participant_no'>('name')
   const [cardSortDir, setCardSortDir] = useState<'asc' | 'desc'>('asc')
+  const [cardGradeFilter, setCardGradeFilter] = useState('all')
+  const [scheduleSortKey, setScheduleSortKey] = useState<'subject' | 'grade' | 'date'>('date')
+  const [scheduleSortDir, setScheduleSortDir] = useState<'asc' | 'desc'>('asc')
+  const [scheduleGradeFilter, setScheduleGradeFilter] = useState('all')
 
   async function loadLookups() {
     const [s, c, r] = await Promise.all([
@@ -350,14 +373,15 @@ export default function AssessmentPage() {
 
   const cardClasses = useMemo(
     () =>
-      Array.from(new Set(cards.map((c) => c.classroom_name).filter((v): v is string => Boolean(v)))).sort(
-        (a, b) => a.localeCompare(b, 'id'),
-      ),
-    [cards],
+      Array.from(new Set(cards.map((c) => c.classroom_name).filter((v): v is string => Boolean(v))))
+        .filter((name) => cardGradeFilter === 'all' || name.startsWith(`${cardGradeFilter}.`))
+        .sort((a, b) => a.localeCompare(b, 'id')),
+    [cards, cardGradeFilter],
   )
 
   const cardFiltered = useMemo(() => {
     const list = cards.filter((c) => {
+      if (cardGradeFilter !== 'all' && !(c.classroom_name ?? '').startsWith(`${cardGradeFilter}.`)) return false
       if (cardClassFilter && c.classroom_name !== cardClassFilter) return false
       if (cardPhotoFilter === 'has' && !c.photo_path) return false
       if (cardPhotoFilter === 'none' && c.photo_path) return false
@@ -374,15 +398,18 @@ export default function AssessmentPage() {
       if (cardSortKey === 'religion') {
         return dir * (a.religion ?? '').localeCompare(b.religion ?? '', 'id')
       }
+      if (cardSortKey === 'participant_no') {
+        return dir * (a.participant_no ?? '').localeCompare(b.participant_no ?? '', 'id', { numeric: true })
+      }
       return dir * a.full_name.localeCompare(b.full_name, 'id')
     })
     return list
-  }, [cards, cardClassFilter, cardPhotoFilter, cardSortKey, cardSortDir])
+  }, [cards, cardClassFilter, cardGradeFilter, cardPhotoFilter, cardSortKey, cardSortDir])
 
   const cardPagination = usePagination(cardFiltered.length, 25)
   useEffect(() => {
     cardPagination.setPage(1)
-  }, [cardFiltered.length, cardClassFilter, cardPhotoFilter, cardSortKey, cardSortDir, cardPagination.setPage])
+  }, [cardFiltered.length, cardClassFilter, cardGradeFilter, cardPhotoFilter, cardSortKey, cardSortDir, cardPagination.setPage])
 
   // Hanya buat signed URL untuk foto pada halaman kartu yang sedang tampil.
   useEffect(() => {
@@ -602,7 +629,37 @@ export default function AssessmentPage() {
     if (eventId) await loadDetail(eventId)
   }
 
-  const scheduleExportRows = subjectRows.map((s, i) => [
+  const scheduleRows = useMemo(() => {
+    const list = subjectRows.filter(
+      (s) => scheduleGradeFilter === 'all' || s.grade_level === null || String(s.grade_level) === scheduleGradeFilter,
+    )
+    return [...list].sort((a, b) => {
+      const av =
+        scheduleSortKey === 'subject'
+          ? a.subject_name
+          : scheduleSortKey === 'grade'
+            ? String(a.grade_level ?? 0).padStart(2, '0')
+            : a.starts_at
+      const bv =
+        scheduleSortKey === 'subject'
+          ? b.subject_name
+          : scheduleSortKey === 'grade'
+            ? String(b.grade_level ?? 0).padStart(2, '0')
+            : b.starts_at
+      const cmp = av.localeCompare(bv, 'id', { numeric: true, sensitivity: 'base' })
+      return scheduleSortDir === 'asc' ? cmp : -cmp
+    })
+  }, [subjectRows, scheduleGradeFilter, scheduleSortKey, scheduleSortDir])
+
+  function toggleScheduleSort(key: 'subject' | 'grade' | 'date') {
+    if (scheduleSortKey === key) setScheduleSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    else {
+      setScheduleSortKey(key)
+      setScheduleSortDir('asc')
+    }
+  }
+
+  const scheduleExportRows = scheduleRows.map((s, i) => [
     i + 1,
     s.subject_name,
     s.subject_code,
@@ -747,12 +804,23 @@ export default function AssessmentPage() {
                 Kunci jawaban disimpan terpisah dan tidak pernah dikirim ke siswa.
               </p>
               <div className="flex flex-wrap items-center gap-2">
+                <select
+                  className="input max-w-[160px]"
+                  value={scheduleGradeFilter}
+                  onChange={(e) => setScheduleGradeFilter(e.target.value)}
+                  aria-label="Filter tingkat jadwal"
+                >
+                  <option value="all">Semua tingkat</option>
+                  <option value="7">Tingkat 7</option>
+                  <option value="8">Tingkat 8</option>
+                  <option value="9">Tingkat 9</option>
+                </select>
                 <TableExportToolbar
                   title={`Jadwal Mapel · ${currentEvent.title}`}
                   subtitle={`${currentEvent.academic_year_code} ${currentEvent.semester_name}`}
                   columns={['No', 'Mapel', 'Kode', 'Agama', 'Tingkat', 'Mulai', 'Selesai', 'Soal', 'Per Halaman', 'Skor Maks', 'Esai', 'Kunci']}
                   rows={scheduleExportRows}
-                  disabled={subjectRows.length === 0}
+                  disabled={scheduleRows.length === 0}
                 />
                 {canManageCurrent && (
                   <button
@@ -768,7 +836,7 @@ export default function AssessmentPage() {
                 )}
               </div>
             </div>
-            {subjectRows.length === 0 ? (
+            {scheduleRows.length === 0 ? (
               <EmptyState
                 icon={<CalendarDays className="h-5 w-5" />}
                 title="Belum ada jadwal mapel"
@@ -781,9 +849,21 @@ export default function AssessmentPage() {
                     <thead className="bg-slate-50">
                       <tr>
                         <th className="th">No</th>
-                        <th className="th">Mapel</th>
-                        <th className="th">Tingkat</th>
-                        <th className="th">Jadwal</th>
+                        <th className="th">
+                          <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleScheduleSort('subject')}>
+                            Mapel {scheduleSortKey === 'subject' ? (scheduleSortDir === 'asc' ? <ArrowUp className="ml-1 h-3.5 w-3.5" /> : <ArrowDown className="ml-1 h-3.5 w-3.5" />) : <ArrowUpDown className="ml-1 h-3.5 w-3.5" />}
+                          </button>
+                        </th>
+                        <th className="th">
+                          <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleScheduleSort('grade')}>
+                            Tingkat {scheduleSortKey === 'grade' ? (scheduleSortDir === 'asc' ? <ArrowUp className="ml-1 h-3.5 w-3.5" /> : <ArrowDown className="ml-1 h-3.5 w-3.5" />) : <ArrowUpDown className="ml-1 h-3.5 w-3.5" />}
+                          </button>
+                        </th>
+                        <th className="th">
+                          <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleScheduleSort('date')}>
+                            Jadwal {scheduleSortKey === 'date' ? (scheduleSortDir === 'asc' ? <ArrowUp className="ml-1 h-3.5 w-3.5" /> : <ArrowDown className="ml-1 h-3.5 w-3.5" />) : <ArrowUpDown className="ml-1 h-3.5 w-3.5" />}
+                          </button>
+                        </th>
                         <th className="th">Soal</th>
                         <th className="th">Halaman</th>
                         <th className="th">Skor</th>
@@ -793,7 +873,7 @@ export default function AssessmentPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {subjectRows.map((s, i) => (
+                      {scheduleRows.map((s, i) => (
                         <tr key={s.id} className="hover:bg-slate-50/60">
                           <td className="td text-slate-500">{i + 1}</td>
                           <td className="td">
@@ -813,7 +893,10 @@ export default function AssessmentPage() {
                           <td className="td">{s.max_score}</td>
                           <td className="td">{s.allow_essay ? <Badge tone="blue">Ya</Badge> : '—'}</td>
                           <td className="td">
-                            {s.key_set ? <Badge tone="green">Terisi</Badge> : <Badge tone="amber">Belum</Badge>}
+                            <div className="flex flex-wrap items-center gap-1">
+                              {s.key_set ? <Badge tone="green">Terisi</Badge> : <Badge tone="amber">Belum</Badge>}
+                              {s.answer_key?.includes('-') && <Badge tone="amber">Dianulir</Badge>}
+                            </div>
                           </td>
                           {canManageCurrent && (
                             <td className="td text-right">
@@ -876,6 +959,8 @@ export default function AssessmentPage() {
             classes={cardClasses}
             classFilter={cardClassFilter}
             onClassFilter={setCardClassFilter}
+            tingkatFilter={cardGradeFilter}
+            onTingkatFilter={(value) => { setCardGradeFilter(value); setCardClassFilter('') }}
             photoFilter={cardPhotoFilter}
             onPhotoFilter={setCardPhotoFilter}
             sortKey={cardSortKey}
@@ -1052,6 +1137,7 @@ export default function AssessmentPage() {
                   <th className="th">Jenis</th>
                   <th className="th">Periode</th>
                   <th className="th">Cakupan</th>
+                  <th className="th">Pembuat</th>
                   <th className="th">Jadwal</th>
                   <th className="th">Peserta</th>
                   <th className="th">Status</th>
@@ -1079,6 +1165,7 @@ export default function AssessmentPage() {
                     <td className="td">{e.type}</td>
                     <td className="td text-xs">{e.academic_year_code} · {e.semester_name}</td>
                     <td className="td text-xs">{e.classroom_name ?? 'Semua kelas'}</td>
+                    <td className="td text-xs">{e.created_by_name ?? '—'}</td>
                     <td className="td">{e.subject_count}</td>
                     <td className="td">{e.participant_count}</td>
                     <td className="td">
@@ -1185,12 +1272,33 @@ function SubjectFormModal({
     is_active: editing?.is_active ?? true,
   })
   const [localError, setLocalError] = useState<string | null>(null)
+  const [keyView, setKeyView] = useState<'text' | 'list'>('text')
   const visibleSubjects = isAdmin
     ? subjects
     : subjects.filter(
         (s) => allowedSubjectIds.includes(s.id) || s.id === editing?.subject_id,
       )
   const selectedSubject = subjects.find((s) => s.id === form.subject_id) ?? null
+
+  const keyCount = Math.max(1, Number(form.question_count) || 0)
+  const keyTokens = Array.from({ length: keyCount }, (_, i) => {
+    const parsed = splitKey(form.answer_key, form.key_mode)
+    return normalizeKeyToken(parsed[i] ?? '')
+  })
+  const keyFilled = keyTokens.filter(Boolean).length
+  const keyAnnulled = keyTokens.filter((t) => t === '-').length
+
+  function setKeyAt(index: number, value: string) {
+    const parsed = splitKey(form.answer_key, form.key_mode)
+    const next = Array.from({ length: keyCount }, (_, i) => normalizeKeyToken(parsed[i] ?? ''))
+    next[index] = value
+    setForm({ ...form, answer_key: joinKey(next, form.key_mode) })
+  }
+
+  function changeKeyMode(mode: string) {
+    const parsed = splitKey(form.answer_key, form.key_mode)
+    setForm({ ...form, key_mode: mode, answer_key: joinKey(parsed, mode) })
+  }
 
   async function submit() {
     setLocalError(null)
@@ -1368,16 +1476,87 @@ function SubjectFormModal({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2">
-            <label className="label" htmlFor="subject-key">Kunci Jawaban</label>
-            <textarea
-              id="subject-key"
-              className="input min-h-[90px] font-mono text-xs"
-              value={form.answer_key}
-              onChange={(e) => setForm({ ...form, answer_key: e.target.value })}
-              placeholder="Contoh delimiter: A,B,C,D,A,B,...&#10;Contoh string: ABC DAB CD..."
-            />
-            <p className="mt-1 text-[11px] text-slate-400">
-              Delimiter: pisahkan dengan koma/spasi/baris. String: rangkaian huruf tanpa pemisah.
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <label className="label !mb-0" htmlFor="subject-key">Kunci Jawaban</label>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setKeyView('text')}
+                  className={
+                    keyView === 'text'
+                      ? 'rounded-md bg-brand-600 px-2.5 py-1 text-xs font-medium text-white'
+                      : 'rounded-md px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-100'
+                  }
+                >
+                  Teks
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setKeyView('list')}
+                  className={
+                    keyView === 'list'
+                      ? 'rounded-md bg-brand-600 px-2.5 py-1 text-xs font-medium text-white'
+                      : 'rounded-md px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-100'
+                  }
+                >
+                  Daftar
+                </button>
+              </div>
+            </div>
+
+            {keyView === 'text' ? (
+              <>
+                <textarea
+                  id="subject-key"
+                  className="input min-h-[90px] font-mono text-xs"
+                  value={form.answer_key}
+                  onChange={(e) => setForm({ ...form, answer_key: e.target.value })}
+                  placeholder="Contoh delimiter: A,B,C,D,-,B,...&#10;Contoh string: ABC DAB CD..."
+                />
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Delimiter: pisahkan dengan koma/spasi/baris. String: rangkaian huruf tanpa
+                  pemisah. Gunakan <b>-</b> untuk soal dianulir.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {keyTokens.map((token, i) => (
+                    <label
+                      key={i}
+                      className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1"
+                    >
+                      <span className="w-6 shrink-0 text-right font-mono text-[11px] text-slate-400">
+                        {i + 1}.
+                      </span>
+                      <select
+                        className="input !py-1 font-mono text-xs"
+                        value={token}
+                        onChange={(e) => setKeyAt(i, e.target.value)}
+                        aria-label={`Kunci soal ${i + 1}`}
+                      >
+                        <option value="">—</option>
+                        {Array.from({ length: Math.max(2, Number(form.options_count) || 4) }, (_, k) =>
+                          String.fromCharCode(65 + k),
+                        ).map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                        <option value="-">– (dianulir)</option>
+                      </select>
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  Terisi <b>{keyFilled}</b> / {keyCount} soal
+                  {keyAnnulled > 0 && (
+                    <span className="ml-1 text-amber-700">· {keyAnnulled} dianulir</span>
+                  )}
+                </p>
+              </>
+            )}
+            <p className="mt-1 text-[11px] text-teal-700">
+              Token <b>-</b> = soal dianulir. Semua jawaban siswa dianggap benar untuk soal itu,
+              dan skor dihitung ulang otomatis saat kunci disimpan.
             </p>
           </div>
           <div>
@@ -1386,7 +1565,7 @@ function SubjectFormModal({
               id="subject-key-mode"
               className="input"
               value={form.key_mode}
-              onChange={(e) => setForm({ ...form, key_mode: e.target.value })}
+              onChange={(e) => changeKeyMode(e.target.value)}
             >
               <option value="delimiter">Delimiter</option>
               <option value="string">String</option>
@@ -1687,20 +1866,22 @@ function ParticipantsTab({
 }) {
   const [query, setQuery] = useState('')
   const [classFilter, setClassFilter] = useState('')
-  const [sortKey, setSortKey] = useState<'name' | 'class' | 'room'>('name')
+  const [tingkatFilter, setTingkatFilter] = useState('all')
+  const [sortKey, setSortKey] = useState<'name' | 'class' | 'room' | 'participant_no'>('name')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
 
   const classes = useMemo(
     () =>
-      Array.from(new Set(cards.map((c) => c.classroom_name).filter((v): v is string => Boolean(v)))).sort(
-        (a, b) => a.localeCompare(b, 'id'),
-      ),
-    [cards],
+      Array.from(new Set(cards.map((c) => c.classroom_name).filter((v): v is string => Boolean(v))))
+        .filter((name) => tingkatFilter === 'all' || name.startsWith(`${tingkatFilter}.`))
+        .sort((a, b) => a.localeCompare(b, 'id')),
+    [cards, tingkatFilter],
   )
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const list = cards.filter((c) => {
+      if (tingkatFilter !== 'all' && !(c.classroom_name ?? '').startsWith(`${tingkatFilter}.`)) return false
       if (classFilter && c.classroom_name !== classFilter) return false
       if (!q) return true
       return [c.full_name, c.nisd, c.nisn ?? '', c.participant_no ?? '', c.classroom_name ?? '']
@@ -1712,17 +1893,19 @@ function ParticipantsTab({
     list.sort((a, b) => {
       if (sortKey === 'class') return dir * (a.classroom_name ?? '').localeCompare(b.classroom_name ?? '', 'id')
       if (sortKey === 'room') return dir * (a.room_name ?? '').localeCompare(b.room_name ?? '', 'id')
+      if (sortKey === 'participant_no')
+        return dir * (a.participant_no ?? '').localeCompare(b.participant_no ?? '', 'id', { numeric: true })
       return dir * a.full_name.localeCompare(b.full_name, 'id')
     })
     return list
-  }, [cards, query, classFilter, sortKey, sortDir])
+  }, [cards, query, classFilter, tingkatFilter, sortKey, sortDir])
 
   const pagination = usePagination(filtered.length, 25)
   useEffect(() => {
     pagination.setPage(1)
-  }, [query, classFilter, sortKey, sortDir, pagination.setPage])
+  }, [query, classFilter, tingkatFilter, sortKey, sortDir, pagination.setPage])
 
-  function toggleSort(key: 'name' | 'class' | 'room') {
+  function toggleSort(key: 'name' | 'class' | 'room' | 'participant_no') {
     if (key === sortKey) setSortDir(sortDir === 'asc' ? 'desc' : 'asc')
     else {
       setSortKey(key)
@@ -1753,6 +1936,20 @@ function ParticipantsTab({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama / NIPD / no peserta…"
             />
+          </div>
+          <div>
+            <label className="label" htmlFor="peserta-tingkat">Tingkat</label>
+            <select
+              id="peserta-tingkat"
+              className="input"
+              value={tingkatFilter}
+              onChange={(e) => { setTingkatFilter(e.target.value); setClassFilter('') }}
+            >
+              <option value="all">Semua tingkat</option>
+              <option value="7">Tingkat 7</option>
+              <option value="8">Tingkat 8</option>
+              <option value="9">Tingkat 9</option>
+            </select>
           </div>
           <div>
             <label className="label" htmlFor="peserta-class">Kelas</label>
@@ -1818,7 +2015,11 @@ function ParticipantsTab({
                       Kelas {sortKey === 'class' ? (sortDir === 'asc' ? <ArrowUp className="ml-1 h-3.5 w-3.5" /> : <ArrowDown className="ml-1 h-3.5 w-3.5" />) : <ArrowUpDown className="ml-1 h-3.5 w-3.5" />}
                     </button>
                   </th>
-                  <th className="th">No. Peserta</th>
+                  <th className="th">
+                    <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('participant_no')}>
+                      No. Peserta {sortKey === 'participant_no' ? (sortDir === 'asc' ? <ArrowUp className="ml-1 h-3.5 w-3.5" /> : <ArrowDown className="ml-1 h-3.5 w-3.5" />) : <ArrowUpDown className="ml-1 h-3.5 w-3.5" />}
+                    </button>
+                  </th>
                   <th className="th">
                     <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('room')}>
                       Ruang {sortKey === 'room' ? (sortDir === 'asc' ? <ArrowUp className="ml-1 h-3.5 w-3.5" /> : <ArrowDown className="ml-1 h-3.5 w-3.5" />) : <ArrowUpDown className="ml-1 h-3.5 w-3.5" />}
@@ -1914,6 +2115,8 @@ function CardsTab({
   classes,
   classFilter,
   onClassFilter,
+  tingkatFilter,
+  onTingkatFilter,
   photoFilter,
   onPhotoFilter,
   sortKey,
@@ -1928,11 +2131,13 @@ function CardsTab({
   classes: string[]
   classFilter: string
   onClassFilter: (value: string) => void
+  tingkatFilter: string
+  onTingkatFilter: (value: string) => void
   photoFilter: 'all' | 'has' | 'none'
   onPhotoFilter: (value: 'all' | 'has' | 'none') => void
-  sortKey: 'name' | 'class' | 'room' | 'religion'
+  sortKey: 'name' | 'class' | 'room' | 'religion' | 'participant_no'
   sortDir: 'asc' | 'desc'
-  onSort: (key: 'name' | 'class' | 'room' | 'religion') => void
+  onSort: (key: 'name' | 'class' | 'room' | 'religion' | 'participant_no') => void
   exportRows: (string | number)[][]
   onPrint: () => void
 }) {
@@ -1946,7 +2151,7 @@ function CardsTab({
     )
   }
 
-  function sortIcon(key: 'name' | 'class' | 'room' | 'religion') {
+  function sortIcon(key: 'name' | 'class' | 'room' | 'religion' | 'participant_no') {
     if (sortKey !== key) return <ArrowUpDown className="ml-1 h-3.5 w-3.5" />
     return sortDir === 'asc'
       ? <ArrowUp className="ml-1 h-3.5 w-3.5" />
@@ -1957,6 +2162,20 @@ function CardsTab({
     <div>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className="label" htmlFor="kartu-tingkat">Tingkat</label>
+            <select
+              id="kartu-tingkat"
+              className="input"
+              value={tingkatFilter}
+              onChange={(e) => onTingkatFilter(e.target.value)}
+            >
+              <option value="all">Semua tingkat</option>
+              <option value="7">Tingkat 7</option>
+              <option value="8">Tingkat 8</option>
+              <option value="9">Tingkat 9</option>
+            </select>
+          </div>
           <div>
             <label className="label" htmlFor="kartu-class">Kelas</label>
             <select
@@ -2029,7 +2248,11 @@ function CardsTab({
                     Ruang {sortIcon('room')}
                   </button>
                 </th>
-                <th className="th">No. Peserta</th>
+                <th className="th">
+                  <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => onSort('participant_no')}>
+                    No. Peserta {sortIcon('participant_no')}
+                  </button>
+                </th>
                 <th className="th">
                   <button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => onSort('religion')}>
                     Agama {sortIcon('religion')}

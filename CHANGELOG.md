@@ -4,6 +4,38 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.19.0] - 2026-12-04 - Kunci Dianulir, Sort/Filter, Pembuat, Desain Notifikasi
+
+### Ditambahkan
+- **Kunci Jawaban mode Daftar**: toggle **Teks / Daftar**, grid nomor + kunci
+  (2/4 kolom), ringkasan terisi & dianulir.
+- **Kunci dianulir `-`**: soal dianulir dianggap benar untuk semua jawaban;
+  revisi kunci otomatis **menghitung ulang skor** jawaban yang sudah dikirim.
+- **Kolom Pembuat** pada tabel Kegiatan Penilaian (nama Admin/Operator/Guru).
+- **Filter Tingkat** sebelum filter Kelas di: Jadwal, Peserta, Kartu, Hasil,
+  Rekap, Analisis, Peserta Didik, Pembelajaran, dan Email Belajar Siswa.
+- **Sort tambahan**:
+  - Jadwal: Mapel, Tingkat, Jadwal;
+  - Peserta & Kartu: No. Peserta;
+  - Hasil: semua kolom kecuali No/Aksi;
+  - Rekap per Kelas/Mapel: semua kolom;
+  - Analisis: semua kolom kecuali No.
+- **Pivot Kelas × Mapel** di Rekap: 2 kolom (Sudah/Belum) per mapel + total
+  kanan & bawah.
+- **Akses foto untuk Guru mapel**: guru yang mengajar kelas siswa dapat melihat
+  foto (unggah tetap hanya Walas/Admin/Operator).
+- **RPC `classroom_homerooms`**: nama Wali Kelas tampil di menu Rombel untuk
+  Guru/Walas juga.
+- Dokumen desain: `docs/PENGUMUMAN-NOTIFIKASI.md`.
+
+### Diubah
+- Rekap & Hasil: kartu ringkasan mengikuti filter yang aktif.
+
+### Diuji
+- E2E: **196 PASS / 0 FAIL** (termasuk kunci dianulir + hitung ulang skor).
+- Migrasi **36**; tabel **32**; policy **60**; fungsi public **102**.
+- `typecheck`/`build` lulus.
+
 ## [0.18.0] - 2026-12-03 - Foto Peserta, Monitoring Perangkat, Email Guru, Rekap
 
 ### Ditambahkan

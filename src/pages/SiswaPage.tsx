@@ -60,6 +60,7 @@ export default function SiswaPage() {
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [classFilter, setClassFilter] = useState('all')
+  const [tingkatFilter, setTingkatFilter] = useState('all')
   const [photoFilter, setPhotoFilter] = useState<'all' | 'has' | 'none'>('all')
   const [showPhotos, setShowPhotos] = useState(false)
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
@@ -132,10 +133,11 @@ export default function SiswaPage() {
     for (const m of memberships) {
       if (!m.classroom?.name) continue
       if (selectedAcademicYearId && m.academic_year_id !== selectedAcademicYearId) continue
+      if (tingkatFilter !== 'all' && !m.classroom.name.startsWith(`${tingkatFilter}.`)) continue
       names.add(m.classroom.name)
     }
     return Array.from(names).sort((a, b) => a.localeCompare(b, 'id'))
-  }, [memberships, selectedAcademicYearId])
+  }, [memberships, selectedAcademicYearId, tingkatFilter])
 
   const photoByStudent = useMemo(() => {
     const map = new Map<string, string>()
@@ -148,6 +150,7 @@ export default function SiswaPage() {
     const out = students.filter((s) => {
       const kelas = classByStudent.get(s.id) ?? ''
       const hasPhoto = photoByStudent.has(s.id)
+      if (tingkatFilter !== 'all' && !kelas.startsWith(`${tingkatFilter}.`)) return false
       if (classFilter === '__none__' && kelas) return false
       if (classFilter !== 'all' && classFilter !== '__none__' && kelas !== classFilter) return false
       if (photoFilter === 'has' && !hasPhoto) return false
@@ -177,12 +180,12 @@ export default function SiswaPage() {
       return sortDir === 'asc' ? cmp : -cmp
     })
     return out
-  }, [students, query, classFilter, photoFilter, sortKey, sortDir, classByStudent, photoByStudent])
+  }, [students, query, classFilter, tingkatFilter, photoFilter, sortKey, sortDir, classByStudent, photoByStudent])
 
   const pagination = usePagination(filtered.length, 25)
   useEffect(() => {
     pagination.setPage(1)
-  }, [query, classFilter, photoFilter, pagination.setPage])
+  }, [query, classFilter, tingkatFilter, photoFilter, pagination.setPage])
 
   // Ambil signed URL hanya untuk foto pada halaman yang sedang tampil.
   useEffect(() => {
@@ -383,6 +386,17 @@ export default function SiswaPage() {
             placeholder="Cari nama / NIPD / NISN / kelas…"
           />
         </div>
+        <select
+          className="input max-w-[160px]"
+          value={tingkatFilter}
+          onChange={(e) => { setTingkatFilter(e.target.value); setClassFilter('all') }}
+          aria-label="Filter tingkat"
+        >
+          <option value="all">Semua tingkat</option>
+          <option value="7">Tingkat 7</option>
+          <option value="8">Tingkat 8</option>
+          <option value="9">Tingkat 9</option>
+        </select>
         <select
           className="input max-w-[220px]"
           value={classFilter}

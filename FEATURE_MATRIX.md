@@ -192,7 +192,8 @@ Fitur berikut diverifikasi pada URL online:
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Catatan rilis:** rilis **0.18.0** menambahkan foto di Peserta Didik (tampilkan/filter/sort
-JK), monitoring perangkat, email belajar guru + login email, dan tab **Rekap dan Laporan**.
-Rilis 0.17.0 menambahkan mapel agama sesuai agama peserta. Skema online:
-**34 migrasi, 32 tabel, 60 policy, 98 fungsi**.
+**Catatan rilis:** rilis **0.19.0** menambahkan kunci jawaban mode Daftar, kunci dianulir
+(`-`) + hitung ulang skor, filter Tingkat, sort semua kolom, pivot Kelas × Mapel, kolom
+Pembuat, akses foto guru, dan nama Wali Kelas di Rombel. Desain Pengumuman & Notifikasi
+ada di `docs/PENGUMUMAN-NOTIFIKASI.md`. Skema online:
+**36 migrasi, 32 tabel, 60 policy, 102 fungsi**.

@@ -11,9 +11,9 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **34 file** (`supabase/migrations/20261201090000` … `20261203091000`) |
+| Migrasi | **36 file** (`supabase/migrations/20261201090000` … `20261204091000`) |
 | Tabel `public` | **32** |
-| Fungsi `public` | **98** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap) |
+| Fungsi `public` | **102** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap, skor ulang, wali kelas) |
 | RLS aktif | **31 / 31 tabel** |
 | Policy RLS | **58** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
@@ -61,6 +61,8 @@
 | `20261202240000_religion_subject_eligibility.sql` | `subjects.religion`, `normalize_religion`, `subject_applies_to_student`, filter mapel agama di LJO & hasil |
 | `20261203090000_teacher_emails_monitoring_recap.sql` | `teacher_learning_emails`, impor email guru, `monitoring_presence` + user agent, `assessment_recap` |
 | `20261203091000_photo_limit_2mb.sql` | Batas foto profil 2 MB (bucket + `save_student_photo`) |
+| `20261204090000_annulled_key_creator_photo_matrix.sql` | Kunci `-` dianulir, `assessment_recompute_scores`, pembuat kegiatan, foto guru, matriks rekap |
+| `20261204091000_classroom_homerooms_rpc.sql` | `classroom_homerooms` untuk nama wali kelas di Rombel |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -365,25 +367,25 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **34 dari 34** via `supabase db push` |
+| Migrasi diterapkan | **36 dari 36** via `supabase db push` |
 | Tabel online | 32 |
 | Policy RLS online | 60 |
-| Fungsi `public` online | 98 |
+| Fungsi `public` online | 102 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (32 tabel, 60 policy RLS, 98 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (32 tabel, 60 policy RLS, 102 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar siswa/guru, ekskul, Fase A (ruang/foto/presence),
-LJO Fase B–D, analisis butir soal, mapel agama, serta rekap penilaian diterapkan tanpa
-menghapus data akademik.
+LJO Fase B–D, analisis butir soal, mapel agama, rekap penilaian, serta kunci dianulir & skor
+ulang diterapkan tanpa menghapus data akademik.
 
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0034:
+-- Hasil query langsung ke proyek online setelah migrasi 0036:
 -- 32 tabel public
 -- 60 policy RLS
--- 98 fungsi public
+-- 102 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -621,3 +623,19 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Rekap | peserta sudah/belum kirim, persentase, distribusi nilai, min/max/rata-rata per kelas & mapel |
 | UI | Peserta Didik (foto/filter/JK), Monitoring (sort + detail perangkat), Email Belajar (tab Guru), tab Rekap |
 | Uji | E2E **189 PASS / 0 FAIL** |
+
+---
+
+## 25. Kunci Dianulir, Sort/Filter, Pembuat, Foto Guru (2026-12-04)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261204090000_annulled_key_creator_photo_matrix.sql`, `20261204091000_classroom_homerooms_rpc.sql` |
+| Kunci dianulir | Token `-` = semua jawaban benar; `assessment_recompute_scores` + trigger kunci |
+| Pembuat | `assessment_event_overview.created_by_name` |
+| Foto guru | `teaches_student` + policy `student_photos_select` + `can_view_student_photo_path` |
+| Rombel | RPC `classroom_homerooms` |
+| Rekap | `assessment_recap.matrix` untuk pivot kelas × mapel |
+| UI | Kunci mode Daftar, filter Tingkat, sort semua kolom, pivot, badge dianulir |
+| Desain | `docs/PENGUMUMAN-NOTIFIKASI.md` (belum diimplementasikan) |
+| Uji | E2E **196 PASS / 0 FAIL** |

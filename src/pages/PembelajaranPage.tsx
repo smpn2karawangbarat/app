@@ -25,6 +25,7 @@ export default function PembelajaranPage() {
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [classFilter, setClassFilter] = useState('all')
+  const [tingkatFilter, setTingkatFilter] = useState('all')
   const [subjectFilter, setSubjectFilter] = useState('all')
   const [teacherFilter, setTeacherFilter] = useState('all')
   const [sortKey, setSortKey] = useState<SortKey>('class')
@@ -56,10 +57,10 @@ export default function PembelajaranPage() {
 
   const classOptions = useMemo(
     () =>
-      Array.from(new Set(rows.map((r) => r.classroom?.name).filter((x): x is string => Boolean(x)))).sort(
-        (a, b) => a.localeCompare(b, 'id'),
-      ),
-    [rows],
+      Array.from(new Set(rows.map((r) => r.classroom?.name).filter((x): x is string => Boolean(x))))
+        .filter((name) => tingkatFilter === 'all' || name.startsWith(`${tingkatFilter}.`))
+        .sort((a, b) => a.localeCompare(b, 'id')),
+    [rows, tingkatFilter],
   )
   const subjectOptions = useMemo(
     () =>
@@ -79,6 +80,8 @@ export default function PembelajaranPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const out = rows.filter((r) => {
+      const className = r.classroom?.name ?? ''
+      if (tingkatFilter !== 'all' && !className.startsWith(`${tingkatFilter}.`)) return false
       if (classFilter !== 'all' && r.classroom?.name !== classFilter) return false
       if (subjectFilter !== 'all' && r.subject?.name !== subjectFilter) return false
       if (teacherFilter !== 'all' && r.teacher?.full_name !== teacherFilter) return false
@@ -111,12 +114,12 @@ export default function PembelajaranPage() {
       return sortDir === 'asc' ? cmp : -cmp
     })
     return out
-  }, [rows, query, classFilter, subjectFilter, teacherFilter, sortKey, sortDir])
+  }, [rows, query, classFilter, tingkatFilter, subjectFilter, teacherFilter, sortKey, sortDir])
 
   const pagination = usePagination(filtered.length, 25)
   useEffect(() => {
     pagination.setPage(1)
-  }, [query, classFilter, subjectFilter, teacherFilter, sortKey, sortDir, pagination.setPage])
+  }, [query, classFilter, tingkatFilter, subjectFilter, teacherFilter, sortKey, sortDir, pagination.setPage])
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
@@ -180,6 +183,17 @@ export default function PembelajaranPage() {
             placeholder="Cari kelas / mapel / kode / guru…"
           />
         </div>
+        <select
+          className="input max-w-[160px]"
+          value={tingkatFilter}
+          onChange={(e) => { setTingkatFilter(e.target.value); setClassFilter('all') }}
+          aria-label="Filter tingkat"
+        >
+          <option value="all">Semua tingkat</option>
+          <option value="7">Tingkat 7</option>
+          <option value="8">Tingkat 8</option>
+          <option value="9">Tingkat 9</option>
+        </select>
         <select className="input max-w-[170px]" value={classFilter} onChange={(e) => setClassFilter(e.target.value)} aria-label="Filter kelas">
           <option value="all">Semua kelas</option>
           {classOptions.map((c) => <option key={c} value={c}>{c}</option>)}

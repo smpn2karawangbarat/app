@@ -253,7 +253,15 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   Cohort foto terverifikasi: kelas 7 = `2627`, kelas 8 = `2526`, kelas 9 = `2425`.
   Tahun pelajaran 2026/2027 dikoreksi menjadi `2026-07-01` s/d `2027-06-30`
   (sebelumnya `2027-07-01` sehingga cohort salah menjadi `2728`).
-- **Uji terakhir: 189 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Uji terakhir: 196 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Kunci jawaban**: mode Teks/Daftar; token `-` = dianulir (semua jawaban benar) dan
+  revisi kunci otomatis menghitung ulang skor.
+- **Sort & filter**: filter Tingkat sebelum Kelas di seluruh tab; sort kolom di
+  Jadwal/Peserta/Kartu/Hasil/Rekap/Analisis; pivot Kelas × Mapel di Rekap.
+- **Pembuat kegiatan** tampil di tabel Kegiatan Penilaian.
+- **Foto**: guru mapel dapat melihat foto kelas yang diampu; nama Wali Kelas tampil
+  di Rombel via `classroom_homerooms`.
+- **Rancangan Pengumuman & Notifikasi**: `docs/PENGUMUMAN-NOTIFIKASI.md` (desain, belum kode).
 - **Peserta Didik**: tampilkan foto (default mati), filter foto, dan sort JK.
 - **Monitoring Pengguna**: online default, sort kolom, ringkasan + detail perangkat.
 - **Email Belajar Guru**: impor email guru dan login lewat email; 39 email sudah masuk.

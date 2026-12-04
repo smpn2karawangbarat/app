@@ -79,6 +79,56 @@ export default function AnalysisTab({
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [tingkatFilter, setTingkatFilter] = useState('all')
+  const [sortKey, setSortKey] = useState<
+    'item_no' | 'key' | 'p' | 'pcat' | 'd' | 'dcat' | 'r' | 'pval' | 'validity' | 'distractor' | 'recommendation'
+  >('item_no')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+
+  function toggleSort(key: typeof sortKey) {
+    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSortKey(key)
+      setSortDir('asc')
+    }
+  }
+
+  function SortMark({ column }: { column: typeof sortKey }) {
+    return (
+      <span className="ml-1 text-[10px] text-slate-400">
+        {sortKey === column ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}
+      </span>
+    )
+  }
+
+  const itemsSorted = useMemo(() => {
+    const list = [...(analysis?.items ?? [])]
+    return list.sort((a, b) => {
+      let av: string | number
+      let bv: string | number
+      switch (sortKey) {
+        case 'key': av = a.key_option; bv = b.key_option; break
+        case 'p': av = a.p_value ?? -1; bv = b.p_value ?? -1; break
+        case 'pcat': av = a.p_category ?? ''; bv = b.p_category ?? ''; break
+        case 'd': av = a.d_value ?? -1; bv = b.d_value ?? -1; break
+        case 'dcat': av = a.d_category ?? ''; bv = b.d_category ?? ''; break
+        case 'r': av = a.r_value ?? -1; bv = b.r_value ?? -1; break
+        case 'pval': av = a.r_pvalue ?? -1; bv = b.r_pvalue ?? -1; break
+        case 'validity': av = a.validity; bv = b.validity; break
+        case 'distractor':
+          av = Object.values(a.distractor_counts ?? {}).reduce((s, n) => s + Number(n), 0)
+          bv = Object.values(b.distractor_counts ?? {}).reduce((s, n) => s + Number(n), 0)
+          break
+        case 'recommendation': av = a.recommendation; bv = b.recommendation; break
+        default: av = a.item_no; bv = b.item_no
+      }
+      const cmp =
+        typeof av === 'number' && typeof bv === 'number'
+          ? av - bv
+          : String(av).localeCompare(String(bv), 'id', { numeric: true, sensitivity: 'base' })
+      return sortDir === 'asc' ? cmp : -cmp
+    })
+  }, [analysis, sortKey, sortDir])
 
   useEffect(() => {
     setSubjectId('')
@@ -165,6 +215,20 @@ export default function AnalysisTab({
             </select>
           </div>
           <div>
+            <label className="label" htmlFor="analysis-tingkat">Tingkat</label>
+            <select
+              id="analysis-tingkat"
+              className="input"
+              value={tingkatFilter}
+              onChange={(e) => { setTingkatFilter(e.target.value); setClassroomId('') }}
+            >
+              <option value="all">Semua tingkat</option>
+              <option value="7">Tingkat 7</option>
+              <option value="8">Tingkat 8</option>
+              <option value="9">Tingkat 9</option>
+            </select>
+          </div>
+          <div>
             <label className="label" htmlFor="analysis-class">Kelas</label>
             <select
               id="analysis-class"
@@ -173,9 +237,11 @@ export default function AnalysisTab({
               onChange={(e) => setClassroomId(e.target.value)}
             >
               <option value="">Semua kelas yang diizinkan</option>
-              {classrooms.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
+              {classrooms
+                .filter((c) => tingkatFilter === 'all' || c.name.startsWith(`${tingkatFilter}.`))
+                .map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
             </select>
           </div>
         </div>
@@ -251,20 +317,20 @@ export default function AnalysisTab({
                 <thead className="bg-slate-50">
                   <tr>
                     <th className="th">No</th>
-                    <th className="th">Kunci</th>
-                    <th className="th">P</th>
-                    <th className="th">Kategori P</th>
-                    <th className="th">D</th>
-                    <th className="th">Kategori D</th>
-                    <th className="th">r</th>
-                    <th className="th">p-value</th>
-                    <th className="th">Validitas</th>
-                    <th className="th">Pengecoh</th>
-                    <th className="th">Catatan</th>
+                    <th className="th"><button type="button" className="hover:text-brand-700" onClick={() => toggleSort('key')}>Kunci <SortMark column="key" /></button></th>
+                    <th className="th"><button type="button" className="hover:text-brand-700" onClick={() => toggleSort('p')}>P <SortMark column="p" /></button></th>
+                    <th className="th"><button type="button" className="hover:text-brand-700" onClick={() => toggleSort('pcat')}>Kategori P <SortMark column="pcat" /></button></th>
+                    <th className="th"><button type="button" className="hover:text-brand-700" onClick={() => toggleSort('d')}>D <SortMark column="d" /></button></th>
+                    <th className="th"><button type="button" className="hover:text-brand-700" onClick={() => toggleSort('dcat')}>Kategori D <SortMark column="dcat" /></button></th>
+                    <th className="th"><button type="button" className="hover:text-brand-700" onClick={() => toggleSort('r')}>r <SortMark column="r" /></button></th>
+                    <th className="th"><button type="button" className="hover:text-brand-700" onClick={() => toggleSort('pval')}>p-value <SortMark column="pval" /></button></th>
+                    <th className="th"><button type="button" className="hover:text-brand-700" onClick={() => toggleSort('validity')}>Validitas <SortMark column="validity" /></button></th>
+                    <th className="th"><button type="button" className="hover:text-brand-700" onClick={() => toggleSort('distractor')}>Pengecoh <SortMark column="distractor" /></button></th>
+                    <th className="th"><button type="button" className="hover:text-brand-700" onClick={() => toggleSort('recommendation')}>Catatan <SortMark column="recommendation" /></button></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {analysis.items.map((it) => (
+                  {itemsSorted.map((it) => (
                     <tr key={it.item_no} className="hover:bg-slate-50/60">
                       <td className="td text-slate-500">{it.item_no}</td>
                       <td className="td font-mono font-semibold">{it.key_option}</td>

@@ -178,6 +178,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-31 | Analisis Butir Soal + reset jawaban | DONE | Tab **Analisis Soal**; P/D/validitas/KR-20/pengecoh; snapshot `assessment_analysis_runs` & `assessment_item_stats`; reset via `ljo_reset_answer`; E2E 173 PASS |
 | B-32 | Mapel agama sesuai agama peserta | DONE | `subjects.religion`; `subject_applies_to_student`; PAIDBP hanya Muslim; LJO & hasil terfilter; Admin menambah PA non-Muslim; E2E 184 PASS |
 | B-33 | Foto peserta, monitoring perangkat, email guru, rekap | DONE | Foto di Peserta Didik + filter/JK; Monitoring sort + detail perangkat; `teacher_learning_emails` + login email (39 email); tab Rekap & Laporan; E2E 189 PASS |
+| B-34 | Kunci dianulir, sort/filter, pembuat, foto guru, desain notifikasi | DONE | Kunci mode Daftar + `-` dianulir + skor ulang; filter Tingkat; sort semua kolom; pivot; kolom Pembuat; foto guru; `docs/PENGUMUMAN-NOTIFIKASI.md`; E2E 196 PASS |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
 
@@ -392,6 +393,22 @@ Dokumen lengkap: `docs/AGAMA-MAPEL-PSAS.md`.
   kelas 9 (2425) disinkronkan (416 foto).
 - E2E: **189 PASS / 0 FAIL**.
 
+#### 4.5.14 Kunci Dianulir, Sort/Filter, Pembuat, Foto Guru (DONE)
+
+- **Kunci jawaban**: mode **Teks/Daftar**; token **`-`** = soal dianulir dan
+  semua jawaban dianggap benar. Revisi kunci memicu `assessment_recompute_scores`
+  sehingga skor jawaban submitted ikut berubah.
+- **Filter Tingkat** sebelum Kelas di seluruh tab penilaian dan menu Peserta
+  Didik/Pembelajaran/Email Belajar.
+- **Sort** kolom: Jadwal (Mapel/Tingkat/Jadwal), Peserta & Kartu (No. Peserta),
+  Hasil (semua kecuali No/Aksi), Rekap (semua kolom), Analisis (semua kecuali No).
+- **Pivot Kelas × Mapel** di Rekap + total kanan/bawah.
+- **Pembuat kegiatan** tampil di tabel Kegiatan Penilaian.
+- **Foto guru mapel** dapat dilihat (unggah tetap Walas/Admin/Operator).
+- **Wali Kelas** tampil di Rombel untuk Guru/Walas via `classroom_homerooms`.
+- **Rancangan Pengumuman & Notifikasi** di `docs/PENGUMUMAN-NOTIFIKASI.md`.
+- E2E: **196 PASS / 0 FAIL**.
+
 ### 4.6 Backlog Pembina Ekstrakurikuler (rencana, belum dikerjakan)
 
 Fondasi data ekskul + pembina + anggota sudah selesai. Fitur berikut dicatat untuk tahap
@@ -459,6 +476,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-02 | (uncommitted) | B-31: Analisis Butir Soal (P/D/validitas/KR-20/pengecoh) + reset jawaban | E2E **173 PASS / 0 FAIL**; riset `docs/ANALISIS-SOAL.md`; 31 migrasi/91 fungsi | DONE |
 | 2026-12-02 | (uncommitted) | B-32: Mapel agama sesuai agama peserta | E2E **184 PASS / 0 FAIL**; `docs/AGAMA-MAPEL-PSAS.md`; 32 migrasi/93 fungsi | DONE |
 | 2026-12-03 | (uncommitted) | B-33: Foto peserta, monitoring perangkat, email guru, rekap | E2E **189 PASS / 0 FAIL**; 34 migrasi/98 fungsi; 39 email guru | DONE |
+| 2026-12-04 | (uncommitted) | B-34: Kunci dianulir, sort/filter, pembuat, foto guru, desain notifikasi | E2E **196 PASS / 0 FAIL**; 36 migrasi/102 fungsi | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

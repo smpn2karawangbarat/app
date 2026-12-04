@@ -135,27 +135,25 @@ export default function RombelPage() {
   }
 
   async function loadHomerooms() {
-    const { data, error: err } = await supabase
-      .from('teaching_assignments')
-      .select('classroom_id,semester_id,teacher_id,teacher:teachers(full_name)')
-      .eq('is_homeroom', true)
-      .limit(5000)
+    // RPC SECURITY DEFINER agar Guru/Walas juga melihat nama wali kelas
+    // (RLS teaching_assignments hanya memperlihatkan penugasan sendiri).
+    const { data, error: err } = await supabase.rpc('classroom_homerooms', {
+      p_academic_year_id: selectedAcademicYearId || null,
+    })
     if (err) return
     const rows = (data ?? []) as unknown as {
       classroom_id: string
       semester_id: string
       teacher_id: string
-      teacher: { full_name: string } | null
+      teacher_name: string
     }[]
     setHomerooms(
-      rows
-        .filter((r) => r.teacher?.full_name)
-        .map((r) => ({
-          classroom_id: r.classroom_id,
-          semester_id: r.semester_id,
-          teacher_id: r.teacher_id,
-          teacher_name: r.teacher?.full_name ?? '',
-        })),
+      rows.map((r) => ({
+        classroom_id: r.classroom_id,
+        semester_id: r.semester_id,
+        teacher_id: r.teacher_id,
+        teacher_name: r.teacher_name ?? '',
+      })),
     )
   }
 
@@ -175,7 +173,7 @@ export default function RombelPage() {
     void loadHomerooms()
     void loadRooms()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [context?.teacher_id, isStaff])
+  }, [context?.teacher_id, isStaff, selectedAcademicYearId])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()

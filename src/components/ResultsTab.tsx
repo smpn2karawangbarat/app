@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BarChart3, Search, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, Search, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { fetchAllRows } from '../lib/fetch-all'
 import { Spinner, Alert, EmptyState, Badge } from '../components/ui'
@@ -73,6 +73,11 @@ export default function ResultsTab({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [tingkatFilter, setTingkatFilter] = useState('all')
+  const [sortKey, setSortKey] = useState<
+    'name' | 'class' | 'subject' | 'participant_no' | 'status' | 'correct' | 'score' | 'submitted'
+  >('name')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [reloadTick, setReloadTick] = useState(0)
   const [resetTarget, setResetTarget] = useState<ResultRow | null>(null)
   const [resetBusy, setResetBusy] = useState(false)
@@ -134,29 +139,89 @@ export default function ResultsTab({
     setReloadTick((v) => v + 1)
   }
 
+  function toggleSort(key: typeof sortKey) {
+    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSortKey(key)
+      setSortDir('asc')
+    }
+  }
+
+  function SortIcon({ column }: { column: typeof sortKey }) {
+    if (sortKey !== column) return <ArrowUpDown className="ml-1 inline h-3.5 w-3.5 text-slate-400" />
+    return sortDir === 'asc' ? (
+      <ArrowUp className="ml-1 inline h-3.5 w-3.5 text-brand-600" />
+    ) : (
+      <ArrowDown className="ml-1 inline h-3.5 w-3.5 text-brand-600" />
+    )
+  }
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return rows
-    return rows.filter((r) =>
-      [r.full_name, r.nisd, r.nisn ?? '', r.classroom_name ?? '', r.subject_name, r.participant_no ?? '']
+    const list = rows.filter((r) => {
+      if (tingkatFilter !== 'all' && !(r.classroom_name ?? '').startsWith(`${tingkatFilter}.`)) return false
+      if (!q) return true
+      return [r.full_name, r.nisd, r.nisn ?? '', r.classroom_name ?? '', r.subject_name, r.participant_no ?? '']
         .join(' ')
         .toLowerCase()
-        .includes(q),
-    )
-  }, [rows, query])
+        .includes(q)
+    })
+    return [...list].sort((a, b) => {
+      let av: string | number
+      let bv: string | number
+      switch (sortKey) {
+        case 'class':
+          av = a.classroom_name ?? ''
+          bv = b.classroom_name ?? ''
+          break
+        case 'subject':
+          av = a.subject_name
+          bv = b.subject_name
+          break
+        case 'participant_no':
+          av = a.participant_no ?? ''
+          bv = b.participant_no ?? ''
+          break
+        case 'status':
+          av = a.status
+          bv = b.status
+          break
+        case 'correct':
+          av = a.correct_count ?? -1
+          bv = b.correct_count ?? -1
+          break
+        case 'score':
+          av = a.score === null ? -1 : Number(a.score)
+          bv = b.score === null ? -1 : Number(b.score)
+          break
+        case 'submitted':
+          av = a.submitted_at ? new Date(a.submitted_at).getTime() : 0
+          bv = b.submitted_at ? new Date(b.submitted_at).getTime() : 0
+          break
+        default:
+          av = a.full_name
+          bv = b.full_name
+      }
+      const cmp =
+        typeof av === 'number' && typeof bv === 'number'
+          ? av - bv
+          : String(av).localeCompare(String(bv), 'id', { numeric: true, sensitivity: 'base' })
+      return sortDir === 'asc' ? cmp : -cmp
+    })
+  }, [rows, query, tingkatFilter, sortKey, sortDir])
 
   const pagination = usePagination(filtered.length, 25)
   useEffect(() => {
     pagination.setPage(1)
-  }, [query, eventId, subjectId, classroomId, pagination.setPage])
+  }, [query, tingkatFilter, sortKey, sortDir, eventId, subjectId, classroomId, pagination.setPage])
 
-  const submittedRows = rows.filter((r) => r.status === 'submitted')
+  const submittedRows = filtered.filter((r) => r.status === 'submitted')
   const scored = submittedRows.filter((r) => r.score !== null)
   const average =
     scored.length > 0
       ? scored.reduce((sum, r) => sum + Number(r.score ?? 0), 0) / scored.length
       : 0
-  const uniqueStudents = new Set(rows.map((r) => r.student_id)).size
+  const uniqueStudents = new Set(filtered.map((r) => r.student_id)).size
 
   const exportRows = filtered.map((r, i) => [
     i + 1,
@@ -193,6 +258,20 @@ export default function ResultsTab({
           </select>
         </div>
         <div>
+          <label className="label" htmlFor="hasil-tingkat">Tingkat</label>
+          <select
+            id="hasil-tingkat"
+            className="input"
+            value={tingkatFilter}
+            onChange={(e) => { setTingkatFilter(e.target.value); setClassroomId('') }}
+          >
+            <option value="all">Semua tingkat</option>
+            <option value="7">Tingkat 7</option>
+            <option value="8">Tingkat 8</option>
+            <option value="9">Tingkat 9</option>
+          </select>
+        </div>
+        <div>
           <label className="label" htmlFor="hasil-class">Kelas</label>
           <select
             id="hasil-class"
@@ -201,9 +280,11 @@ export default function ResultsTab({
             onChange={(e) => setClassroomId(e.target.value)}
           >
             <option value="">Semua kelas</option>
-            {classrooms.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
+            {classrooms
+              .filter((c) => tingkatFilter === 'all' || c.name.startsWith(`${tingkatFilter}.`))
+              .map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
           </select>
         </div>
         <div className="relative min-w-[210px] flex-1">
@@ -273,14 +354,14 @@ export default function ResultsTab({
               <thead className="bg-slate-50">
                 <tr>
                   <th className="th">No</th>
-                  <th className="th">Nama</th>
-                  <th className="th">Kelas</th>
-                  <th className="th">Mapel</th>
-                  <th className="th">No. Peserta</th>
-                  <th className="th">Status</th>
-                  <th className="th">Benar</th>
-                  <th className="th">Nilai</th>
-                  <th className="th">Dikirim</th>
+                  <th className="th"><button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('name')}>Nama <SortIcon column="name" /></button></th>
+                  <th className="th"><button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('class')}>Kelas <SortIcon column="class" /></button></th>
+                  <th className="th"><button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('subject')}>Mapel <SortIcon column="subject" /></button></th>
+                  <th className="th"><button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('participant_no')}>No. Peserta <SortIcon column="participant_no" /></button></th>
+                  <th className="th"><button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('status')}>Status <SortIcon column="status" /></button></th>
+                  <th className="th"><button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('correct')}>Benar <SortIcon column="correct" /></button></th>
+                  <th className="th"><button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('score')}>Nilai <SortIcon column="score" /></button></th>
+                  <th className="th"><button type="button" className="inline-flex items-center hover:text-brand-700" onClick={() => toggleSort('submitted')}>Dikirim <SortIcon column="submitted" /></button></th>
                   <th className="th text-right">Aksi</th>
                 </tr>
               </thead>

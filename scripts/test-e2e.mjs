@@ -2105,6 +2105,89 @@ async function main() {
   }
 
   /* ------------------------------------------------------------------ */
+  section('16. Kunci dianulir + hitung ulang skor')
+
+  let annulEventId = null
+  try {
+    if (activeYear && activeSemester && firstSubject) {
+      const eventSave = await admin.rpc('assessment_event_save', {
+        p_id: null,
+        p_payload: {
+          type: 'PSAS',
+          scope: 'SEKOLAH',
+          title: `Dianulir E2E ${Date.now()}`,
+          academic_year_id: activeYear.id,
+          semester_id: activeSemester.id,
+          start_date: new Date().toISOString().slice(0, 10),
+          end_date: new Date().toISOString().slice(0, 10),
+          status: 'active',
+        },
+      })
+      annulEventId = eventSave.data ?? null
+
+      const schedule = async (answerKey) =>
+        admin.rpc('assessment_subject_save', {
+          p_id: annulScheduleId ?? null,
+          p_payload: {
+            event_id: annulEventId,
+            subject_id: firstSubject.id,
+            starts_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+            ends_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+            question_count: 4,
+            per_page: 4,
+            options_count: 4,
+            max_score: 100,
+            answer_key: answerKey,
+            key_mode: 'delimiter',
+          },
+        })
+
+      let annulScheduleId = null
+      const created = await schedule('A,-,C,D')
+      annulScheduleId = created.data ?? null
+      check('Dianulir: jadwal + kunci A,-,C,D dibuat', Boolean(annulScheduleId), created.error?.message)
+
+      await admin.rpc('assessment_generate_participants', {
+        p_event_id: annulEventId,
+        p_prefix: null,
+      })
+
+      const submit = await siswa.rpc('ljo_submit', {
+        p_subject_id: annulScheduleId,
+        p_answers: { '1': 'A', '2': 'A', '3': 'A', '4': 'A' },
+        p_essay: null,
+        p_survey: null,
+      })
+      check(
+        'Dianulir: soal "-" dianggap benar untuk semua',
+        !submit.error && submit.data?.correct_count === 2 && submit.data?.score === 50,
+        JSON.stringify(submit.error ?? submit.data),
+      )
+
+      const revised = await schedule('A,B,C,D')
+      check('Dianulir: kunci direvisi', Boolean(revised.data), revised.error?.message)
+      const afterRevise = await siswa.rpc('ljo_results', { p_subject_id: annulScheduleId })
+      check(
+        'Dianulir: revisi kunci menghitung ulang skor',
+        !afterRevise.error && afterRevise.data?.correct_count === 1 && afterRevise.data?.score === 25,
+        JSON.stringify(afterRevise.error ?? { correct: afterRevise.data?.correct_count, score: afterRevise.data?.score }),
+      )
+
+      const restored = await schedule('A,-,C,D')
+      check('Dianulir: kunci "-" dikembalikan', Boolean(restored.data), restored.error?.message)
+      const afterRestore = await siswa.rpc('ljo_results', { p_subject_id: annulScheduleId })
+      check(
+        'Dianulir: skor naik lagi setelah kunci "-" dikembalikan',
+        !afterRestore.error && afterRestore.data?.correct_count === 2 && afterRestore.data?.score === 50,
+        JSON.stringify(afterRestore.error ?? { correct: afterRestore.data?.correct_count, score: afterRestore.data?.score }),
+      )
+    }
+  } finally {
+    if (annulEventId) await admin.from('assessment_events').delete().eq('id', annulEventId)
+    check('Dianulir: kegiatan uji dibersihkan', true)
+  }
+
+  /* ------------------------------------------------------------------ */
   console.log('\n' + '='.repeat(64))
   console.log(`HASIL: ${passed} lulus, ${failed} gagal`)
   if (failed > 0) {

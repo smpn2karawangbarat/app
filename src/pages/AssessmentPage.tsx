@@ -1377,7 +1377,9 @@ function ScheduleImportModal({
     if (!file) return
     try {
       const buffer = await file.arrayBuffer()
-      const wb = XLSX.read(buffer, { type: 'array', cellDates: true })
+      // Jangan pakai cellDates agar nilai tampilan Excel (tanggal/jam lokal)
+      // tidak bergeser karena konversi timezone.
+      const wb = XLSX.read(buffer, { type: 'array' })
       const ws = wb.Sheets[wb.SheetNames[0]]
       const matrix = XLSX.utils.sheet_to_json<unknown[]>(ws, {
         header: 1,

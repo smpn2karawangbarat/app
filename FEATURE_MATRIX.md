@@ -192,8 +192,9 @@ Fitur berikut diverifikasi pada URL online:
 
 **URL Deployment:** `https://smpn2karawangbarat.github.io/app/`
 
-**Catatan rilis:** rilis **0.19.0** menambahkan kunci jawaban mode Daftar, kunci dianulir
-(`-`) + hitung ulang skor, filter Tingkat, sort semua kolom, pivot Kelas × Mapel, kolom
-Pembuat, akses foto guru, dan nama Wali Kelas di Rombel. Desain Pengumuman & Notifikasi
-ada di `docs/PENGUMUMAN-NOTIFIKASI.md`. Skema online:
-**36 migrasi, 32 tabel, 60 policy, 102 fungsi**.
+**Catatan rilis:** rilis **0.20.0** menambahkan **Import Jadwal Mapel** dari Excel/CSV
+(pratinjau, template, idempoten). Rilis 0.19.0 menambahkan kunci jawaban mode Daftar,
+kunci dianulir (`-`) + hitung ulang skor, filter Tingkat, sort semua kolom, pivot
+Kelas × Mapel, kolom Pembuat, akses foto guru, dan nama Wali Kelas di Rombel.
+Desain Pengumuman & Notifikasi ada di `docs/PENGUMUMAN-NOTIFIKASI.md`. Skema online:
+**37 migrasi, 32 tabel, 60 policy, 103 fungsi**.

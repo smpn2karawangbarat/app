@@ -179,6 +179,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-32 | Mapel agama sesuai agama peserta | DONE | `subjects.religion`; `subject_applies_to_student`; PAIDBP hanya Muslim; LJO & hasil terfilter; Admin menambah PA non-Muslim; E2E 184 PASS |
 | B-33 | Foto peserta, monitoring perangkat, email guru, rekap | DONE | Foto di Peserta Didik + filter/JK; Monitoring sort + detail perangkat; `teacher_learning_emails` + login email (39 email); tab Rekap & Laporan; E2E 189 PASS |
 | B-34 | Kunci dianulir, sort/filter, pembuat, foto guru, desain notifikasi | DONE | Kunci mode Daftar + `-` dianulir + skor ulang; filter Tingkat; sort semua kolom; pivot; kolom Pembuat; foto guru; `docs/PENGUMUMAN-NOTIFIKASI.md`; E2E 196 PASS |
+| B-35 | Import Jadwal Mapel Excel/CSV | DONE | Tombol Import Jadwal, template, pratinjau, RPC `assessment_import_subjects` idempoten; E2E 200 PASS |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
 
@@ -409,6 +410,16 @@ Dokumen lengkap: `docs/AGAMA-MAPEL-PSAS.md`.
 - **Rancangan Pengumuman & Notifikasi** di `docs/PENGUMUMAN-NOTIFIKASI.md`.
 - E2E: **196 PASS / 0 FAIL**.
 
+#### 4.5.15 Import Jadwal Mapel Excel/CSV (DONE)
+
+- Tombol **Import Jadwal** di tab Jadwal.
+- Format: No, Mapel, Kode, Agama, Tingkat, Mulai, Selesai, Soal, Per Halaman,
+  Skor Maks, Esai, Kunci.
+- Mendukung tanggal Indonesia (`8 Des 2026, 10.30`) dan serial Excel.
+- Pratinjau validasi, template unduhan, hasil per baris.
+- RPC `assessment_import_subjects` idempoten (mapel + tingkat sama → update).
+- E2E: **200 PASS / 0 FAIL**.
+
 ### 4.6 Backlog Pembina Ekstrakurikuler (rencana, belum dikerjakan)
 
 Fondasi data ekskul + pembina + anggota sudah selesai. Fitur berikut dicatat untuk tahap
@@ -477,6 +488,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-02 | (uncommitted) | B-32: Mapel agama sesuai agama peserta | E2E **184 PASS / 0 FAIL**; `docs/AGAMA-MAPEL-PSAS.md`; 32 migrasi/93 fungsi | DONE |
 | 2026-12-03 | (uncommitted) | B-33: Foto peserta, monitoring perangkat, email guru, rekap | E2E **189 PASS / 0 FAIL**; 34 migrasi/98 fungsi; 39 email guru | DONE |
 | 2026-12-04 | (uncommitted) | B-34: Kunci dianulir, sort/filter, pembuat, foto guru, desain notifikasi | E2E **196 PASS / 0 FAIL**; 36 migrasi/102 fungsi | DONE |
+| 2026-12-07 | (uncommitted) | B-35: Import Jadwal Mapel Excel/CSV | E2E **200 PASS / 0 FAIL**; 37 migrasi/103 fungsi | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

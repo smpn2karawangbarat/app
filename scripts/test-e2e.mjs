@@ -2188,6 +2188,71 @@ async function main() {
   }
 
   /* ------------------------------------------------------------------ */
+  section('17. Import jadwal mapel (Excel/CSV)')
+
+  let importEventId = null
+  try {
+    if (activeYear && activeSemester && firstSubject) {
+      const eventSave = await admin.rpc('assessment_event_save', {
+        p_id: null,
+        p_payload: {
+          type: 'PSAS',
+          scope: 'SEKOLAH',
+          title: `Import Jadwal E2E ${Date.now()}`,
+          academic_year_id: activeYear.id,
+          semester_id: activeSemester.id,
+          start_date: new Date().toISOString().slice(0, 10),
+          end_date: new Date().toISOString().slice(0, 10),
+          status: 'active',
+        },
+      })
+      importEventId = eventSave.data ?? null
+
+      const row = {
+        subject_id: firstSubject.id,
+        grade_level: 7,
+        starts_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        ends_at: new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString(),
+        question_count: 4,
+        per_page: 4,
+        max_score: 100,
+        allow_essay: false,
+        answer_key: 'A,B,C,D',
+        key_mode: 'delimiter',
+      }
+      const first = await admin.rpc('assessment_import_subjects', {
+        p_event_id: importEventId,
+        p_rows: [row],
+      })
+      check(
+        'Import jadwal: baris valid dibuat',
+        !first.error && first.data?.created === 1 && first.data?.errors === 0,
+        JSON.stringify(first.error ?? first.data),
+      )
+
+      const second = await admin.rpc('assessment_import_subjects', {
+        p_event_id: importEventId,
+        p_rows: [row],
+      })
+      check(
+        'Import jadwal: impor ulang memperbarui (idempoten)',
+        !second.error && second.data?.updated === 1 && second.data?.created === 0,
+        JSON.stringify(second.error ?? second.data),
+      )
+
+      const list = await admin.rpc('assessment_subjects_list', { p_event_id: importEventId })
+      check(
+        'Import jadwal: jadwal muncul di daftar kegiatan',
+        !list.error && (list.data ?? []).length === 1,
+        `${(list.data ?? []).length} jadwal`,
+      )
+    }
+  } finally {
+    if (importEventId) await admin.from('assessment_events').delete().eq('id', importEventId)
+    check('Import jadwal: kegiatan uji dibersihkan', true)
+  }
+
+  /* ------------------------------------------------------------------ */
   console.log('\n' + '='.repeat(64))
   console.log(`HASIL: ${passed} lulus, ${failed} gagal`)
   if (failed > 0) {

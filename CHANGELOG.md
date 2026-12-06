@@ -4,6 +4,24 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.20.0] - 2026-12-07 - Import Jadwal Mapel dari Excel/CSV
+
+### Ditambahkan
+- **Import Jadwal Mapel** di tab Jadwal:
+  - unggah XLSX/XLS/CSV, pratinjau validasi per baris;
+  - kolom: No, Mapel, Kode, Agama, Tingkat, Mulai, Selesai, Soal,
+    Per Halaman, Skor Maks, Esai, Kunci;
+  - template unduhan;
+  - mendukung format tanggal Indonesia (`8 Des 2026, 10.30`) dan serial Excel;
+  - kunci delimiter otomatis (token `-` = dianulir).
+- RPC **`assessment_import_subjects`**: validasi, audit, dan **idempoten**
+  (mapel + tingkat yang sama akan diperbarui, bukan diduplikasi).
+
+### Diuji
+- E2E: **200 PASS / 0 FAIL** (termasuk impor jadwal + impor ulang idempoten).
+- Migrasi **37**; tabel **32**; policy **60**; fungsi public **103**.
+- `typecheck`/`build` lulus.
+
 ## [0.19.0] - 2026-12-04 - Kunci Dianulir, Sort/Filter, Pembuat, Desain Notifikasi
 
 ### Ditambahkan

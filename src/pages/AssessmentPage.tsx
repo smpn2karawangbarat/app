@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import * as XLSX from 'xlsx'
 import {
   ArrowDown,
   ArrowLeft,
@@ -232,6 +233,7 @@ export default function AssessmentPage() {
   const [eventFormOpen, setEventFormOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<EventRow | null>(null)
   const [subjectFormOpen, setSubjectFormOpen] = useState(false)
+  const [scheduleImportOpen, setScheduleImportOpen] = useState(false)
   const [editingSubject, setEditingSubject] = useState<SubjectRow | null>(null)
   const [generateOpen, setGenerateOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -823,6 +825,11 @@ export default function AssessmentPage() {
                   disabled={scheduleRows.length === 0}
                 />
                 {canManageCurrent && (
+                  <button className="btn-secondary" onClick={() => setScheduleImportOpen(true)}>
+                    <Upload className="h-4 w-4" /> Import Jadwal
+                  </button>
+                )}
+                {canManageCurrent && (
                   <button
                     className="btn-primary"
                     onClick={() => {
@@ -1019,6 +1026,17 @@ export default function AssessmentPage() {
             error={formError}
             onClose={() => setSubjectFormOpen(false)}
             onSave={saveSubject}
+          />
+        )}
+        {scheduleImportOpen && eventId && (
+          <ScheduleImportModal
+            eventId={eventId}
+            subjects={subjects}
+            onClose={() => setScheduleImportOpen(false)}
+            onDone={async () => {
+              setScheduleImportOpen(false)
+              await loadDetail(eventId)
+            }}
           />
         )}
         {generateOpen && (
@@ -1227,6 +1245,434 @@ export default function AssessmentPage() {
         />
       )}
     </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Import jadwal mapel (Excel/CSV)                                            */
+/* -------------------------------------------------------------------------- */
+const MONTH_MAP: Record<string, number> = {
+  jan: 0, feb: 1, mar: 2, apr: 3, mei: 4, may: 4, jun: 5, jul: 6,
+  agu: 7, agt: 7, aug: 7, sep: 8, okt: 9, oct: 9, nov: 10, des: 11, dec: 11,
+}
+
+function parseScheduleDate(value: unknown): string | null {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString()
+  if (typeof value === 'number') {
+    const d = XLSX.SSF.parse_date_code(value)
+    if (d) return new Date(d.y, d.m - 1, d.d, d.H || 0, d.M || 0).toISOString()
+  }
+  const raw = String(value ?? '').trim()
+  if (!raw) return null
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+    const iso = new Date(raw)
+    if (!Number.isNaN(iso.getTime())) return iso.toISOString()
+  }
+  const m = raw.match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})[,\s]+(\d{1,2})[.:](\d{2})/)
+  if (m) {
+    const mon = MONTH_MAP[m[2].slice(0, 3).toLowerCase()]
+    if (mon !== undefined) {
+      return new Date(Number(m[3]), mon, Number(m[1]), Number(m[4]), Number(m[5])).toISOString()
+    }
+  }
+  const m2 = raw.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})[,\s]+(\d{1,2})[.:](\d{2})/)
+  if (m2) {
+    return new Date(Number(m2[3]), Number(m2[2]) - 1, Number(m2[1]), Number(m2[4]), Number(m2[5])).toISOString()
+  }
+  return null
+}
+
+function parseScheduleGrade(value: unknown): number | null {
+  const s = String(value ?? '').toLowerCase()
+  const m = s.match(/(7|8|9)/)
+  return m ? Number(m[1]) : null
+}
+
+function parseNumberOr(value: unknown, fallback: number): number {
+  const s = String(value ?? '').trim()
+  if (!s) return fallback
+  const n = Number(s.replace(',', '.'))
+  return Number.isFinite(n) ? n : fallback
+}
+
+function normalizeScheduleKey(raw: unknown): string {
+  const s = String(raw ?? '').trim()
+  if (!s) return ''
+  return s
+    .split(/[\s,;/\n]+/)
+    .filter(Boolean)
+    .map((t) => {
+      const v = t.toUpperCase()
+      return v === '-' || v === 'X' || v === '–' || v === '—' ? '-' : v
+    })
+    .join(',')
+}
+
+interface SchedulePreviewRow {
+  rowNo: number
+  subjectName: string
+  subjectCode: string
+  subjectId: string | null
+  gradeLevel: number | null
+  startsAt: string | null
+  endsAt: string | null
+  questionCount: number
+  perPage: number
+  maxScore: number
+  allowEssay: boolean
+  answerKey: string
+  status: 'valid' | 'warning' | 'error'
+  message: string
+}
+
+function ScheduleImportModal({
+  eventId,
+  subjects,
+  onClose,
+  onDone,
+}: {
+  eventId: string
+  subjects: SubjectOption[]
+  onClose: () => void
+  onDone: () => Promise<void> | void
+}) {
+  const [fileName, setFileName] = useState('')
+  const [rows, setRows] = useState<SchedulePreviewRow[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<{
+    total: number
+    created: number
+    updated: number
+    errors: number
+    details: { row: number; status: string; message?: string }[]
+  } | null>(null)
+
+  const byCode = useMemo(() => {
+    const map = new Map<string, SubjectOption>()
+    for (const s of subjects) map.set(s.code.trim().toLowerCase(), s)
+    return map
+  }, [subjects])
+  const byName = useMemo(() => {
+    const map = new Map<string, SubjectOption>()
+    for (const s of subjects) map.set(s.name.trim().toLowerCase(), s)
+    return map
+  }, [subjects])
+
+  const counts = useMemo(
+    () => ({
+      valid: rows.filter((r) => r.status === 'valid').length,
+      warning: rows.filter((r) => r.status === 'warning').length,
+      error: rows.filter((r) => r.status === 'error').length,
+    }),
+    [rows],
+  )
+  const importable = rows.filter((r) => r.status !== 'error')
+
+  async function parseFile(file: File | null) {
+    setError(null)
+    setResult(null)
+    setRows([])
+    setFileName(file?.name ?? '')
+    if (!file) return
+    try {
+      const buffer = await file.arrayBuffer()
+      const wb = XLSX.read(buffer, { type: 'array', cellDates: true })
+      const ws = wb.Sheets[wb.SheetNames[0]]
+      const matrix = XLSX.utils.sheet_to_json<unknown[]>(ws, {
+        header: 1,
+        raw: false,
+        defval: '',
+        blankrows: false,
+      }) as unknown[][]
+      const norm = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+      const headerIndex = matrix.findIndex(
+        (row) =>
+          row.some((c) => norm(c).includes('mapel')) &&
+          row.some((c) => norm(c).includes('mulai') || norm(c).includes('selesai')),
+      )
+      if (headerIndex < 0) {
+        setError('Header tidak ditemukan. Pastikan ada kolom Mapel, Mulai, dan Selesai.')
+        return
+      }
+      const header = matrix[headerIndex].map(norm)
+      const find = (aliases: string[]) =>
+        header.findIndex((h) => aliases.some((a) => h === a || h.includes(a)))
+      const iMapel = find(['mapel', 'mata pelajaran'])
+      const iKode = find(['kode'])
+      const iAgama = find(['agama'])
+      const iTingkat = find(['tingkat', 'kelas'])
+      const iMulai = find(['mulai', 'start', 'awal'])
+      const iSelesai = find(['selesai', 'end', 'akhir'])
+      const iSoal = find(['soal', 'jumlah soal'])
+      const iPerPage = find(['per halaman', 'perpage', 'per halaman'])
+      const iSkor = find(['skor', 'nilai maks'])
+      const iEsai = find(['esai'])
+      const iKunci = find(['kunci'])
+
+      const seen = new Set<string>()
+      const parsed: SchedulePreviewRow[] = []
+      for (let r = headerIndex + 1; r < matrix.length; r++) {
+        const raw = matrix[r] ?? []
+        const subjectName = iMapel >= 0 ? String(raw[iMapel] ?? '').trim() : ''
+        const subjectCode = iKode >= 0 ? String(raw[iKode] ?? '').trim() : ''
+        const subject =
+          (subjectCode && byCode.get(subjectCode.toLowerCase())) ||
+          (subjectName && byName.get(subjectName.toLowerCase())) ||
+          null
+        const gradeLevel = iTingkat >= 0 ? parseScheduleGrade(raw[iTingkat]) : null
+        const startsAt = iMulai >= 0 ? parseScheduleDate(raw[iMulai]) : null
+        const endsAt = iSelesai >= 0 ? parseScheduleDate(raw[iSelesai]) : null
+        const questionCount = iSoal >= 0 ? parseNumberOr(raw[iSoal], 40) : 40
+        const perPage = iPerPage >= 0 ? parseNumberOr(raw[iPerPage], 10) : 10
+        const maxScore = iSkor >= 0 ? parseNumberOr(raw[iSkor], 100) : 100
+        const allowEssay = iEsai >= 0 && ['ya', 'yes', 'true', '1'].includes(String(raw[iEsai] ?? '').trim().toLowerCase())
+        const answerKey = iKunci >= 0 ? normalizeScheduleKey(raw[iKunci]) : ''
+        const agama = iAgama >= 0 ? String(raw[iAgama] ?? '').trim() : ''
+
+        if (!subjectName && !subjectCode && !startsAt && !endsAt) continue
+
+        const base = {
+          rowNo: r - headerIndex,
+          subjectName: subject?.name ?? subjectName,
+          subjectCode: subject?.code ?? subjectCode,
+          subjectId: subject?.id ?? null,
+          gradeLevel,
+          startsAt,
+          endsAt,
+          questionCount,
+          perPage,
+          maxScore,
+          allowEssay,
+          answerKey,
+        }
+        if (!subject) {
+          parsed.push({ ...base, status: 'error', message: 'Mapel tidak ditemukan (nama/kode)' })
+          continue
+        }
+        if (!startsAt || !endsAt) {
+          parsed.push({ ...base, status: 'error', message: 'Tanggal/jam mulai/selesai tidak valid' })
+          continue
+        }
+        if (new Date(endsAt) <= new Date(startsAt)) {
+          parsed.push({ ...base, status: 'error', message: 'Selesai harus setelah mulai' })
+          continue
+        }
+        if (questionCount < 1 || questionCount > 200) {
+          parsed.push({ ...base, status: 'error', message: 'Jumlah soal harus 1–200' })
+          continue
+        }
+        if (perPage < 1 || perPage > 100) {
+          parsed.push({ ...base, status: 'error', message: 'Soal per halaman harus 1–100' })
+          continue
+        }
+        if (maxScore <= 0) {
+          parsed.push({ ...base, status: 'error', message: 'Skor maks harus > 0' })
+          continue
+        }
+        const keyCount = answerKey ? answerKey.split(',').filter(Boolean).length : 0
+        const dupKey = `${subject.id}|${gradeLevel ?? 'all'}`
+        if (seen.has(dupKey)) {
+          parsed.push({ ...base, status: 'error', message: 'Duplikat mapel + tingkat di file' })
+          continue
+        }
+        seen.add(dupKey)
+
+        const warnings: string[] = []
+        if (!answerKey) warnings.push('Kunci belum diisi')
+        else if (keyCount < questionCount) warnings.push(`Kunci ${keyCount}/${questionCount}`)
+        if (agama && agama.toLowerCase() !== 'umum' && subject.religion && agama.toLowerCase() !== subject.religion.toLowerCase()) {
+          warnings.push(`Agama file ${agama} ≠ mapel ${subject.religion}`)
+        }
+        parsed.push({
+          ...base,
+          status: warnings.length ? 'warning' : 'valid',
+          message: warnings.length ? warnings.join('; ') : 'Siap diimpor',
+        })
+      }
+      if (parsed.length === 0) {
+        setError('Tidak ada baris jadwal yang terbaca.')
+        return
+      }
+      setRows(parsed)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  async function submitImport() {
+    if (importable.length === 0) {
+      setError('Tidak ada baris valid untuk diimpor.')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setResult(null)
+    try {
+      const payload = importable.map((r) => ({
+        subject_id: r.subjectId,
+        grade_level: r.gradeLevel,
+        starts_at: r.startsAt,
+        ends_at: r.endsAt,
+        question_count: r.questionCount,
+        per_page: r.perPage,
+        max_score: r.maxScore,
+        allow_essay: r.allowEssay,
+        answer_key: r.answerKey,
+        key_mode: 'delimiter',
+      }))
+      const { data, error: err } = await supabase.rpc('assessment_import_subjects', {
+        p_event_id: eventId,
+        p_rows: payload,
+      })
+      if (err) throw new Error(err.message)
+      const res = data as {
+        total: number
+        created: number
+        updated: number
+        errors: number
+        results: { row: number; status: string; message?: string }[]
+      }
+      setResult({
+        total: res.total,
+        created: res.created,
+        updated: res.updated,
+        errors: res.errors,
+        details: res.results ?? [],
+      })
+      await onDone()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function downloadTemplate() {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['No', 'Mapel', 'Kode', 'Agama', 'Tingkat', 'Mulai', 'Selesai', 'Soal', 'Per Halaman', 'Skor Maks', 'Esai', 'Kunci'],
+      ['1', 'Pendidikan Pancasila', '', 'Umum', 'Kelas 7', '8 Des 2026, 10.30', '8 Des 2026, 12.30', '40', '10', '100', 'Tidak', 'C,C,B,C,C,B,B,B,C,C'],
+    ])
+    ws['!cols'] = [
+      { wch: 5 }, { wch: 32 }, { wch: 12 }, { wch: 10 }, { wch: 10 },
+      { wch: 20 }, { wch: 20 }, { wch: 7 }, { wch: 12 }, { wch: 10 },
+      { wch: 7 }, { wch: 60 },
+    ]
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Jadwal Mapel')
+    XLSX.writeFile(wb, 'template-import-jadwal-mapel.xlsx')
+  }
+
+  return (
+    <Modal
+      title="Import Jadwal Mapel"
+      description="Format: No, Mapel, Kode, Agama, Tingkat, Mulai, Selesai, Soal, Per Halaman, Skor Maks, Esai, Kunci. Nama/kode mapel harus cocok dengan data Mata Pelajaran."
+      onClose={onClose}
+      size="xl"
+    >
+      <div className="space-y-3">
+        {error && <Alert tone="error">{error}</Alert>}
+        {result && (
+          <Alert tone={result.errors > 0 ? 'warning' : 'success'} title="Import selesai">
+            {result.total} baris: {result.created} baru, {result.updated} diperbarui,{' '}
+            {result.errors} gagal.
+            {result.details.filter((d) => d.status === 'error').length > 0 && (
+              <ul className="mt-1 list-inside list-disc text-xs">
+                {result.details
+                  .filter((d) => d.status === 'error')
+                  .slice(0, 10)
+                  .map((d) => (
+                    <li key={d.row}>Baris {d.row}: {d.message ?? 'gagal'}</li>
+                  ))}
+              </ul>
+            )}
+          </Alert>
+        )}
+
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-[240px] flex-1">
+            <label className="label" htmlFor="schedule-file">File XLSX / CSV</label>
+            <input
+              id="schedule-file"
+              type="file"
+              accept=".xlsx,.xls,.csv,.txt"
+              className="input"
+              onChange={(e) => void parseFile(e.target.files?.[0] ?? null)}
+            />
+          </div>
+          <button type="button" className="btn-secondary" onClick={downloadTemplate}>
+            <Upload className="h-4 w-4" /> Template
+          </button>
+        </div>
+
+        {fileName && (
+          <p className="text-xs text-slate-500">
+            {fileName} · {rows.length} baris ·{' '}
+            <span className="text-emerald-700">{counts.valid} valid</span> ·{' '}
+            <span className="text-amber-700">{counts.warning} peringatan</span> ·{' '}
+            <span className="text-red-600">{counts.error} dilewati</span>
+          </p>
+        )}
+
+        {rows.length > 0 && (
+          <div className="max-h-72 overflow-auto rounded-lg border border-slate-200">
+            <table className="min-w-full text-xs">
+              <thead className="sticky top-0 bg-slate-50">
+                <tr>
+                  <th className="th">No</th>
+                  <th className="th">Mapel</th>
+                  <th className="th">Tingkat</th>
+                  <th className="th">Mulai</th>
+                  <th className="th">Selesai</th>
+                  <th className="th">Soal</th>
+                  <th className="th">Kunci</th>
+                  <th className="th">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.rowNo} className="border-t border-slate-100">
+                    <td className="td">{r.rowNo}</td>
+                    <td className="td">
+                      <div className="font-medium">{r.subjectName || '—'}</div>
+                      <div className="font-mono text-[10px] text-slate-400">{r.subjectCode}</div>
+                    </td>
+                    <td className="td">{r.gradeLevel ? `Kelas ${r.gradeLevel}` : 'Semua'}</td>
+                    <td className="td text-xs">{r.startsAt ? formatDateTime(r.startsAt) : '—'}</td>
+                    <td className="td text-xs">{r.endsAt ? formatDateTime(r.endsAt) : '—'}</td>
+                    <td className="td">{r.questionCount}</td>
+                    <td className="td font-mono text-[10px]">
+                      {r.answerKey ? `${r.answerKey.split(',').length} kunci` : '—'}
+                    </td>
+                    <td className="td">
+                      {r.status === 'valid' ? (
+                        <Badge tone="green">Valid</Badge>
+                      ) : r.status === 'warning' ? (
+                        <Badge tone="amber">{r.message}</Badge>
+                      ) : (
+                        <Badge tone="red">{r.message}</Badge>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className="btn-secondary" onClick={onClose}>Tutup</button>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => void submitImport()}
+            disabled={busy || importable.length === 0}
+          >
+            {busy ? <Spinner /> : <Upload className="h-4 w-4" />} Import {importable.length || ''} Jadwal
+          </button>
+        </div>
+      </div>
+    </Modal>
   )
 }
 

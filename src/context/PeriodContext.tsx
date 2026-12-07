@@ -56,7 +56,51 @@ interface PeriodState {
 }
 
 const STORAGE_KEY = 'sim.period.v1'
+const OPTIONS_CACHE_KEY = 'sim.period.options.v1'
+const OPTIONS_TTL_MS = 10 * 60 * 1000
 const PeriodContext = createContext<PeriodState | undefined>(undefined)
+
+/**
+ * Fallback periode aktif untuk halaman login.
+ * Tujuan: halaman login tidak memanggil `login_period_options` berulang kali
+ * saat banyak siswa masuk bersamaan (query ini menjadi bottleneck).
+ * Perbarui konstanta ini bila tahun pelajaran/semester aktif berubah.
+ */
+const FALLBACK_OPTIONS: PeriodOptions = {
+  school: {
+    id: '7cb68121-6293-44f6-abed-8a732122352c',
+    name: 'SMPN 2 Karawang Barat',
+    npsn: '20217931',
+  },
+  academic_years: [
+    {
+      id: 'bccc0392-5762-4c4a-9097-1e0e70e2dc75',
+      code: '2026/2027',
+      name: 'Tahun Pelajaran 2026/2027',
+      is_active: true,
+    },
+  ],
+  semesters: [
+    {
+      id: '2eb69f80-f79e-4c94-9578-a1148d90799c',
+      academic_year_id: 'bccc0392-5762-4c4a-9097-1e0e70e2dc75',
+      code: '20261',
+      name: 'Ganjil',
+      semester_no: 1,
+      is_active: true,
+    },
+    {
+      id: '4263b902-3fef-40ea-8a34-07fe0c74177f',
+      academic_year_id: 'bccc0392-5762-4c4a-9097-1e0e70e2dc75',
+      code: '20262',
+      name: 'Genap',
+      semester_no: 2,
+      is_active: false,
+    },
+  ],
+  active_academic_year_id: 'bccc0392-5762-4c4a-9097-1e0e70e2dc75',
+  active_semester_id: '2eb69f80-f79e-4c94-9578-a1148d90799c',
+}
 
 function readSaved(): { academicYearId?: string; semesterId?: string } {
   try {
@@ -67,14 +111,56 @@ function readSaved(): { academicYearId?: string; semesterId?: string } {
   }
 }
 
-export function PeriodProvider({ children }: { children: ReactNode }) {
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [options, setOptions] = useState<PeriodOptions | null>(null)
-  const [academicYearId, setAcademicYearId] = useState<string | null>(null)
-  const [semesterId, setSemesterId] = useState<string | null>(null)
+function readOptionsCache(): { data: PeriodOptions; at: number } | null {
+  try {
+    const raw = localStorage.getItem(OPTIONS_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { data?: PeriodOptions; at?: number }
+    if (!parsed.data || !Array.isArray(parsed.data.academic_years)) return null
+    return { data: parsed.data, at: Number(parsed.at) || 0 }
+  } catch {
+    return null
+  }
+}
 
-  const refresh = useCallback(async () => {
+function writeOptionsCache(data: PeriodOptions) {
+  try {
+    localStorage.setItem(OPTIONS_CACHE_KEY, JSON.stringify({ data, at: Date.now() }))
+  } catch {
+    // abaikan (mode privat)
+  }
+}
+
+function pickSelection(options: PeriodOptions, saved: { academicYearId?: string; semesterId?: string }) {
+  const years = options.academic_years ?? []
+  const sems = options.semesters ?? []
+  const year =
+    years.find((y) => y.id === saved.academicYearId) ??
+    years.find((y) => y.id === options.active_academic_year_id) ??
+    years.find((y) => y.is_active) ??
+    years[0] ??
+    null
+  const semester =
+    sems.find((s) => s.id === saved.semesterId && s.academic_year_id === year?.id) ??
+    sems.find((s) => s.id === options.active_semester_id && s.academic_year_id === year?.id) ??
+    sems.find((s) => s.academic_year_id === year?.id && s.is_active) ??
+    sems.find((s) => s.academic_year_id === year?.id) ??
+    null
+  return { yearId: year?.id ?? null, semesterId: semester?.id ?? null }
+}
+
+export function PeriodProvider({ children }: { children: ReactNode }) {
+  const initialCache = readOptionsCache()
+  const initialOptions = initialCache?.data ?? FALLBACK_OPTIONS
+  const initialPick = pickSelection(initialOptions, readSaved())
+
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [options, setOptions] = useState<PeriodOptions | null>(initialOptions)
+  const [academicYearId, setAcademicYearId] = useState<string | null>(initialPick.yearId)
+  const [semesterId, setSemesterId] = useState<string | null>(initialPick.semesterId)
+
+  const fetchOptions = useCallback(async () => {
     setLoading(true)
     const { data, error: rpcError } = await supabase.rpc('login_period_options')
     if (rpcError) {
@@ -83,35 +169,40 @@ export function PeriodProvider({ children }: { children: ReactNode }) {
       return
     }
     const parsed = (data as PeriodOptions | null) ?? null
+    if (!parsed) {
+      setError('Periode tidak tersedia')
+      setLoading(false)
+      return
+    }
     setOptions(parsed)
+    writeOptionsCache(parsed)
     setError(null)
 
-    const years = parsed?.academic_years ?? []
-    const sems = parsed?.semesters ?? []
-    const saved = readSaved()
-
-    const year =
-      years.find((y) => y.id === saved.academicYearId) ??
-      years.find((y) => y.id === parsed?.active_academic_year_id) ??
-      years.find((y) => y.is_active) ??
-      years[0] ??
-      null
-
-    const semester =
-      sems.find((s) => s.id === saved.semesterId && s.academic_year_id === year?.id) ??
-      sems.find((s) => s.id === parsed?.active_semester_id && s.academic_year_id === year?.id) ??
-      sems.find((s) => s.academic_year_id === year?.id && s.is_active) ??
-      sems.find((s) => s.academic_year_id === year?.id) ??
-      null
-
-    setAcademicYearId(year?.id ?? null)
-    setSemesterId(semester?.id ?? null)
+    const pick = pickSelection(parsed, readSaved())
+    setAcademicYearId(pick.yearId)
+    setSemesterId(pick.semesterId)
     setLoading(false)
   }, [])
 
+  // Saat halaman login: gunakan cache/fallback, JANGAN panggil DB.
+  // Setelah login (hash bukan /login), ambil opsi terbaru di belakang layar.
   useEffect(() => {
-    void refresh()
-  }, [refresh])
+    const cached = readOptionsCache()
+    if (cached && Date.now() - cached.at < OPTIONS_TTL_MS) return
+    if (window.location.hash.includes('/login')) return
+    void fetchOptions()
+  }, [fetchOptions])
+
+  useEffect(() => {
+    const onHashChange = () => {
+      if (window.location.hash.includes('/login')) return
+      const cached = readOptionsCache()
+      if (cached && Date.now() - cached.at < OPTIONS_TTL_MS) return
+      void fetchOptions()
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [fetchOptions])
 
   useEffect(() => {
     if (!academicYearId && !semesterId) return
@@ -168,7 +259,7 @@ export function PeriodProvider({ children }: { children: ReactNode }) {
       semestersForYear,
       setAcademicYear,
       setSemester,
-      refresh,
+      refresh: fetchOptions,
     }
   }, [
     loading,
@@ -179,7 +270,7 @@ export function PeriodProvider({ children }: { children: ReactNode }) {
     semestersForYear,
     setAcademicYear,
     setSemester,
-    refresh,
+    fetchOptions,
   ])
 
   return <PeriodContext.Provider value={value}>{children}</PeriodContext.Provider>

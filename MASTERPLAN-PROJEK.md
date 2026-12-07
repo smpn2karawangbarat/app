@@ -180,6 +180,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-33 | Foto peserta, monitoring perangkat, email guru, rekap | DONE | Foto di Peserta Didik + filter/JK; Monitoring sort + detail perangkat; `teacher_learning_emails` + login email (39 email); tab Rekap & Laporan; E2E 189 PASS |
 | B-34 | Kunci dianulir, sort/filter, pembuat, foto guru, desain notifikasi | DONE | Kunci mode Daftar + `-` dianulir + skor ulang; filter Tingkat; sort semua kolom; pivot; kolom Pembuat; foto guru; `docs/PENGUMUMAN-NOTIFIKASI.md`; E2E 196 PASS |
 | B-35 | Import Jadwal Mapel Excel/CSV | DONE | Tombol Import Jadwal, template, pratinjau, RPC `assessment_import_subjects` idempoten; E2E 200 PASS |
+| B-36 | KKM, remedial, download standarisasi, hasil publik | DONE | KKM di Jadwal; Remedial di Hasil/LJO; download Apa adanya/Standarisasi min–max per kelas (≥90%); halaman publik 11 mapel per tingkat; pivot 3 tabel; fix timeout Walas; E2E 200 PASS |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
 
@@ -420,6 +421,23 @@ Dokumen lengkap: `docs/AGAMA-MAPEL-PSAS.md`.
 - RPC `assessment_import_subjects` idempoten (mapel + tingkat sama → update).
 - E2E: **200 PASS / 0 FAIL**.
 
+#### 4.5.16 KKM, Remedial, Standarisasi, Hasil Publik (DONE)
+
+- **KKM** di Jadwal Mapel (`assessment_subjects.kkm`); kosong/`-` = tanpa remedial.
+- **Remedial (Ya/Tidak)** di Hasil Penilaian dan LJO siswa, hanya jika KKM diisi.
+- **Download Nilai** guru:
+  - **Apa adanya** atau **Standarisasi** minimum–maksimum **per kelas**;
+  - hanya aktif jika nilai terkumpul **≥90%** pada filter;
+  - nilai asli di database tidak diubah.
+- **Publikasi hasil** (`assessment_events.is_public`) + halaman
+  `/publik/hasil?event=...` tanpa login:
+  - 3 tabel per tingkat, 11 mapel selalu tampil;
+  - “Belum mengirim per kelas”, Cetak, iframe;
+  - dokumen `docs/PUBLIKASI-HASIL.md` + Apps Script Google Sheets.
+- **Pivot Rekap** dipecah 3 tabel per tingkat tanpa sel `—`.
+- **Timeout hasil Walas/Guru**: default mapel + kelas yang diampu; kelas dibatasi.
+- E2E: **200 PASS / 0 FAIL**.
+
 ### 4.6 Backlog Pembina Ekstrakurikuler (rencana, belum dikerjakan)
 
 Fondasi data ekskul + pembina + anggota sudah selesai. Fitur berikut dicatat untuk tahap
@@ -489,6 +507,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-03 | (uncommitted) | B-33: Foto peserta, monitoring perangkat, email guru, rekap | E2E **189 PASS / 0 FAIL**; 34 migrasi/98 fungsi; 39 email guru | DONE |
 | 2026-12-04 | (uncommitted) | B-34: Kunci dianulir, sort/filter, pembuat, foto guru, desain notifikasi | E2E **196 PASS / 0 FAIL**; 36 migrasi/102 fungsi | DONE |
 | 2026-12-07 | (uncommitted) | B-35: Import Jadwal Mapel Excel/CSV | E2E **200 PASS / 0 FAIL**; 37 migrasi/103 fungsi | DONE |
+| 2026-12-08 | (uncommitted) | B-36: KKM, remedial, standarisasi, hasil publik | E2E **200 PASS / 0 FAIL**; 38 migrasi/105 fungsi; `docs/PUBLIKASI-HASIL.md` | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

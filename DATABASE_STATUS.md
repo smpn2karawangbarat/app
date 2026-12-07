@@ -11,9 +11,9 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **37 file** (`supabase/migrations/20261201090000` … `20261207090000`) |
+| Migrasi | **38 file** (`supabase/migrations/20261201090000` … `20261208090000`) |
 | Tabel `public` | **32** |
-| Fungsi `public` | **103** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap, skor ulang, wali kelas, impor jadwal) |
+| Fungsi `public` | **105** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap, skor ulang, wali kelas, impor jadwal, KKM/remedial, hasil publik) |
 | RLS aktif | **31 / 31 tabel** |
 | Policy RLS | **58** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
@@ -64,6 +64,7 @@
 | `20261204090000_annulled_key_creator_photo_matrix.sql` | Kunci `-` dianulir, `assessment_recompute_scores`, pembuat kegiatan, foto guru, matriks rekap |
 | `20261204091000_classroom_homerooms_rpc.sql` | `classroom_homerooms` untuk nama wali kelas di Rombel |
 | `20261207090000_assessment_import_subjects.sql` | `assessment_import_subjects` — impor jadwal mapel idempoten |
+| `20261208090000_kkm_remedial_public_results.sql` | KKM, remedial, publikasi hasil, `public_assessment_results` |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -368,13 +369,13 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **37 dari 37** via `supabase db push` |
+| Migrasi diterapkan | **38 dari 38** via `supabase db push` |
 | Tabel online | 32 |
 | Policy RLS online | 60 |
-| Fungsi `public` online | 103 |
+| Fungsi `public` online | 105 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (32 tabel, 60 policy RLS, 103 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (32 tabel, 60 policy RLS, 105 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar siswa/guru, ekskul, Fase A (ruang/foto/presence),
 LJO Fase B–D, analisis butir soal, mapel agama, rekap penilaian, serta kunci dianulir & skor
@@ -383,10 +384,10 @@ ulang diterapkan tanpa menghapus data akademik.
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0037:
+-- Hasil query langsung ke proyek online setelah migrasi 0038:
 -- 32 tabel public
 -- 60 policy RLS
--- 103 fungsi public
+-- 105 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
@@ -653,4 +654,20 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Parsing | Tanggal Indonesia (`8 Des 2026, 10.30`) + serial Excel |
 | Idempoten | Mapel + tingkat sama → update, bukan duplikat |
 | UI | Tombol **Import Jadwal**, pratinjau, template, hasil per baris |
+| Uji | E2E **200 PASS / 0 FAIL** |
+
+---
+
+## 27. KKM, Remedial, Download Standarisasi, Hasil Publik (2026-12-08)
+
+| Item | Detail |
+|---|---|
+| Migrasi | `20261208090000_kkm_remedial_public_results.sql` |
+| Kolom | `assessment_subjects.kkm`, `assessment_events.is_public` |
+| Fungsi | `assessment_event_set_public`, `public_assessment_results` |
+| RPC hasil | `assessment_results_rows` + `kkm`/`remedial`; LJO + `kkm`/`remedial` |
+| Download | Apa adanya / standarisasi min–max per kelas; syarat ≥90% |
+| Publik | `/publik/hasil?event=...`; 11 mapel; per tingkat; anon |
+| Pivot | 3 tabel per tingkat, tanpa sel kosong `—` |
+| Dokumen | `docs/PUBLIKASI-HASIL.md` |
 | Uji | E2E **200 PASS / 0 FAIL** |

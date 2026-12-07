@@ -259,7 +259,16 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 - **Kunci jawaban**: mode Teks/Daftar; token `-` = dianulir (semua jawaban benar) dan
   revisi kunci otomatis menghitung ulang skor.
 - **Sort & filter**: filter Tingkat sebelum Kelas di seluruh tab; sort kolom di
-  Jadwal/Peserta/Kartu/Hasil/Rekap/Analisis; pivot Kelas × Mapel di Rekap.
+  Jadwal/Peserta/Kartu/Hasil/Rekap/Analisis; pivot Kelas × Mapel di Rekap
+  dipecah menjadi 3 tabel per tingkat.
+- **KKM & Remedial**: KKM di Jadwal; kolom Remedial (Ya/Tidak) di Hasil dan LJO
+  siswa; tidak tampil jika KKM kosong.
+- **Download Nilai**: Apa adanya atau Standarisasi min–max per kelas (hanya jika
+  nilai terkumpul ≥90%); nilai database tidak berubah.
+- **Hasil publik tanpa login**: `/publik/hasil?event=...` dengan 11 mapel dan
+  tabel per tingkat; bisa di-iframe; dokumen `docs/PUBLIKASI-HASIL.md`.
+- **Perbaikan timeout hasil Walas/Guru**: default mapel + kelas yang diampu,
+  pilihan kelas dibatasi kewenangan.
 - **Pembuat kegiatan** tampil di tabel Kegiatan Penilaian.
 - **Foto**: guru mapel dapat melihat foto kelas yang diampu; nama Wali Kelas tampil
   di Rombel via `classroom_homerooms`.

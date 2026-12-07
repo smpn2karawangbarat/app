@@ -4,6 +4,34 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.21.0] - 2026-12-08 - KKM, Remedial, Download Standarisasi, Hasil Publik
+
+### Ditambahkan
+- **KKM** pada Jadwal Mapel (input & kolom tabel; kosong/`-` = tanpa remedial).
+- **Kolom Remedial (Ya/Tidak)** di Hasil Penilaian; hanya tampil jika KKM diisi.
+- **KKM + Remedial di LJO siswa** (rekap mapel) — tidak tampil jika KKM kosong.
+- **Download Nilai** di Hasil Penilaian:
+  - mode **Apa adanya** atau **Standarisasi Nilai**;
+  - parameter **nilai minimum & maksimum per kelas**;
+  - hanya aktif jika nilai terkumpul **≥90%** pada filter;
+  - nilai asli di database tidak berubah.
+- **Halaman publik hasil** tanpa login (`/publik/hasil?event=...`):
+  - tabel per tingkat (7/8/9),
+  - **11 mapel** selalu tampil (PAI, PPS, IND, SBP, IPA, SUN, IPS, ING, PJK, MTK, INF),
+  - tabel “Belum mengirim per kelas”, tombol Cetak, bisa di-iframe.
+- **Publikasikan Hasil / Batalkan Publikasi** + **Salin Link Publik** di kegiatan.
+- Dokumen `docs/PUBLIKASI-HASIL.md` + contoh Apps Script Google Sheets.
+- **Pivot Rekap dipecah 3 tabel** (Tingkat 7/8/9), tanpa sel `—` kosong.
+
+### Diperbaiki
+- **Timeout hasil untuk Walas/Guru**: default mapel pertama + kelas yang diampu,
+  pilihan kelas dibatasi sesuai kewenangan, dan query staf tidak mengecek izin per baris.
+
+### Diuji
+- E2E: **200 PASS / 0 FAIL**.
+- Migrasi **38**; tabel **32**; policy **60**; fungsi public **105**.
+- `typecheck`/`build` lulus.
+
 ## [0.20.0] - 2026-12-07 - Import Jadwal Mapel dari Excel/CSV
 
 ### Ditambahkan

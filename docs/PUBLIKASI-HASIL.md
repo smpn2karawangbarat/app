@@ -14,7 +14,9 @@ Isi halaman:
 - **tabel per tingkat** (7, 8, 9);
 - **11 kolom mapel** selalu tampil: `PAI, PPS, IND, SBP, IPA, SUN, IPS, ING, PJK, MTK, INF`;
 - nilai kosong jika mapel belum dijadwalkan/belum ada jawaban;
-- tabel **Jumlah Belum Mengirim per Kelas**;
+- tabel **Jumlah Belum Mengirim per Kelas**; mapel yang tidak dijadwalkan pada
+  tingkat tersebut ditandai `—` (tidak dihitung sebagai seluruh siswa belum
+  mengirim);
 - tombol **Cetak** (print-friendly).
 
 ## 2. Cara mempublikasikan

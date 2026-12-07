@@ -507,7 +507,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-03 | (uncommitted) | B-33: Foto peserta, monitoring perangkat, email guru, rekap | E2E **189 PASS / 0 FAIL**; 34 migrasi/98 fungsi; 39 email guru | DONE |
 | 2026-12-04 | (uncommitted) | B-34: Kunci dianulir, sort/filter, pembuat, foto guru, desain notifikasi | E2E **196 PASS / 0 FAIL**; 36 migrasi/102 fungsi | DONE |
 | 2026-12-07 | (uncommitted) | B-35: Import Jadwal Mapel Excel/CSV | E2E **200 PASS / 0 FAIL**; 37 migrasi/103 fungsi | DONE |
-| 2026-12-08 | (uncommitted) | B-36: KKM, remedial, standarisasi, hasil publik | E2E **200 PASS / 0 FAIL**; 41 migrasi/105 fungsi; `docs/PUBLIKASI-HASIL.md` | DONE |
+| 2026-12-08 | (uncommitted) | B-36: KKM, remedial, standarisasi, hasil publik | E2E **200 PASS / 0 FAIL**; 42 migrasi/105 fungsi; `docs/PUBLIKASI-HASIL.md` | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

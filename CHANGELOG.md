@@ -18,7 +18,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
 - **Halaman publik hasil** tanpa login (`/publik/hasil?event=...`):
   - tabel per tingkat (7/8/9),
   - **11 mapel** selalu tampil (PAI, PPS, IND, SBP, IPA, SUN, IPS, ING, PJK, MTK, INF),
-  - tabel “Belum mengirim per kelas”, tombol Cetak, bisa di-iframe.
+  - tabel “Belum mengirim per kelas”, tombol Cetak, bisa di-iframe;
+  - mapel yang tidak dijadwalkan pada suatu tingkat ditandai `—` (tidak
+    dihitung sebagai seluruh siswa belum mengirim).
 - **Publikasikan Hasil / Batalkan Publikasi** + **Salin Link Publik** di kegiatan.
 - Dokumen `docs/PUBLIKASI-HASIL.md` + contoh Apps Script Google Sheets.
 - **Pivot Rekap dipecah 3 tabel** (Tingkat 7/8/9), tanpa sel `—` kosong.
@@ -35,7 +37,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
 
 ### Diuji
 - E2E: **200 PASS / 0 FAIL**.
-- Migrasi **41**; tabel **32**; policy **60**; fungsi public **105**.
+- Migrasi **42**; tabel **32**; policy **60**; fungsi public **105**.
 - `typecheck`/`build` lulus.
 
 ## [0.20.0] - 2026-12-07 - Import Jadwal Mapel dari Excel/CSV

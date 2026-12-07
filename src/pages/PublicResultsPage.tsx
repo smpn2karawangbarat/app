@@ -31,6 +31,7 @@ interface PublicData {
     school_npsn: string | null
   }
   subjects: PublicSubject[]
+  scheduled?: Record<string, string[]>
   rows: PublicRow[]
 }
 
@@ -139,6 +140,8 @@ export default function PublicResultsPage() {
           const classes = Array.from(
             new Set(rows.map((r) => r.class ?? 'Tanpa kelas')),
           ).sort((a, b) => a.localeCompare(b, 'id'))
+          const scheduledCodes =
+            data.scheduled?.[String(grade)] ?? subjects.map((s) => s.code)
           return (
             <section key={grade} className="mb-6">
               <h2 className="mb-2 text-base font-bold text-slate-800">
@@ -199,6 +202,9 @@ export default function PublicResultsPage() {
 
               <h3 className="mb-1 text-sm font-semibold text-slate-700">
                 Jumlah Belum Mengirim per Kelas
+                <span className="ml-2 text-[11px] font-normal text-slate-400">
+                  — = mapel tidak dijadwalkan pada tingkat ini
+                </span>
               </h3>
               <div className="overflow-x-auto rounded-xl bg-white shadow-sm print:rounded-none print:shadow-none">
                 <table className="min-w-full text-xs">
@@ -221,6 +227,13 @@ export default function PublicResultsPage() {
                           <td className="td font-medium text-slate-800">{cls}</td>
                           <td className="td">{classRows.length}</td>
                           {subjects.map((s) => {
+                            if (!scheduledCodes.includes(s.code)) {
+                              return (
+                                <td key={s.code} className="td text-center text-slate-300">
+                                  —
+                                </td>
+                              )
+                            }
                             const missing = classRows.filter(
                               (r) => r.scores?.[s.code] === null || r.scores?.[s.code] === undefined,
                             ).length

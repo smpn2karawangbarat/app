@@ -29,7 +29,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
 
 ### Diuji
 - E2E: **200 PASS / 0 FAIL**.
-- Migrasi **38**; tabel **32**; policy **60**; fungsi public **105**.
+- Migrasi **39**; tabel **32**; policy **60**; fungsi public **105**.
 - `typecheck`/`build` lulus.
 
 ## [0.20.0] - 2026-12-07 - Import Jadwal Mapel dari Excel/CSV

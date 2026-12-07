@@ -63,10 +63,12 @@ export default function DashboardPage() {
       setLoading(true)
       const [teachers, students, classrooms, subjects, assignments, imports] = await Promise.all([
         isSiswa ? Promise.resolve(null) : countOf('teachers'),
-        countOf('students'),
-        countOf('classrooms'),
+        // Siswa tidak perlu hitung data sekolah; RLS count sekolah mahal dan
+        // membuat dashboard/login lambat saat banyak siswa masuk bersamaan.
+        isSiswa ? Promise.resolve(null) : countOf('students'),
+        isSiswa ? Promise.resolve(null) : countOf('classrooms'),
         isStaff ? countOf('subjects') : Promise.resolve(null),
-        countOf('teaching_assignments'),
+        isSiswa ? Promise.resolve(null) : countOf('teaching_assignments'),
         isAdmin ? countOf('dapodik_imports') : Promise.resolve(null),
       ])
       if (cancelled) return
@@ -130,6 +132,18 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
+          {isSiswa && (
+            <div className="card card-pad">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                <GraduationCap className="h-4 w-4 text-brand-600" /> Akun Siswa
+              </div>
+              <p className="mt-1 text-sm text-slate-500">
+                Gunakan menu <b>LJO</b> untuk melihat jadwal ujian dan mengerjakan soal.
+                Data yang tampil hanya milik Anda.
+              </p>
+            </div>
+          )}
+          {!isSiswa && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {!isSiswa && (
               <StatCard
@@ -180,6 +194,7 @@ export default function DashboardPage() {
               />
             )}
           </div>
+          )}
 
           <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="card card-pad lg:col-span-2">

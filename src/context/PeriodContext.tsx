@@ -189,13 +189,13 @@ export function PeriodProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const cached = readOptionsCache()
     if (cached && Date.now() - cached.at < OPTIONS_TTL_MS) return
-    if (window.location.hash.includes('/login')) return
+    if (window.location.hash.includes('/login') || window.location.hash.includes('/publik')) return
     void fetchOptions()
   }, [fetchOptions])
 
   useEffect(() => {
     const onHashChange = () => {
-      if (window.location.hash.includes('/login')) return
+      if (window.location.hash.includes('/login') || window.location.hash.includes('/publik')) return
       const cached = readOptionsCache()
       if (cached && Date.now() - cached.at < OPTIONS_TTL_MS) return
       void fetchOptions()

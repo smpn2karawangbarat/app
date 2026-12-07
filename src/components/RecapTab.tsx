@@ -269,33 +269,45 @@ export default function RecapTab({
     [recap, subjectSort],
   )
 
-  const pivot = useMemo(() => {
+  const pivots = useMemo(() => {
     const matrix = recap?.matrix ?? []
-    const subjectMap = new Map<string, { id: string; name: string; code: string; religion: string | null }>()
-    const classMap = new Map<string, { id: string | null; name: string }>()
-    const cells = new Map<string, { submitted: number; not_submitted: number }>()
-    for (const row of matrix) {
-      if (tingkatFilter !== 'all' && !(row.classroom_name ?? '').startsWith(`${tingkatFilter}.`)) continue
-      subjectMap.set(row.subject_id, {
-        id: row.subject_id,
-        name: row.subject_name,
-        code: row.subject_code,
-        religion: row.religion,
+    const grades = tingkatFilter === 'all' ? [7, 8, 9] : [Number(tingkatFilter)]
+    return grades
+      .map((grade) => {
+        const subjectMap = new Map<
+          string,
+          { id: string; name: string; code: string; religion: string | null }
+        >()
+        const classMap = new Map<string, { id: string | null; name: string }>()
+        const cells = new Map<string, { submitted: number; not_submitted: number }>()
+        for (const row of matrix) {
+          if (!(row.classroom_name ?? '').startsWith(`${grade}.`)) continue
+          subjectMap.set(row.subject_id, {
+            id: row.subject_id,
+            name: row.subject_name,
+            code: row.subject_code,
+            religion: row.religion,
+          })
+          const classKey = row.classroom_id ?? 'none'
+          if (!classMap.has(classKey)) {
+            classMap.set(classKey, {
+              id: row.classroom_id,
+              name: row.classroom_name ?? 'Tanpa kelas',
+            })
+          }
+          cells.set(`${classKey}|${row.subject_id}`, {
+            submitted: row.submitted,
+            not_submitted: row.not_submitted,
+          })
+        }
+        return {
+          grade,
+          subjects: [...subjectMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'id')),
+          classes: [...classMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'id')),
+          cells,
+        }
       })
-      const classKey = row.classroom_id ?? 'none'
-      if (!classMap.has(classKey)) {
-        classMap.set(classKey, { id: row.classroom_id, name: row.classroom_name ?? 'Tanpa kelas' })
-      }
-      cells.set(`${classKey}|${row.subject_id}`, {
-        submitted: row.submitted,
-        not_submitted: row.not_submitted,
-      })
-    }
-    return {
-      subjects: [...subjectMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'id')),
-      classes: [...classMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'id')),
-      cells,
-    }
+      .filter((p) => p.classes.length > 0 && p.subjects.length > 0)
   }, [recap, tingkatFilter])
 
   return (
@@ -458,110 +470,136 @@ export default function RecapTab({
             </div>
           </div>
 
-          {/* Pivot Kelas × Mapel */}
-          <div className="mb-4 card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-              <h3 className="text-sm font-semibold text-slate-800">Pivot Kelas × Mapel</h3>
-              <span className="text-xs text-slate-400">Jumlah sudah / belum kirim per mapel</span>
-            </div>
-            {pivot.classes.length === 0 || pivot.subjects.length === 0 ? (
-              <p className="p-4 text-sm text-slate-500">Belum ada data untuk pivot.</p>
+          {/* Pivot Kelas × Mapel — dipisah per tingkat */}
+          <div className="mb-4 space-y-4">
+            {pivots.length === 0 ? (
+              <div className="card card-pad text-sm text-slate-500">
+                Belum ada data untuk pivot.
+              </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-xs">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      <th className="th sticky left-0 bg-slate-50">Kelas</th>
-                      {pivot.subjects.map((s) => (
-                        <th key={s.id} colSpan={2} className="th text-center">
-                          {s.name}
-                          {s.religion && <span className="ml-1 font-normal text-violet-600">({s.religion})</span>}
-                        </th>
-                      ))}
-                      <th colSpan={2} className="th text-center">Total</th>
-                    </tr>
-                    <tr>
-                      {pivot.subjects.map((s) => (
-                        <Fragment key={s.id}>
+              pivots.map((pivot) => (
+                <div key={pivot.grade} className="card overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                    <h3 className="text-sm font-semibold text-slate-800">
+                      Pivot Kelas × Mapel · Tingkat {pivot.grade}
+                    </h3>
+                    <span className="text-xs text-slate-400">
+                      Jumlah sudah / belum kirim per mapel
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full text-xs">
+                      <thead className="bg-slate-50">
+                        <tr>
+                          <th className="th sticky left-0 bg-slate-50">Kelas</th>
+                          {pivot.subjects.map((s) => (
+                            <th key={s.id} colSpan={2} className="th text-center">
+                              {s.name}
+                              {s.religion && (
+                                <span className="ml-1 font-normal text-violet-600">({s.religion})</span>
+                              )}
+                            </th>
+                          ))}
+                          <th colSpan={2} className="th text-center">Total</th>
+                        </tr>
+                        <tr>
+                          {pivot.subjects.map((s) => (
+                            <Fragment key={s.id}>
+                              <th className="th text-center text-[10px]">Sudah</th>
+                              <th className="th text-center text-[10px]">Belum</th>
+                            </Fragment>
+                          ))}
                           <th className="th text-center text-[10px]">Sudah</th>
                           <th className="th text-center text-[10px]">Belum</th>
-                        </Fragment>
-                      ))}
-                      <th className="th text-center text-[10px]">Sudah</th>
-                      <th className="th text-center text-[10px]">Belum</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {pivot.classes.map((c) => {
-                      const classKey = c.id ?? 'none'
-                      let totalSubmitted = 0
-                      let totalNot = 0
-                      return (
-                        <tr key={classKey}>
-                          <td className="td sticky left-0 bg-white font-medium text-slate-800">{c.name}</td>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {pivot.classes.map((c) => {
+                          const classKey = c.id ?? 'none'
+                          let totalSubmitted = 0
+                          let totalNot = 0
+                          return (
+                            <tr key={classKey}>
+                              <td className="td sticky left-0 bg-white font-medium text-slate-800">
+                                {c.name}
+                              </td>
+                              {pivot.subjects.map((s) => {
+                                const cell = pivot.cells.get(`${classKey}|${s.id}`)
+                                const submitted = cell?.submitted ?? 0
+                                const notSubmitted = cell?.not_submitted ?? 0
+                                totalSubmitted += submitted
+                                totalNot += notSubmitted
+                                return (
+                                  <Fragment key={s.id}>
+                                    <td className="td text-center text-emerald-700">{submitted}</td>
+                                    <td className="td text-center text-amber-700">{notSubmitted}</td>
+                                  </Fragment>
+                                )
+                              })}
+                              <td className="td text-center font-semibold text-emerald-700">
+                                {totalSubmitted}
+                              </td>
+                              <td className="td text-center font-semibold text-amber-700">
+                                {totalNot}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                      <tfoot className="bg-slate-50">
+                        <tr>
+                          <td className="td font-semibold">Total</td>
                           {pivot.subjects.map((s) => {
-                            const cell = pivot.cells.get(`${classKey}|${s.id}`)
-                            const submitted = cell?.submitted ?? 0
-                            const notSubmitted = cell?.not_submitted ?? 0
-                            totalSubmitted += submitted
-                            totalNot += notSubmitted
+                            let totalSubmitted = 0
+                            let totalNot = 0
+                            for (const c of pivot.classes) {
+                              const cell = pivot.cells.get(`${c.id ?? 'none'}|${s.id}`)
+                              totalSubmitted += cell?.submitted ?? 0
+                              totalNot += cell?.not_submitted ?? 0
+                            }
                             return (
                               <Fragment key={s.id}>
-                                <td className="td text-center text-emerald-700">{cell ? submitted : '—'}</td>
-                                <td className="td text-center text-amber-700">{cell ? notSubmitted : '—'}</td>
+                                <td className="td text-center font-semibold text-emerald-700">
+                                  {totalSubmitted}
+                                </td>
+                                <td className="td text-center font-semibold text-amber-700">
+                                  {totalNot}
+                                </td>
                               </Fragment>
                             )
                           })}
-                          <td className="td text-center font-semibold text-emerald-700">{totalSubmitted}</td>
-                          <td className="td text-center font-semibold text-amber-700">{totalNot}</td>
+                          <td className="td text-center font-bold text-emerald-700">
+                            {pivot.classes.reduce(
+                              (sum, c) =>
+                                sum +
+                                pivot.subjects.reduce(
+                                  (s2, s) =>
+                                    s2 +
+                                    (pivot.cells.get(`${c.id ?? 'none'}|${s.id}`)?.submitted ?? 0),
+                                  0,
+                                ),
+                              0,
+                            )}
+                          </td>
+                          <td className="td text-center font-bold text-amber-700">
+                            {pivot.classes.reduce(
+                              (sum, c) =>
+                                sum +
+                                pivot.subjects.reduce(
+                                  (s2, s) =>
+                                    s2 +
+                                    (pivot.cells.get(`${c.id ?? 'none'}|${s.id}`)?.not_submitted ?? 0),
+                                  0,
+                                ),
+                              0,
+                            )}
+                          </td>
                         </tr>
-                      )
-                    })}
-                  </tbody>
-                  <tfoot className="bg-slate-50">
-                    <tr>
-                      <td className="td font-semibold">Total</td>
-                      {pivot.subjects.map((s) => {
-                        let totalSubmitted = 0
-                        let totalNot = 0
-                        for (const c of pivot.classes) {
-                          const cell = pivot.cells.get(`${c.id ?? 'none'}|${s.id}`)
-                          totalSubmitted += cell?.submitted ?? 0
-                          totalNot += cell?.not_submitted ?? 0
-                        }
-                        return (
-                          <Fragment key={s.id}>
-                            <td className="td text-center font-semibold text-emerald-700">{totalSubmitted}</td>
-                            <td className="td text-center font-semibold text-amber-700">{totalNot}</td>
-                          </Fragment>
-                        )
-                      })}
-                      <td className="td text-center font-bold text-emerald-700">
-                        {pivot.classes.reduce(
-                          (sum, c) =>
-                            sum +
-                            pivot.subjects.reduce(
-                              (s2, s) => s2 + (pivot.cells.get(`${c.id ?? 'none'}|${s.id}`)?.submitted ?? 0),
-                              0,
-                            ),
-                          0,
-                        )}
-                      </td>
-                      <td className="td text-center font-bold text-amber-700">
-                        {pivot.classes.reduce(
-                          (sum, c) =>
-                            sum +
-                            pivot.subjects.reduce(
-                              (s2, s) => s2 + (pivot.cells.get(`${c.id ?? 'none'}|${s.id}`)?.not_submitted ?? 0),
-                              0,
-                            ),
-                          0,
-                        )}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+              ))
             )}
           </div>
 

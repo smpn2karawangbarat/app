@@ -32,18 +32,21 @@ interface LjoSubject {
   subject_id: string
   subject_code: string
   subject_name: string
+  subject_religion: string | null
   starts_at: string
   ends_at: string
   question_count: number
   per_page: number
   options_count: number
   max_score: number
+  kkm: number | null
   allow_essay: boolean
   essay_prompt: string | null
   survey_schema: unknown
   answer_status: string
   score: number | null
   correct_count: number | null
+  remedial: boolean | null
   submitted_at: string | null
   makeup_until: string | null
   is_open: boolean
@@ -711,12 +714,24 @@ export default function LjoPage() {
                             <span><Clock className="mr-1 inline h-3 w-3" />s/d {formatDateTime(s.ends_at)}</span>
                             <span>{s.question_count} soal</span>
                             {s.allow_essay && <span>+ Esai</span>}
+                            {s.kkm !== null && <span>KKM {s.kkm}</span>}
                           </div>
                         </div>
                         <div className="flex items-center gap-3">
                           {s.answer_status === 'submitted' && (
-                            <span className="text-sm text-slate-600">
-                              Nilai <strong className="text-slate-900">{s.score ?? 0}</strong>
+                            <span className="text-right text-sm text-slate-600">
+                              <span>
+                                Nilai <strong className="text-slate-900">{s.score ?? 0}</strong>
+                              </span>
+                              {s.kkm !== null && s.remedial !== null && (
+                                <span
+                                  className={`ml-2 text-xs font-semibold ${
+                                    s.remedial ? 'text-red-600' : 'text-emerald-600'
+                                  }`}
+                                >
+                                  {s.remedial ? 'Remedial: Ya' : 'Remedial: Tidak'}
+                                </span>
+                              )}
                             </span>
                           )}
                           <button

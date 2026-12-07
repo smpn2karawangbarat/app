@@ -10,7 +10,9 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardList,
+  Globe,
   Info,
+  Link2,
   Pencil,
   Plus,
   Printer,
@@ -56,6 +58,7 @@ interface EventRow {
   present_count: number
   created_by: string | null
   created_by_name: string | null
+  is_public: boolean
   can_manage: boolean
   created_at: string
 }
@@ -74,6 +77,7 @@ interface SubjectRow {
   per_page: number
   options_count: number
   max_score: number
+  kkm: number | null
   allow_essay: boolean
   essay_prompt: string | null
   survey_schema: unknown
@@ -239,6 +243,7 @@ export default function AssessmentPage() {
   const [importOpen, setImportOpen] = useState(false)
   const [makeupFor, setMakeupFor] = useState<CardRow | null>(null)
   const [busy, setBusy] = useState(false)
+  const [publishBusy, setPublishBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [cardClassFilter, setCardClassFilter] = useState('')
   const [cardPhotoFilter, setCardPhotoFilter] = useState<'all' | 'has' | 'none'>('all')
@@ -351,9 +356,16 @@ export default function AssessmentPage() {
     [events, eventId],
   )
   const canManageCurrent = isAdmin || Boolean(currentEvent?.can_manage)
-  const allowedClassIds = Array.from(
-    new Set([...taughtClassIds, ...(context?.homeroom_classroom_ids ?? [])]),
+  const allowedClassIds = useMemo(
+    () => Array.from(new Set([...taughtClassIds, ...(context?.homeroom_classroom_ids ?? [])])),
+    [taughtClassIds, context?.homeroom_classroom_ids],
   )
+  const isStaffViewer = roles.some((r) =>
+    ['superadmin', 'operator', 'kepala_sekolah'].includes(r),
+  )
+  const defaultResultsClassId = !isStaffViewer
+    ? context?.homeroom_classroom_ids?.[0] ?? allowedClassIds[0]
+    : undefined
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -672,6 +684,7 @@ export default function AssessmentPage() {
     s.question_count,
     s.per_page,
     s.max_score,
+    s.kkm ?? '—',
     s.allow_essay ? 'Ya' : 'Tidak',
     s.key_set ? 'Terisi' : 'Belum',
   ])
@@ -713,6 +726,37 @@ export default function AssessmentPage() {
     renderCardsA4(currentEvent, cardFiltered, urls, school?.name ?? 'SMPN 2 Karawang Barat')
   }
 
+  async function togglePublic() {
+    if (!currentEvent) return
+    setPublishBusy(true)
+    setError(null)
+    const next = !currentEvent.is_public
+    const { error: err } = await supabase.rpc('assessment_event_set_public', {
+      p_event_id: currentEvent.id,
+      p_public: next,
+    })
+    setPublishBusy(false)
+    if (err) {
+      setError(err.message)
+      return
+    }
+    setEvents((prev) =>
+      prev.map((e) => (e.id === currentEvent.id ? { ...e, is_public: next } : e)),
+    )
+    setNotice(next ? 'Hasil dipublikasikan. Bagikan link publik kepada wali murid.' : 'Publikasi hasil dimatikan.')
+  }
+
+  async function copyPublicLink() {
+    if (!currentEvent) return
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}#/publik/hasil?event=${currentEvent.id}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setNotice('Link publik disalin.')
+    } catch {
+      window.prompt('Salin link publik ini:', url)
+    }
+  }
+
   if (eventId && currentEvent) {
     return (
       <div>
@@ -726,6 +770,21 @@ export default function AssessmentPage() {
               <button className="btn-secondary" onClick={() => setParams({})}>
                 <ArrowLeft className="h-4 w-4" /> Daftar Kegiatan
               </button>
+              {canManageCurrent && (
+                <button
+                  className="btn-secondary"
+                  onClick={() => void togglePublic()}
+                  disabled={publishBusy}
+                >
+                  <Globe className="h-4 w-4" />
+                  {currentEvent.is_public ? 'Batalkan Publikasi' : 'Publikasikan Hasil'}
+                </button>
+              )}
+              {currentEvent.is_public && (
+                <button className="btn-secondary" onClick={() => void copyPublicLink()}>
+                  <Link2 className="h-4 w-4" /> Salin Link Publik
+                </button>
+              )}
               {canManageCurrent && (
                 <button className="btn-secondary" onClick={() => openEditEvent(currentEvent)}>
                   <Pencil className="h-4 w-4" /> Edit Kegiatan
@@ -743,8 +802,9 @@ export default function AssessmentPage() {
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
           <div className="card card-pad">
             <div className="text-xs font-semibold uppercase text-slate-500">Status</div>
-            <div className="mt-1">
+            <div className="mt-1 flex flex-wrap items-center gap-1">
               <Badge tone={statusTone(currentEvent.status)}>{STATUS_LABELS[currentEvent.status]}</Badge>
+              {currentEvent.is_public && <Badge tone="blue">Hasil Publik</Badge>}
             </div>
             <div className="mt-1 text-xs text-slate-400">
               {formatDate(currentEvent.start_date)} – {formatDate(currentEvent.end_date)}
@@ -820,7 +880,7 @@ export default function AssessmentPage() {
                 <TableExportToolbar
                   title={`Jadwal Mapel · ${currentEvent.title}`}
                   subtitle={`${currentEvent.academic_year_code} ${currentEvent.semester_name}`}
-                  columns={['No', 'Mapel', 'Kode', 'Agama', 'Tingkat', 'Mulai', 'Selesai', 'Soal', 'Per Halaman', 'Skor Maks', 'Esai', 'Kunci']}
+                  columns={['No', 'Mapel', 'Kode', 'Agama', 'Tingkat', 'Mulai', 'Selesai', 'Soal', 'Per Halaman', 'Skor Maks', 'KKM', 'Esai', 'Kunci']}
                   rows={scheduleExportRows}
                   disabled={scheduleRows.length === 0}
                 />
@@ -874,6 +934,7 @@ export default function AssessmentPage() {
                         <th className="th">Soal</th>
                         <th className="th">Halaman</th>
                         <th className="th">Skor</th>
+                        <th className="th">KKM</th>
                         <th className="th">Esai</th>
                         <th className="th">Kunci</th>
                         {canManageCurrent && <th className="th text-right">Aksi</th>}
@@ -898,6 +959,7 @@ export default function AssessmentPage() {
                           <td className="td">{s.question_count}</td>
                           <td className="td">{s.per_page}</td>
                           <td className="td">{s.max_score}</td>
+                          <td className="td">{s.kkm ?? '—'}</td>
                           <td className="td">{s.allow_essay ? <Badge tone="blue">Ya</Badge> : '—'}</td>
                           <td className="td">
                             <div className="flex flex-wrap items-center gap-1">
@@ -987,6 +1049,8 @@ export default function AssessmentPage() {
             eventId={currentEvent.id}
             eventTitle={currentEvent.title}
             academicYearId={currentEvent.academic_year_id}
+            allowedClassIds={!isStaffViewer ? allowedClassIds : undefined}
+            defaultClassroomId={defaultResultsClassId}
           />
         ) : tab === 'rekap' ? (
           <RecapTab
@@ -1712,6 +1776,7 @@ function SubjectFormModal({
     per_page: editing?.per_page ?? 10,
     options_count: editing?.options_count ?? 4,
     max_score: editing?.max_score ?? 100,
+    kkm: editing?.kkm != null ? String(editing.kkm) : '',
     answer_key: editing?.answer_key ?? '',
     key_mode: editing?.key_mode ?? 'delimiter',
     allow_essay: editing?.allow_essay ?? false,
@@ -1781,6 +1846,7 @@ function SubjectFormModal({
       per_page: form.per_page,
       options_count: form.options_count,
       max_score: form.max_score,
+      kkm: form.kkm.trim() === '' ? null : Number(form.kkm),
       answer_key: form.answer_key,
       key_mode: form.key_mode,
       allow_essay: form.allow_essay,
@@ -1919,6 +1985,22 @@ function SubjectFormModal({
               min={1}
               onChange={(e) => setForm({ ...form, max_score: Number(e.target.value) })}
             />
+          </div>
+          <div>
+            <label className="label" htmlFor="subject-kkm">KKM</label>
+            <input
+              id="subject-kkm"
+              type="number"
+              className="input"
+              value={form.kkm}
+              min={0}
+              max={100}
+              placeholder="Kosong = tanpa remedial"
+              onChange={(e) => setForm({ ...form, kkm: e.target.value })}
+            />
+            <p className="mt-1 text-[11px] text-slate-400">
+              Kosong / “-” = kolom remedial tidak ditampilkan.
+            </p>
           </div>
         </div>
 

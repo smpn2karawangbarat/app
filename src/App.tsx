@@ -16,6 +16,7 @@ import RoomsPage from './pages/RoomsPage'
 import MonitoringPage from './pages/MonitoringPage'
 import AssessmentPage from './pages/AssessmentPage'
 import LjoPage from './pages/LjoPage'
+import PublicResultsPage from './pages/PublicResultsPage'
 import {
   SekolahPage,
   TahunPelajaranPage,
@@ -175,6 +176,9 @@ export default function App() {
         path="/login"
         element={session && !loading ? <Navigate to="/" replace /> : <LoginPage />}
       />
+
+      {/* Halaman publik tanpa login (hasil yang sudah dipublikasikan). */}
+      <Route path="/publik/hasil" element={<PublicResultsPage />} />
 
       <Route element={<Protected />}>
         <Route element={<Layout />}>

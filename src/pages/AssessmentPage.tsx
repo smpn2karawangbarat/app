@@ -180,7 +180,7 @@ function statusTone(status: EventStatus) {
 function splitKey(key: string, mode: string): string[] {
   if (!key) return []
   if (mode === 'string') return key.replace(/\s/g, '').split('')
-  return key.split(/[\s,;/\n]+/).filter(Boolean)
+  return key.split(/[\s,;|/\n]+/).filter(Boolean)
 }
 
 /** Gabungkan array token menjadi kunci sesuai mode. */
@@ -1363,7 +1363,7 @@ function normalizeScheduleKey(raw: unknown): string {
   const s = String(raw ?? '').trim()
   if (!s) return ''
   return s
-    .split(/[\s,;/\n]+/)
+    .split(/[\s,;|/\n]+/)
     .filter(Boolean)
     .map((t) => {
       const v = t.toUpperCase()
@@ -1632,7 +1632,7 @@ function ScheduleImportModal({
   return (
     <Modal
       title="Import Jadwal Mapel"
-      description="Format: No, Mapel, Kode, Agama, Tingkat, Mulai, Selesai, Soal, Per Halaman, Skor Maks, Esai, Kunci. Nama/kode mapel harus cocok dengan data Mata Pelajaran."
+      description="Format: No, Mapel, Kode, Agama, Tingkat, Mulai, Selesai, Soal, Per Halaman, Skor Maks, Esai, Kunci. Nama/kode mapel harus cocok dengan data Mata Pelajaran. Kunci boleh dipisah koma atau |."
       onClose={onClose}
       size="xl"
     >
@@ -2041,11 +2041,11 @@ function SubjectFormModal({
                   className="input min-h-[90px] font-mono text-xs"
                   value={form.answer_key}
                   onChange={(e) => setForm({ ...form, answer_key: e.target.value })}
-                  placeholder="Contoh delimiter: A,B,C,D,-,B,...&#10;Contoh string: ABC DAB CD..."
+                  placeholder="Contoh delimiter: A,B,C,D,-,B,... atau A|B|C|D|-|B|...&#10;Contoh string: ABC DAB CD..."
                 />
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Delimiter: pisahkan dengan koma/spasi/baris. String: rangkaian huruf tanpa
-                  pemisah. Gunakan <b>-</b> untuk soal dianulir.
+                  Delimiter: pisahkan dengan koma, spasi, garis baru, atau <b>|</b>.
+                  String: rangkaian huruf tanpa pemisah. Gunakan <b>-</b> untuk soal dianulir.
                 </p>
               </>
             ) : (

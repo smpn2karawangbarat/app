@@ -11,7 +11,7 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **42 file** (`supabase/migrations/20261201090000` … `20261208094000`) |
+| Migrasi | **43 file** (`supabase/migrations/20261201090000` … `20261208095000`) |
 | Tabel `public` | **32** |
 | Fungsi `public` | **105** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap, skor ulang, wali kelas, impor jadwal, KKM/remedial, hasil publik) |
 | RLS aktif | **31 / 31 tabel** |
@@ -69,6 +69,7 @@
 | `20261208092000_results_visibility_fast.sql` | Percepat izin hasil per baris (satu `EXISTS`, tanpa fungsi berlapis) |
 | `20261208093000_recap_visibility_fast.sql` | Percepat `assessment_recap` + `can_view_assessment_answer` |
 | `20261208094000_public_scheduled_subjects.sql` | Hasil publik menandai mapel yang dijadwalkan per tingkat |
+| `20261208095000_answer_key_pipe_delimiter.sql` | Normalisasi pemisah `|` pada kunci jawaban menjadi koma |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -373,7 +374,7 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **42 dari 42** via `supabase db push` |
+| Migrasi diterapkan | **43 dari 43** via `supabase db push` |
 | Tabel online | 32 |
 | Policy RLS online | 60 |
 | Fungsi `public` online | 105 |
@@ -388,7 +389,7 @@ ulang diterapkan tanpa menghapus data akademik.
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0044:
+-- Hasil query langsung ke proyek online setelah migrasi 0045:
 -- 32 tabel public
 -- 60 policy RLS
 -- 105 fungsi public

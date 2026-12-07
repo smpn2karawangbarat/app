@@ -34,10 +34,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
 - **Rekap lebih cepat untuk Walas/Guru**: `assessment_recap` memakai pemeriksaan
   izin yang sama tanpa memanggil fungsi berlapis. Rekap satu mapel turun dari
   ±12 detik menjadi ±0,2 detik; pivot/matriks tetap sama.
+- **Kunci jawaban** bisa diimpor/diisi dengan pemisah **`|`** (otomatis
+  dinormalisasi menjadi koma), selain koma, spasi, dan baris baru.
 
 ### Diuji
 - E2E: **200 PASS / 0 FAIL**.
-- Migrasi **42**; tabel **32**; policy **60**; fungsi public **105**.
+- Migrasi **43**; tabel **32**; policy **60**; fungsi public **105**.
 - `typecheck`/`build` lulus.
 
 ## [0.20.0] - 2026-12-07 - Import Jadwal Mapel dari Excel/CSV

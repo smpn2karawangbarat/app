@@ -18,12 +18,14 @@ interface SubjectRow {
   subject_name: string
   subject_code: string
   religion: string | null
+  grade_level: number | null
 }
 
 interface ClassroomOption {
   id: string
   name: string
   academic_year_id: string
+  grade_level: number
 }
 
 interface RecapTotals {
@@ -128,7 +130,7 @@ export default function RecapTab({
     void (async () => {
       const [subRes, classRows] = await Promise.all([
         supabase.rpc('assessment_subjects_list', { p_event_id: eventId }),
-        fetchAllRows<ClassroomOption>('classrooms', 'id,name,academic_year_id', {
+        fetchAllRows<ClassroomOption>('classrooms', 'id,name,academic_year_id,grade_level', {
           orderBy: { column: 'name' },
           filter: (q) => q.eq('academic_year_id', academicYearId),
         }),
@@ -142,6 +144,28 @@ export default function RecapTab({
       setClassrooms(classRows)
     })()
   }, [eventId, academicYearId])
+
+  const effectiveGrade = useMemo(() => {
+    if (classroomId) {
+      const c = classrooms.find((x) => x.id === classroomId)
+      if (c) return c.grade_level
+    }
+    return tingkatFilter === 'all' ? null : Number(tingkatFilter)
+  }, [classroomId, classrooms, tingkatFilter])
+
+  const availableSubjects = useMemo(
+    () =>
+      subjects.filter(
+        (s) => effectiveGrade === null || s.grade_level === null || s.grade_level === effectiveGrade,
+      ),
+    [subjects, effectiveGrade],
+  )
+
+  useEffect(() => {
+    if (subjectId && !availableSubjects.some((s) => s.id === subjectId)) {
+      setSubjectId(availableSubjects[0]?.id ?? '')
+    }
+  }, [availableSubjects, subjectId])
 
   useEffect(() => {
     if (!eventId) {
@@ -279,22 +303,6 @@ export default function RecapTab({
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div className="flex flex-wrap items-end gap-2">
           <div>
-            <label className="label" htmlFor="recap-subject">Mapel</label>
-            <select
-              id="recap-subject"
-              className="input min-w-[240px]"
-              value={subjectId}
-              onChange={(e) => setSubjectId(e.target.value)}
-            >
-              <option value="">Semua mapel</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.subject_name}{s.religion ? ` · ${s.religion}` : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
             <label className="label" htmlFor="recap-tingkat">Tingkat</label>
             <select
               id="recap-tingkat"
@@ -318,10 +326,28 @@ export default function RecapTab({
             >
               <option value="">Semua kelas</option>
               {classrooms
-                .filter((c) => tingkatFilter === 'all' || c.name.startsWith(`${tingkatFilter}.`))
+                .filter((c) => tingkatFilter === 'all' || c.grade_level === Number(tingkatFilter))
                 .map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="recap-subject">Mapel</label>
+            <select
+              id="recap-subject"
+              className="input min-w-[240px]"
+              value={subjectId}
+              onChange={(e) => setSubjectId(e.target.value)}
+            >
+              <option value="">Semua mapel</option>
+              {availableSubjects.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.subject_name}
+                  {s.grade_level ? ` · Kelas ${s.grade_level}` : ' · Semua tingkat'}
+                  {s.religion ? ` · ${s.religion}` : ''}
+                </option>
+              ))}
             </select>
           </div>
         </div>

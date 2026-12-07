@@ -12,6 +12,7 @@ interface SubjectRow {
   subject_name: string
   subject_code: string
   religion: string | null
+  grade_level: number | null
 }
 
 interface ResultRow {
@@ -37,6 +38,7 @@ interface ClassroomOption {
   id: string
   name: string
   academic_year_id: string
+  grade_level: number
 }
 
 function statusLabel(status: string) {
@@ -91,7 +93,7 @@ export default function ResultsTab({
     void (async () => {
       const [subRes, classRows] = await Promise.all([
         supabase.rpc('assessment_subjects_list', { p_event_id: eventId }),
-        fetchAllRows<ClassroomOption>('classrooms', 'id,name,academic_year_id', {
+        fetchAllRows<ClassroomOption>('classrooms', 'id,name,academic_year_id,grade_level', {
           orderBy: { column: 'name' },
           filter: (q) => q.eq('academic_year_id', academicYearId),
         }),
@@ -210,6 +212,28 @@ export default function ResultsTab({
     })
   }, [rows, query, tingkatFilter, sortKey, sortDir])
 
+  const effectiveGrade = useMemo(() => {
+    if (classroomId) {
+      const c = classrooms.find((x) => x.id === classroomId)
+      if (c) return c.grade_level
+    }
+    return tingkatFilter === 'all' ? null : Number(tingkatFilter)
+  }, [classroomId, classrooms, tingkatFilter])
+
+  const availableSubjects = useMemo(
+    () =>
+      subjects.filter(
+        (s) => effectiveGrade === null || s.grade_level === null || s.grade_level === effectiveGrade,
+      ),
+    [subjects, effectiveGrade],
+  )
+
+  useEffect(() => {
+    if (subjectId && !availableSubjects.some((s) => s.id === subjectId)) {
+      setSubjectId('')
+    }
+  }, [availableSubjects, subjectId])
+
   const pagination = usePagination(filtered.length, 25)
   useEffect(() => {
     pagination.setPage(1)
@@ -242,22 +266,6 @@ export default function ResultsTab({
     <div>
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
-          <label className="label" htmlFor="hasil-subject">Mapel</label>
-          <select
-            id="hasil-subject"
-            className="input"
-            value={subjectId}
-            onChange={(e) => setSubjectId(e.target.value)}
-          >
-            <option value="">Semua mapel</option>
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.subject_name}{s.religion ? ` · ${s.religion}` : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
           <label className="label" htmlFor="hasil-tingkat">Tingkat</label>
           <select
             id="hasil-tingkat"
@@ -281,10 +289,28 @@ export default function ResultsTab({
           >
             <option value="">Semua kelas</option>
             {classrooms
-              .filter((c) => tingkatFilter === 'all' || c.name.startsWith(`${tingkatFilter}.`))
+              .filter((c) => tingkatFilter === 'all' || c.grade_level === Number(tingkatFilter))
               .map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="hasil-subject">Mapel</label>
+          <select
+            id="hasil-subject"
+            className="input"
+            value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)}
+          >
+            <option value="">Semua mapel</option>
+            {availableSubjects.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.subject_name}
+                {s.grade_level ? ` · Kelas ${s.grade_level}` : ' · Semua tingkat'}
+                {s.religion ? ` · ${s.religion}` : ''}
+              </option>
+            ))}
           </select>
         </div>
         <div className="relative min-w-[210px] flex-1">

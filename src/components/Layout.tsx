@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
 import {
@@ -106,9 +106,16 @@ export default function Layout() {
     return 'Dashboard'
   }, [location.pathname])
 
+  const lastPresenceRef = useRef(0)
+
   useEffect(() => {
     if (!context) return
-    const send = async () => {
+    const send = async (force: boolean) => {
+      if (document.visibilityState === 'hidden') return
+      // Throttle: jangan kirim presence pada setiap perubahan menu.
+      // Interval 2 menit cukup karena status online = 5 menit terakhir.
+      if (!force && Date.now() - lastPresenceRef.current < 30_000) return
+      lastPresenceRef.current = Date.now()
       try {
         const { error } = await supabase.rpc('touch_presence', {
           p_path: location.pathname,
@@ -120,9 +127,16 @@ export default function Layout() {
         console.error('[presence]', e)
       }
     }
-    void send()
-    const id = window.setInterval(send, 60_000)
-    return () => window.clearInterval(id)
+    void send(false)
+    const id = window.setInterval(() => void send(true), 120_000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void send(true)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [context, location.pathname, currentLabel])
 
   return (

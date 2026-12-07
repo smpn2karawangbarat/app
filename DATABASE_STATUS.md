@@ -11,7 +11,7 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **39 file** (`supabase/migrations/20261201090000` … `20261208091000`) |
+| Migrasi | **41 file** (`supabase/migrations/20261201090000` … `20261208093000`) |
 | Tabel `public` | **32** |
 | Fungsi `public` | **105** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap, skor ulang, wali kelas, impor jadwal, KKM/remedial, hasil publik) |
 | RLS aktif | **31 / 31 tabel** |
@@ -66,6 +66,8 @@
 | `20261207090000_assessment_import_subjects.sql` | `assessment_import_subjects` — impor jadwal mapel idempoten |
 | `20261208090000_kkm_remedial_public_results.sql` | KKM, remedial, publikasi hasil, `public_assessment_results` |
 | `20261208091000_subject_save_preserve_kkm.sql` | Pertahankan KKM saat jadwal disimpan tanpa field `kkm` |
+| `20261208092000_results_visibility_fast.sql` | Percepat izin hasil per baris (satu `EXISTS`, tanpa fungsi berlapis) |
+| `20261208093000_recap_visibility_fast.sql` | Percepat `assessment_recap` + `can_view_assessment_answer` |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -370,7 +372,7 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **39 dari 39** via `supabase db push` |
+| Migrasi diterapkan | **41 dari 41** via `supabase db push` |
 | Tabel online | 32 |
 | Policy RLS online | 60 |
 | Fungsi `public` online | 105 |
@@ -385,7 +387,7 @@ ulang diterapkan tanpa menghapus data akademik.
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0040:
+-- Hasil query langsung ke proyek online setelah migrasi 0043:
 -- 32 tabel public
 -- 60 policy RLS
 -- 105 fungsi public

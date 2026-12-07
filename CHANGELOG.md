@@ -26,10 +26,16 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
 ### Diperbaiki
 - **Timeout hasil untuk Walas/Guru**: default mapel pertama + kelas yang diampu,
   pilihan kelas dibatasi sesuai kewenangan, dan query staf tidak mengecek izin per baris.
+- **Hasil lebih cepat**: pemeriksaan izin per baris diganti satu `EXISTS` ke
+  `teaching_assignments`/`class_memberships`. “Semua mapel” satu kelas turun dari
+  ±15 detik menjadi ±0,1 detik; hasil tetap sama dengan aturan izin sebelumnya.
+- **Rekap lebih cepat untuk Walas/Guru**: `assessment_recap` memakai pemeriksaan
+  izin yang sama tanpa memanggil fungsi berlapis. Rekap satu mapel turun dari
+  ±12 detik menjadi ±0,2 detik; pivot/matriks tetap sama.
 
 ### Diuji
 - E2E: **200 PASS / 0 FAIL**.
-- Migrasi **39**; tabel **32**; policy **60**; fungsi public **105**.
+- Migrasi **41**; tabel **32**; policy **60**; fungsi public **105**.
 - `typecheck`/`build` lulus.
 
 ## [0.20.0] - 2026-12-07 - Import Jadwal Mapel dari Excel/CSV

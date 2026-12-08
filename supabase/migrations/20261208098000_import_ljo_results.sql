@@ -20,15 +20,20 @@ declare
   v text := trim(coalesce(p_text, ''));
 begin
   if v = '' then return null; end if;
-  begin return v::timestamptz; exception when others then null; end;
-  begin return to_timestamp(v, 'YYYY-MM-DD HH24:MI:SS'); exception when others then null; end;
-  begin return to_timestamp(v, 'YYYY-MM-DD HH24:MI'); exception when others then null; end;
-  begin return to_timestamp(v, 'MM/DD/YYYY HH24:MI:SS'); exception when others then null; end;
-  begin return to_timestamp(v, 'DD/MM/YYYY HH24:MI:SS'); exception when others then null; end;
-  begin return to_timestamp(v, 'MM/DD/YYYY HH24:MI'); exception when others then null; end;
-  begin return to_timestamp(v, 'DD/MM/YYYY HH24:MI'); exception when others then null; end;
-  begin return to_timestamp(v, 'DD-MM-YYYY HH24:MI:SS'); exception when others then null; end;
-  begin return to_timestamp(v, 'MM/DD/YYYY HH12:MI:SS AM'); exception when others then null; end;
+  -- Nilai dengan zona waktu eksplisit (Z / +07:00) dipakai apa adanya.
+  if v ~ '(Z|[+-][0-9]{2}:?[0-9]{2})$' then
+    begin return v::timestamptz; exception when others then null; end;
+  end if;
+  -- Nilai tanpa zona waktu: perlakukan sebagai Asia/Jakarta (WIB).
+  begin return (v::timestamp) at time zone 'Asia/Jakarta'; exception when others then null; end;
+  begin return (to_timestamp(v, 'YYYY-MM-DD HH24:MI:SS')::timestamp) at time zone 'Asia/Jakarta'; exception when others then null; end;
+  begin return (to_timestamp(v, 'YYYY-MM-DD HH24:MI')::timestamp) at time zone 'Asia/Jakarta'; exception when others then null; end;
+  begin return (to_timestamp(v, 'MM/DD/YYYY HH24:MI:SS')::timestamp) at time zone 'Asia/Jakarta'; exception when others then null; end;
+  begin return (to_timestamp(v, 'DD/MM/YYYY HH24:MI:SS')::timestamp) at time zone 'Asia/Jakarta'; exception when others then null; end;
+  begin return (to_timestamp(v, 'MM/DD/YYYY HH24:MI')::timestamp) at time zone 'Asia/Jakarta'; exception when others then null; end;
+  begin return (to_timestamp(v, 'DD/MM/YYYY HH24:MI')::timestamp) at time zone 'Asia/Jakarta'; exception when others then null; end;
+  begin return (to_timestamp(v, 'DD-MM-YYYY HH24:MI:SS')::timestamp) at time zone 'Asia/Jakarta'; exception when others then null; end;
+  begin return (to_timestamp(v, 'MM/DD/YYYY HH12:MI:SS AM')::timestamp) at time zone 'Asia/Jakarta'; exception when others then null; end;
   return null;
 end;
 $$;

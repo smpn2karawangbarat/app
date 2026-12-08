@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
+import Papa from 'papaparse'
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Link2, RefreshCw, Upload } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { Alert, Badge, Spinner } from '../components/ui'
@@ -153,8 +154,8 @@ function parseMatrix(matrix: unknown[][]): LjoRow[] {
   return rows
 }
 
-function readWorkbook(data: string | ArrayBuffer) {
-  const wb = XLSX.read(data, { type: typeof data === 'string' ? 'string' : 'array' })
+function readWorkbook(data: ArrayBuffer) {
+  const wb = XLSX.read(data, { type: 'array' })
   const ws = wb.Sheets[wb.SheetNames[0]]
   if (!ws) throw new Error('Sheet pertama tidak ditemukan.')
   return XLSX.utils.sheet_to_json<unknown[]>(ws, {
@@ -163,6 +164,16 @@ function readWorkbook(data: string | ArrayBuffer) {
     defval: '',
     blankrows: false,
   }) as unknown[][]
+}
+
+function readCsv(text: string) {
+  const parsed = Papa.parse<string[]>(text, {
+    skipEmptyLines: 'greedy',
+  })
+  if (!parsed.data.length) {
+    throw new Error('File CSV kosong atau tidak dapat dibaca.')
+  }
+  return parsed.data as unknown[][]
 }
 
 export default function ImportLjoModal({
@@ -239,7 +250,7 @@ export default function ImportLjoModal({
       const res = await fetch(target)
       if (!res.ok) throw new Error(`Gagal mengambil data (${res.status}). Pastikan sheet dipublikasikan ke web.`)
       const text = await res.text()
-      const parsed = parseMatrix(readWorkbook(text))
+      const parsed = parseMatrix(readCsv(text))
       setRows(parsed)
       setSourceName('google_sheet_url')
       await validateRows(parsed, overwrite, 'google_sheet_url')
@@ -260,8 +271,11 @@ export default function ImportLjoModal({
     setBusy(true)
     setError(null)
     try {
-      const buffer = await file.arrayBuffer()
-      const parsed = parseMatrix(readWorkbook(buffer))
+      const isCsv = /\.csv$/i.test(file.name) || file.type === 'text/csv'
+      const matrix = isCsv
+        ? readCsv(await file.text())
+        : readWorkbook(await file.arrayBuffer())
+      const parsed = parseMatrix(matrix)
       setRows(parsed)
       setSourceName(file.name)
       await validateRows(parsed, overwrite, file.name)

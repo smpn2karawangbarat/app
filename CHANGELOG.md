@@ -36,10 +36,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
   ±12 detik menjadi ±0,2 detik; pivot/matriks tetap sama.
 - **Kunci jawaban** bisa diimpor/diisi dengan pemisah **`|`** (otomatis
   dinormalisasi menjadi koma), selain koma, spasi, dan baris baru.
+- **Daftar siswa lebih ringan**: policy RLS `students_select` tidak lagi
+  memanggil fungsi per baris; daftar 1.000 siswa turun dari ±6,8 detik menjadi
+  ±0,7 detik (dan lebih cepat setelah query hangat). Aturan akses tetap sama.
 
 ### Diuji
 - E2E: **200 PASS / 0 FAIL**.
-- Migrasi **43**; tabel **32**; policy **60**; fungsi public **105**.
+- Migrasi **45**; tabel **32**; policy **62**; fungsi public **107**.
 - `typecheck`/`build` lulus.
 
 ## [0.20.0] - 2026-12-07 - Import Jadwal Mapel dari Excel/CSV

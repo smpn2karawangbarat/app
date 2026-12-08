@@ -11,11 +11,11 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **43 file** (`supabase/migrations/20261201090000` … `20261208095000`) |
+| Migrasi | **45 file** (`supabase/migrations/20261201090000` … `20261208096000`) |
 | Tabel `public` | **32** |
-| Fungsi `public` | **105** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap, skor ulang, wali kelas, impor jadwal, KKM/remedial, hasil publik) |
-| RLS aktif | **31 / 31 tabel** |
-| Policy RLS | **58** |
+| Fungsi `public` | **107** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap, skor ulang, wali kelas, impor jadwal, KKM/remedial, hasil publik, daftar siswa RLS) |
+| RLS aktif | **32 / 32 tabel** |
+| Policy RLS | **62** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
 | Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
 | Uji E2E | **120 lulus, 0 gagal** (`node scripts/test-e2e.mjs`) |
@@ -70,6 +70,7 @@
 | `20261208093000_recap_visibility_fast.sql` | Percepat `assessment_recap` + `can_view_assessment_answer` |
 | `20261208094000_public_scheduled_subjects.sql` | Hasil publik menandai mapel yang dijadwalkan per tingkat |
 | `20261208095000_answer_key_pipe_delimiter.sql` | Normalisasi pemisah `|` pada kunci jawaban menjadi koma |
+| `20261208096000_students_rls_fast.sql` | RLS daftar siswa lebih cepat (`my_student_ids`, policy tulis dipecah) |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -374,13 +375,13 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **43 dari 43** via `supabase db push` |
+| Migrasi diterapkan | **45 dari 45** via `supabase db push` |
 | Tabel online | 32 |
-| Policy RLS online | 60 |
-| Fungsi `public` online | 105 |
+| Policy RLS online | 62 |
+| Fungsi `public` online | 107 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (32 tabel, 60 policy RLS, 105 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (32 tabel, 62 policy RLS, 107 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar siswa/guru, ekskul, Fase A (ruang/foto/presence),
 LJO Fase B–D, analisis butir soal, mapel agama, rekap penilaian, serta kunci dianulir & skor
@@ -389,10 +390,10 @@ ulang diterapkan tanpa menghapus data akademik.
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0045:
+-- Hasil query langsung ke proyek online setelah migrasi 0046:
 -- 32 tabel public
--- 60 policy RLS
--- 105 fungsi public
+-- 62 policy RLS
+-- 107 fungsi public
 ```
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.

@@ -196,4 +196,4 @@ Fitur berikut diverifikasi pada URL online:
 Apa adanya/Standarisasi** (syarat ≥90%), **hasil publik tanpa login** (11 mapel,
 per tingkat, bisa di-iframe), **pivot Rekap 3 tabel**, dan perbaikan timeout hasil
 Walas/Guru. Rilis 0.20.0 menambahkan Import Jadwal Mapel. Skema online:
-**43 migrasi, 32 tabel, 60 policy, 105 fungsi**.
+**45 migrasi, 32 tabel, 62 policy, 107 fungsi**.

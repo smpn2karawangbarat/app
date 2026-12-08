@@ -58,6 +58,71 @@ interface PreviewResult {
   rows: PreviewRow[]
 }
 
+interface PreparedRow {
+  row: LjoRow
+  rowNo: number
+}
+
+const BATCH_SIZE = 400
+
+function normKey(value: string) {
+  return String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+function prepareRows(rows: LjoRow[]) {
+  const seen = new Map<string, number>()
+  const unique: PreparedRow[] = []
+  const duplicates: PreviewRow[] = []
+  rows.forEach((row, index) => {
+    const identity = normKey(row.participant_no) || normKey(row.email_learning || row.email) || normKey(row.name)
+    const key = identity && normKey(row.subject) ? `${identity}|${normKey(row.subject)}` : ''
+    if (key && seen.has(key)) {
+      duplicates.push({
+        row_no: index + 2,
+        status: 'duplicate',
+        action: 'skip',
+        message: `Duplikat dengan baris ${seen.get(key)}`,
+        participant_no: row.participant_no || null,
+        name: row.name || null,
+        class: row.class || null,
+        subject: row.subject || null,
+        score: null,
+        correct_count: 0,
+        score_sheet: null,
+        score_source: null,
+        answers_count: row.answers ? row.answers.split(/[|,;/\s]+/).filter(Boolean).length : 0,
+      })
+      return
+    }
+    if (key) seen.set(key, index + 2)
+    unique.push({ row, rowNo: index + 2 })
+  })
+  return { unique, duplicates }
+}
+
+function emptyResult(total: number): PreviewResult {
+  return {
+    ok: true, dry_run: true, total, valid: 0, warning: 0, error: 0,
+    existing: 0, duplicate: 0, importable: 0, skipped: 0, imported: 0,
+    updated: 0, score_computed: 0, score_sheet_used: 0, score_mismatch: 0, rows: [],
+  }
+}
+
+function addCounts(target: PreviewResult, src: PreviewResult) {
+  target.valid += src.valid
+  target.warning += src.warning
+  target.error += src.error
+  target.existing += src.existing
+  target.duplicate += src.duplicate
+  target.importable += src.importable
+  target.skipped += src.skipped
+  target.imported += src.imported
+  target.updated += src.updated
+  target.score_computed += src.score_computed
+  target.score_sheet_used += src.score_sheet_used
+  target.score_mismatch += src.score_mismatch
+}
+
 const HEADER_ALIASES: Record<string, keyof LjoRow> = {
   timestamp: 'timestamp',
   waktupengiriman: 'timestamp',
@@ -194,6 +259,7 @@ export default function ImportLjoModal({
   const [result, setResult] = useState<PreviewResult | null>(null)
   const [overwrite, setOverwrite] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [batchText, setBatchText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(0)
   const [filter, setFilter] = useState<'all' | PreviewStatus>('all')
@@ -215,19 +281,34 @@ export default function ImportLjoModal({
       setError('Tidak ada baris untuk divalidasi.')
       return
     }
+    const { unique, duplicates } = prepareRows(nextRows)
     setBusy(true)
     setError(null)
     setConfirmOpen(false)
+    const aggregate = emptyResult(nextRows.length)
     try {
-      const { data, error: err } = await supabase.rpc('assessment_import_ljo_results', {
-        p_event_id: eventId,
-        p_rows: nextRows,
-        p_options: { overwrite_existing: nextOverwrite, source },
-        p_dry_run: true,
-      })
-      if (err) throw new Error(err.message)
-      const res = data as unknown as PreviewResult
-      setPreview(res)
+      for (let start = 0; start < unique.length; start += BATCH_SIZE) {
+        const batch = unique.slice(start, start + BATCH_SIZE)
+        setBatchText(`Memvalidasi ${start + 1}–${start + batch.length} dari ${unique.length} baris…`)
+        const { data, error: err } = await supabase.rpc('assessment_import_ljo_results', {
+          p_event_id: eventId,
+          p_rows: batch.map((item) => item.row),
+          p_options: { overwrite_existing: nextOverwrite, source },
+          p_dry_run: true,
+        })
+        if (err) throw new Error(`Batch ${Math.floor(start / BATCH_SIZE) + 1}: ${err.message}`)
+        const res = data as unknown as PreviewResult
+        addCounts(aggregate, res)
+        ;(res.rows ?? []).forEach((row, index) => {
+          const sourceRow = batch[index]
+          if (sourceRow) aggregate.rows.push({ ...row, row_no: sourceRow.rowNo })
+        })
+      }
+      aggregate.duplicate += duplicates.length
+      aggregate.skipped += duplicates.length
+      aggregate.rows.push(...duplicates)
+      aggregate.rows.sort((a, b) => a.row_no - b.row_no)
+      setPreview(aggregate)
       setPage(0)
       setFilter('all')
     } catch (e) {
@@ -235,6 +316,7 @@ export default function ImportLjoModal({
       setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
+      setBatchText('')
     }
   }
 
@@ -289,24 +371,41 @@ export default function ImportLjoModal({
 
   async function applyImport() {
     if (!preview || preview.importable === 0) return
+    const { unique, duplicates } = prepareRows(rows)
     setBusy(true)
     setError(null)
+    const aggregate = emptyResult(rows.length)
+    aggregate.dry_run = false
+    aggregate.duplicate = duplicates.length
+    aggregate.skipped = duplicates.length
     try {
-      const { data, error: err } = await supabase.rpc('assessment_import_ljo_results', {
-        p_event_id: eventId,
-        p_rows: rows,
-        p_options: { overwrite_existing: overwrite, source: sourceName || 'ljo_alt' },
-        p_dry_run: false,
-      })
-      if (err) throw new Error(err.message)
-      const res = data as unknown as PreviewResult
-      setResult(res)
+      for (let start = 0; start < unique.length; start += BATCH_SIZE) {
+        const batch = unique.slice(start, start + BATCH_SIZE)
+        setBatchText(`Mengimpor ${start + 1}–${start + batch.length} dari ${unique.length} baris…`)
+        const { data, error: err } = await supabase.rpc('assessment_import_ljo_results', {
+          p_event_id: eventId,
+          p_rows: batch.map((item) => item.row),
+          p_options: { overwrite_existing: overwrite, source: sourceName || 'ljo_alt' },
+          p_dry_run: false,
+        })
+        if (err) throw new Error(`Batch ${Math.floor(start / BATCH_SIZE) + 1}: ${err.message}`)
+        const res = data as unknown as PreviewResult
+        addCounts(aggregate, res)
+      }
+      setResult(aggregate)
       setConfirmOpen(false)
       await onDone()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (aggregate.imported + aggregate.updated > 0) await onDone()
+      const message = e instanceof Error ? e.message : String(e)
+      setError(
+        `${message}. ${aggregate.imported + aggregate.updated > 0
+          ? `Sebagian data sudah masuk (${aggregate.imported} baru, ${aggregate.updated} diperbarui); jalankan ulang untuk melanjutkan—data yang sudah ada akan dilewati.`
+          : ''}`,
+      )
     } finally {
       setBusy(false)
+      setBatchText('')
     }
   }
 
@@ -419,6 +518,8 @@ export default function ImportLjoModal({
                   {preview.score_sheet_used > 0 && <span>· skor sheet dipakai {preview.score_sheet_used}</span>}
                   {preview.score_mismatch > 0 && <span>· beda skor sheet {preview.score_mismatch}</span>}
                 </div>
+
+                {batchText && <div className="text-xs font-medium text-brand-700">{batchText}</div>}
 
                 <div className="flex flex-wrap items-center gap-2">
                   <select className="input !w-auto !py-1 text-xs" value={filter} onChange={(e) => { setFilter(e.target.value as typeof filter); setPage(0) }}>

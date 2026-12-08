@@ -64,7 +64,30 @@ Data masuk ke `assessment_answers` yang sama dengan LJO aplikasi:
 Karena memakai tabel yang sama, hasil langsung tampil di **Hasil Penilaian**,
 **Rekap**, **Analisis**, dan **sLJO**.
 
-## 4. RPC
+## 5. Impor banyak baris (anti-timeout)
+
+Impor diproses bertahap **400 baris per batch** oleh UI, lalu hasilnya
+digabung. Dengan cara ini file besar tidak mengirim satu request raksasa ke
+server.
+
+Contoh nyata (8 Des 2026, file `PSAS-GANJIL-2026-REKAP.csv`):
+
+| Item | Hasil |
+|---|---|
+| Total baris | **4.088** |
+| Batch | 11 × 400 |
+| Diimpor | **1.982** |
+| Sudah ada (dilewati) | 2.065 |
+| Jawaban tidak lengkap | 41 |
+| Duplikat sumber | 0 |
+| Beda skor sheet vs hitung | 57 |
+| Waktu proses | ±9 detik |
+
+Baris yang tidak lengkap tidak diimpor; perbaiki di sumber atau gunakan LJO
+aplikasi untuk melengkapi. Baris yang sudah ada tidak ditimpa kecuali opsi
+timpa dicentang.
+
+## 6. RPC
 
 - `assessment_import_ljo_results(event_id, rows, options, dry_run)`
   - `dry_run = true` untuk pratinjau.
@@ -75,9 +98,9 @@ Karena memakai tabel yang sama, hasil langsung tampil di **Hasil Penilaian**,
 
 Migrasi: `supabase/migrations/20261208098000_import_ljo_results.sql`.
 
-## 5. Catatan
+## 7. Catatan
 
-- Maksimum 5.000 baris per impor.
+- Maksimum 5.000 baris per panggilan RPC; UI otomatis memecah menjadi batch 400.
 - Impor ulang aman: jawaban yang sudah ada dilewati (kecuali opsi timpa).
 - Proyek `D:\GitHub\ljo` (GAS/Sheets) tetap terpisah; impor ini menjembatani
   datanya ke sistem utama.

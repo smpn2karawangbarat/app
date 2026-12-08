@@ -22,10 +22,16 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
 - **Penskoran otomatis** dari kunci resmi; bila `Score` sheet ada, dibandingkan dan
   selisih diberi peringatan. Bila kunci belum lengkap, `Score` sheet dipakai.
 - Baris error/duplikat dilewati; ringkasan impor ditampilkan.
+- **Kunci Seni Rupa** (SBP) kelas 7–9 diperbarui sesuai lembar soal manual;
+  skor SBP dihitung ulang otomatis.
+- **Impor banyak baris** diproses per **400 baris** (batch) agar tidak
+  `statement timeout`; progres batch ditampilkan.
 - Dokumen `docs/IMPORT-LJO.md`.
 
 ### Diuji
 - E2E: **200 PASS / 0 FAIL**.
+- Uji file PSAS 4.088 baris: 11 batch × 400; **1.982 diimpor**, 2.065 sudah ada,
+  41 jawaban tidak lengkap, 0 duplikat, 57 beda skor sheet; total ±9 detik.
 - Migrasi **47**; tabel **32**; policy **62**; fungsi public **117**.
 - `typecheck`/`build` lulus.
 

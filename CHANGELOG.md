@@ -4,6 +4,31 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.23.0] - 2026-12-08 - Impor Hasil LJO Alternatif
+
+### Ditambahkan
+- Tombol **Impor LJO** di **Hasil Penilaian** (Admin/Operator/guru pengelola kegiatan).
+- Modal impor dengan sumber:
+  - link **Google Sheets publish web CSV** / `gviz` CSV;
+  - unggah file **CSV/XLSX/XLS** (cadangan bila CORS).
+- Kolom standar: `Timestamp, Email Address, Score, Nama Lengkap, Nomor Peserta,
+  Kelas, Email_Belajar, Mata Pelajaran, Mulai, Jawaban, HP yg digunakan, Selesai`.
+- Pratinjau validasi server sebelum impor:
+  - cocokkan **No. Peserta**; fallback email/nama;
+  - cocokkan mapel (termasuk alias Seni/Prakarya, Bahasa Sunda, PJOK, IPA/IPS);
+  - periksa nama/kelas beda, jawaban tidak lengkap, pilihan tidak valid;
+  - deteksi **duplikat sumber** dan jawaban yang sudah ada;
+  - opsi **timpa jawaban submitted/draft** setelah konfirmasi.
+- **Penskoran otomatis** dari kunci resmi; bila `Score` sheet ada, dibandingkan dan
+  selisih diberi peringatan. Bila kunci belum lengkap, `Score` sheet dipakai.
+- Baris error/duplikat dilewati; ringkasan impor ditampilkan.
+- Dokumen `docs/IMPORT-LJO.md`.
+
+### Diuji
+- E2E: **200 PASS / 0 FAIL**.
+- Migrasi **47**; tabel **32**; policy **62**; fungsi public **117**.
+- `typecheck`/`build` lulus.
+
 ## [0.22.0] - 2026-12-08 - sLJO (Simple Lembar Jawaban Online)
 
 ### Ditambahkan

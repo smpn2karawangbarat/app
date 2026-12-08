@@ -271,6 +271,10 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   menulis ke `assessment_answers` yang sama dengan LJO aplikasi sehingga draft,
   jawaban, nilai, KKM/remedial otomatis sinkron; proyek `D:\GitHub\ljo` tetap
   berjalan terpisah; dokumen `docs/SLJO.md`.
+- **Impor Hasil LJO Alternatif**: tombol **Impor LJO** di Hasil Penilaian;
+  sumber link Google Sheets publik/CSV/XLSX; pratinjau validasi, duplikat,
+  konfirmasi, timpa opsional, penskoran otomatis dari kunci; dokumen
+  `docs/IMPORT-LJO.md`.
 - **Perbaikan timeout hasil Walas/Guru**: default mapel + kelas yang diampu,
   pilihan kelas dibatasi kewenangan.
 - **Pembuat kegiatan** tampil di tabel Kegiatan Penilaian.

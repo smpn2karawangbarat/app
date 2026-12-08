@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, Download, Search, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, Download, Search, Trash2, Upload } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { supabase } from '../lib/supabase'
 import { fetchAllRows } from '../lib/fetch-all'
@@ -7,6 +7,7 @@ import { Spinner, Alert, EmptyState, Badge } from '../components/ui'
 import { Modal } from '../components/Modal'
 import { Pagination, usePagination } from '../components/Pagination'
 import { TableExportToolbar } from '../components/TableExportToolbar'
+import ImportLjoModal from './ImportLjoModal'
 
 interface SubjectRow {
   id: string
@@ -67,12 +68,14 @@ export default function ResultsTab({
   academicYearId,
   allowedClassIds,
   defaultClassroomId,
+  canImport,
 }: {
   eventId: string
   eventTitle: string
   academicYearId: string
   allowedClassIds?: string[]
   defaultClassroomId?: string
+  canImport?: boolean
 }) {
   const [subjects, setSubjects] = useState<SubjectRow[]>([])
   const [subjectId, setSubjectId] = useState('')
@@ -95,6 +98,7 @@ export default function ResultsTab({
   const [downloadOpen, setDownloadOpen] = useState(false)
   const [downloadMode, setDownloadMode] = useState<'raw' | 'standard'>('raw')
   const [downloadParams, setDownloadParams] = useState<Record<string, { min: string; max: string }>>({})
+  const [importOpen, setImportOpen] = useState(false)
 
   useEffect(() => {
     setSubjectId('')
@@ -450,6 +454,11 @@ export default function ResultsTab({
         <button className="btn-secondary" onClick={openDownload} disabled={filtered.length === 0}>
           <Download className="h-4 w-4" /> Download Nilai
         </button>
+        {canImport && (
+          <button className="btn-secondary" onClick={() => setImportOpen(true)}>
+            <Upload className="h-4 w-4" /> Impor LJO
+          </button>
+        )}
       </div>
 
       {error && <Alert tone="error" title="Gagal">{error}</Alert>}
@@ -718,6 +727,17 @@ export default function ResultsTab({
           </div>
         </Modal>
       )}
+      {importOpen && (
+        <ImportLjoModal
+          eventId={eventId}
+          eventTitle={eventTitle}
+          onClose={() => setImportOpen(false)}
+          onDone={async () => {
+            setReloadTick((t) => t + 1)
+          }}
+        />
+      )}
+
     </div>
   )
 }

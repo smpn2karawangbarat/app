@@ -1083,6 +1083,7 @@ export default function AssessmentPage() {
             academicYearId={currentEvent.academic_year_id}
             allowedClassIds={!isStaffViewer ? allowedClassIds : undefined}
             defaultClassroomId={defaultResultsClassId}
+            canImport={canManageCurrent}
           />
         ) : tab === 'rekap' ? (
           <RecapTab

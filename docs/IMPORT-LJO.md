@@ -87,6 +87,10 @@ Baris yang tidak lengkap tidak diimpor; perbaiki di sumber atau gunakan LJO
 aplikasi untuk melengkapi. Baris yang sudah ada tidak ditimpa kecuali opsi
 timpa dicentang.
 
+**Token `E`** dapat dipakai sebagai pengganti jawaban kosong untuk mapel
+4 pilihan (A–D). E dihitung salah dan diberi peringatan. Pada file PSAS,
+41 baris tidak lengkap diisi E: **39 diimpor**, 2 sudah ada di sistem.
+
 ## 6. RPC
 
 - `assessment_import_ljo_results(event_id, rows, options, dry_run)`

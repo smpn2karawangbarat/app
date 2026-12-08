@@ -26,13 +26,16 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
   skor SBP dihitung ulang otomatis.
 - **Impor banyak baris** diproses per **400 baris** (batch) agar tidak
   `statement timeout`; progres batch ditampilkan.
+- **Token E** diterima sebagai pengganti jawaban kosong pada mapel 4 pilihan
+  (dihitung salah, diberi peringatan).
 - Dokumen `docs/IMPORT-LJO.md`.
 
 ### Diuji
 - E2E: **200 PASS / 0 FAIL**.
 - Uji file PSAS 4.088 baris: 11 batch × 400; **1.982 diimpor**, 2.065 sudah ada,
   41 jawaban tidak lengkap, 0 duplikat, 57 beda skor sheet; total ±9 detik.
-- Migrasi **47**; tabel **32**; policy **62**; fungsi public **117**.
+- 41 baris tidak lengkap diisi **E**: **39 diimpor**, 2 sudah ada.
+- Migrasi **48**; tabel **32**; policy **62**; fungsi public **117**.
 - `typecheck`/`build` lulus.
 
 ## [0.22.0] - 2026-12-08 - sLJO (Simple Lembar Jawaban Online)

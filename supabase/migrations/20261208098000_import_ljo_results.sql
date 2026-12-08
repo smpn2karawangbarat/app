@@ -190,6 +190,7 @@ begin
     s.allow_essay,
     sub.code,
     sub.name,
+    sub.religion,
     regexp_replace(lower(sub.name), '[^a-z0-9]', '', 'g') as alnum,
     case
       when k.key_mode = 'string'
@@ -344,6 +345,11 @@ begin
       from tmp_ljo_subjects
       where (grade_level is null or grade_level = v_grade)
         and (alnum = v_canonical or alnum = v_alnum or alnum like '%' || v_canonical || '%')
+        and (
+          religion is null
+          or trim(religion) = ''
+          or public.normalize_religion(v_p.religion) = religion
+        )
       order by (alnum = v_canonical) desc, (alnum = v_alnum) desc, grade_level nulls last
       limit 1;
       v_subject_found := found;

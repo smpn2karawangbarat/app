@@ -4,6 +4,26 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.22.0] - 2026-12-08 - sLJO (Simple Lembar Jawaban Online)
+
+### Ditambahkan
+- **sLJO** statis di `public/sljo/` (`/app/sljo/?event=<UUID>`), tanpa login.
+- Identitas siswa memakai **No. Peserta**; data langsung memakai tabel
+  `assessment_answers` yang sama dengan aplikasi utama (draft, kirim, nilai,
+  KKM/remedial otomatis sinkron).
+- RPC publik `sljo_event`, `sljo_participants`, `sljo_student`, `sljo_paper`,
+  `sljo_save`, `sljo_submit` (tanpa pernah mengirim kunci jawaban).
+- Tombol **Buka sLJO** dan **Salin Link sLJO** di kegiatan penilaian.
+- Halaman mobile-first: pilih tingkat/kelas/cari nama, detail peserta, jadwal,
+  grid jawaban A/B/C/D, resume draft, pilih HP, nilai + remedial.
+- Proyek lama `D:\GitHub\ljo` (GAS/Sheets) tetap berjalan terpisah.
+- Dokumen `docs/SLJO.md`.
+
+### Diuji
+- E2E: **200 PASS / 0 FAIL**.
+- Migrasi **46**; tabel **32**; policy **62**; fungsi public **115**.
+- `typecheck`/`build` lulus.
+
 ## [0.21.0] - 2026-12-08 - KKM, Remedial, Download Standarisasi, Hasil Publik
 
 ### Ditambahkan

@@ -19,6 +19,7 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Smartphone,
   Upload,
   UserPlus,
   Users,
@@ -757,6 +758,27 @@ export default function AssessmentPage() {
     }
   }
 
+  function sljoUrl() {
+    if (!currentEvent) return ''
+    return `${window.location.origin}${import.meta.env.BASE_URL}sljo/?event=${currentEvent.id}`
+  }
+
+  function openSljo() {
+    const url = sljoUrl()
+    if (url) window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
+  async function copySljoLink() {
+    const url = sljoUrl()
+    if (!url) return
+    try {
+      await navigator.clipboard.writeText(url)
+      setNotice('Link sLJO disalin. Bagikan ke siswa/pengawas.')
+    } catch {
+      window.prompt('Salin link sLJO ini:', url)
+    }
+  }
+
   if (eventId && currentEvent) {
     return (
       <div>
@@ -784,6 +806,16 @@ export default function AssessmentPage() {
                 <button className="btn-secondary" onClick={() => void copyPublicLink()}>
                   <Link2 className="h-4 w-4" /> Salin Link Publik
                 </button>
+              )}
+              {canManageCurrent && (
+                <>
+                  <button className="btn-secondary" onClick={openSljo}>
+                    <Smartphone className="h-4 w-4" /> Buka sLJO
+                  </button>
+                  <button className="btn-secondary" onClick={() => void copySljoLink()}>
+                    <Link2 className="h-4 w-4" /> Salin Link sLJO
+                  </button>
+                </>
               )}
               {canManageCurrent && (
                 <button className="btn-secondary" onClick={() => openEditEvent(currentEvent)}>

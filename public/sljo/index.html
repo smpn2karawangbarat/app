@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#256b48">
+  <title>sLJO - Lembar Jawaban Online</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">LJO</div>
+      <div class="brand-text">
+        <h1 id="hTitle">sLJO</h1>
+        <p id="hSub">Lembar Jawaban Online</p>
+        <p id="hSchool" class="school"></p>
+      </div>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm" id="btnRefresh" title="Muat ulang data">&circlearrowright; Muat ulang</button>
+  </header>
+
+  <main class="container">
+    <section id="view-home">
+      <div class="card" id="infoCard">
+        <div class="loading">Memuat kegiatan&hellip;</div>
+      </div>
+      <div class="card">
+        <div class="filters">
+          <div>
+            <label for="fTingkat">Tingkat</label>
+            <select id="fTingkat"><option value="">Semua tingkat</option></select>
+          </div>
+          <div>
+            <label for="fKelas">Kelas</label>
+            <select id="fKelas"><option value="">Pilih kelas</option></select>
+          </div>
+        </div>
+        <label for="fSearch">Cari nama siswa</label>
+        <div class="search-wrap">
+          <input id="fSearch" type="search" placeholder="Ketik minimal 2 huruf / NIPD / No. Peserta" autocomplete="off" spellcheck="false">
+        </div>
+        <p class="hint" id="hintHome">Pilih kelas atau cari nama untuk menampilkan daftar peserta.</p>
+        <ul class="student-list" id="studentList" hidden></ul>
+      </div>
+    </section>
+
+    <section id="view-detail" hidden>
+      <div class="card" id="detailCard"><div class="loading">Memuat data peserta&hellip;</div></div>
+      <div class="card" id="scheduleCard" hidden></div>
+    </section>
+
+    <section id="view-exam" hidden>
+      <div id="examBox"><div class="loading">Menyiapkan lembar jawaban&hellip;</div></div>
+    </section>
+  </main>
+
+  <button type="button" id="toTop" class="to-top" aria-label="Kembali ke atas">&uarr;</button>
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

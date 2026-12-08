@@ -267,6 +267,10 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   nilai terkumpul ≥90%); nilai database tidak berubah.
 - **Hasil publik tanpa login**: `/publik/hasil?event=...` dengan 11 mapel dan
   tabel per tingkat; bisa di-iframe; dokumen `docs/PUBLIKASI-HASIL.md`.
+- **sLJO (Simple LJO)**: `/sljo/?event=...` tanpa login, memakai No. Peserta;
+  menulis ke `assessment_answers` yang sama dengan LJO aplikasi sehingga draft,
+  jawaban, nilai, KKM/remedial otomatis sinkron; proyek `D:\GitHub\ljo` tetap
+  berjalan terpisah; dokumen `docs/SLJO.md`.
 - **Perbaikan timeout hasil Walas/Guru**: default mapel + kelas yang diampu,
   pilihan kelas dibatasi kewenangan.
 - **Pembuat kegiatan** tampil di tabel Kegiatan Penilaian.

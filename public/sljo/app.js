@@ -288,6 +288,20 @@
   function renderHome() {
     setView('home')
     if (state.event) renderInfo()
+    if (!state.filtersReady) {
+      loadEventMeta().catch(function (err) { fatal(err.message) })
+    }
+  }
+
+  function loadEventMeta() {
+    return api('sljo_event', { p_event_id: EVENT_ID }).then(function (res) {
+      state.event = res.event
+      state.classes = res.classes || []
+      renderHeader()
+      setupFilters()
+      populateClasses()
+      renderInfo()
+    })
   }
 
   // ---------------------------------------------------------------------------
@@ -301,6 +315,10 @@
     $('scheduleCard').innerHTML = ''
     window.scrollTo(0, 0)
     api('sljo_student', { p_event_id: EVENT_ID, p_participant_no: nopes }).then(function (res) {
+      if (res.event) {
+        state.event = res.event
+        renderHeader()
+      }
       state.detail = res
       renderDetail(res)
     }).catch(function (err) {
@@ -746,15 +764,13 @@
       return
     }
     $('btnRefresh').addEventListener('click', function () { location.reload() })
-    api('sljo_event', { p_event_id: EVENT_ID }).then(function (res) {
-      state.event = res.event
-      state.classes = res.classes || []
-      renderHeader()
-      setupFilters()
-      populateClasses()
-      renderInfo()
+    var direct = /^#\/(siswa|ujian)\//.test(location.hash)
+    if (direct) {
+      // Link langsung: cukup satu RPC detail (tanpa ambil daftar kelas/peserta).
       route()
-    }).catch(function (err) {
+      return
+    }
+    loadEventMeta().then(route).catch(function (err) {
       fatal(err.message)
     })
   }

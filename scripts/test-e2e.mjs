@@ -1374,6 +1374,23 @@ async function main() {
   /* ------------------------------------------------------------------ */
   section('11. LJO Fase C: lembar jawaban siswa, submit, skor, susulan')
 
+  // PIN LJO = tanggal lahir DDMMYYYY. Ambil lewat admin (RLS), jangan cetak.
+  const pinCtx = await siswa.rpc('current_user_context')
+  const pinStudentId = pinCtx.data?.student_id ?? null
+  let studentPin = null
+  if (pinStudentId) {
+    const { data: pinRow } = await admin
+      .from('students')
+      .select('birth_date')
+      .eq('id', pinStudentId)
+      .maybeSingle()
+    if (pinRow?.birth_date) {
+      const [py, pm, pd] = pinRow.birth_date.split('-')
+      studentPin = `${pd}${pm}${py}`
+    }
+  }
+  check('LJO: PIN siswa uji tersedia', Boolean(studentPin), 'birth_date kosong')
+
   let ljoEventId = null
   let makeupEventId = null
   try {
@@ -1445,7 +1462,7 @@ async function main() {
         )
 
         // 11.3 Paper tidak membocorkan kunci
-        const paper = await siswa.rpc('ljo_get_paper', { p_subject_id: ljoSubjectId })
+        const paper = await siswa.rpc('ljo_get_paper', { p_subject_id: ljoSubjectId, p_pin: studentPin })
         check(
           'LJO: kertas jawaban terbuka tanpa kunci',
           !paper.error &&
@@ -1464,7 +1481,7 @@ async function main() {
           p_survey: null,
         })
         check('LJO: draf jawaban tersimpan', draft.data?.ok === true, JSON.stringify(draft.error ?? draft.data))
-        const paperDraft = await siswa.rpc('ljo_get_paper', { p_subject_id: ljoSubjectId })
+        const paperDraft = await siswa.rpc('ljo_get_paper', { p_subject_id: ljoSubjectId, p_pin: studentPin })
         check(
           'LJO: draf terbaca kembali',
           paperDraft.data?.answers?.['1'] === 'A' && paperDraft.data?.answers?.['3'] === 'C',
@@ -1556,7 +1573,7 @@ async function main() {
           p_prefix: null,
         })
         const studentCtx = await siswa.rpc('current_user_context')
-        const studentId = studentCtx.data?.student_id
+        const studentId = studentCtx.data?.student_id ?? pinStudentId
         if (closedSubjectId && studentId) {
           const closedPaper = await siswa.rpc('ljo_get_paper', { p_subject_id: closedSubjectId })
           check(
@@ -1571,7 +1588,10 @@ async function main() {
             p_reason: 'sakit (E2E)',
           })
           check('LJO: Admin dapat membuka susulan', makeup.data?.ok === true, JSON.stringify(makeup.error ?? makeup.data))
-          const makeupPaper = await siswa.rpc('ljo_get_paper', { p_subject_id: closedSubjectId })
+          const makeupPaper = await siswa.rpc('ljo_get_paper', {
+            p_subject_id: closedSubjectId,
+            p_pin: studentPin,
+          })
           check(
             'LJO: siswa dapat mengerjakan setelah susulan dibuka',
             !makeupPaper.error && makeupPaper.data?.question_count === 10,
@@ -2009,7 +2029,10 @@ async function main() {
           blocked.error?.message,
         )
 
-        const allowed = await siswa.rpc('ljo_get_paper', { p_subject_id: kristenSchedule })
+        const allowed = await siswa.rpc('ljo_get_paper', {
+          p_subject_id: kristenSchedule,
+          p_pin: studentPin,
+        })
         check(
           'Agama: siswa Kristen dapat membuka mapel Kristen',
           !allowed.error && allowed.data?.subject_name?.includes('Kristen'),

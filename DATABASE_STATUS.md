@@ -11,14 +11,14 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **49 file** (`supabase/migrations/20261201090000` … `20261211120000`) |
+| Migrasi | **50 file** (`supabase/migrations/20261201090000` … `20261211130000`) |
 | Tabel `public` | **33** |
 | Fungsi `public` | **121** (117 + 4 fungsi PIN/susulan baru; helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap, skor ulang, wali kelas, impor jadwal, KKM/remedial, hasil publik, daftar siswa RLS, sLJO, impor LJO alternatif, PIN, susulan semua mapel) |
 | RLS aktif | **33 / 33 tabel** |
-| Policy RLS | **62** |
+| Policy RLS | **63** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
 | Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
-| Uji E2E | **120 lulus, 0 gagal** (`node scripts/test-e2e.mjs`) |
+| Uji E2E | **201 lulus, 0 gagal** (`node scripts/test-e2e.mjs`) |
 | Build frontend | `npm run typecheck` & `npm run build` lulus (Vite + TypeScript) |
 
 ---
@@ -75,6 +75,7 @@
 | `20261208098000_import_ljo_results.sql` | Impor hasil LJO alternatif (CSV/Sheets) + validasi & skor otomatis |
 | `20261208099000_import_ljo_allow_e.sql` | Terima token E sebagai jawaban kosong pada impor |
 | `20261211120000_makeup_all_and_pin.sql` | PIN tanggal lahir LJO/sLJO (5 percobaan, kunci 5 menit) + susulan semua mapel setelah jadwal terakhir (`assessment_pin_attempts`, `assessment_verify_pin`, `sljo_check_pin`, `assessment_makeup_all_status`, `assessment_set_makeup_all`) |
+| `20261211130000_makeup_all_perf.sql` | Percepat `assessment_set_makeup_all` (join langsung + CTE, tanpa `subject_applies_to_student` per baris) agar tidak kena statement timeout; policy baca `assessment_pin_attempts` untuk admin sekolah |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -381,18 +382,18 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
 | Skema `public` | ✅ Ada — 33 tabel terverifikasi |
-| Migrasi diterapkan | **49 dari 49** via `supabase db push` (0049 diterapkan 2026-12-11) |
+| Migrasi diterapkan | **50 dari 50** via `supabase db push` (0050 menyusul setelah 0049) |
 | Tabel online | 33 |
-| Policy RLS online | 62 |
+| Policy RLS online | 63 |
 | Fungsi `public` online | 121 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (33 tabel, 62 policy RLS, 121 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (33 tabel, 63 policy RLS, 121 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar siswa/guru, ekskul, Fase A (ruang/foto/presence),
 LJO Fase B–D, analisis butir soal, mapel agama, rekap penilaian, serta kunci dianulir & skor
 ulang diterapkan tanpa menghapus data akademik. Migrasi 0049 menambahkan PIN tanggal lahir
-dan susulan semua mapel.
+dan susulan semua mapel; migrasi 0050 mempercepat aktivasi susulan semua mapel.
 
 **Verifikasi:**
 
@@ -401,6 +402,7 @@ dan susulan semua mapel.
 -- 33 tabel public
 -- 62 policy RLS
 -- 121 fungsi public
+-- Setelah migrasi 0050: 33 tabel, 63 policy, 121 fungsi.
 ```
 
 **Migrasi 0049** (`20261211120000_makeup_all_and_pin.sql`) diterapkan ke
@@ -409,6 +411,13 @@ database online pada **2026-12-11** dan menambah `assessment_pin_attempts`
 62 policy, 121 fungsi. Uji RPC PIN (termasuk kunci 5 menit) dan
 `assessment_set_makeup_all` (996 akses dibuat lalu dihapus) dilakukan dalam
 transaksi yang di-rollback, sehingga data produksi tidak berubah.
+
+**Migrasi 0050** (`20261211130000_makeup_all_perf.sql`) mengganti
+`assessment_set_makeup_all` dengan join langsung ke `students`/`subjects`/
+`class_memberships` serta CTE jawaban terkirim, sehingga aktivasi susulan
+tidak lagi memanggil `subject_applies_to_student()` per baris. Migrasi juga
+menambah policy baca `assessment_pin_attempts` untuk admin sekolah. Setelah
+diterapkan: 33 tabel, **63 policy**, 121 fungsi.
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
 Kredensial tersimpan di `.test-accounts.local` (gitignored). Login diuji via Supabase Auth

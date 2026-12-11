@@ -253,7 +253,7 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   Cohort foto terverifikasi: kelas 7 = `2627`, kelas 8 = `2526`, kelas 9 = `2425`.
   Tahun pelajaran 2026/2027 dikoreksi menjadi `2026-07-01` s/d `2027-06-30`
   (sebelumnya `2027-07-01` sehingga cohort salah menjadi `2728`).
-- **Uji terakhir: 200 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
+- **Uji terakhir: 201 PASS / 0 FAIL**; `npm run typecheck` dan `npm run build` lulus.
 - **Import Jadwal Mapel** dari XLSX/XLS/CSV dengan pratinjau, template, dan RPC
   `assessment_import_subjects` yang idempoten.
 - **Kunci jawaban**: mode Teks/Daftar; token `-` = dianulir (semua jawaban benar) dan
@@ -280,7 +280,9 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   membuka mapel yang belum dikirim; mematikan centang hanya menghapus akses
   otomatis (`assessment_makeups` bertanda `[AUTO]`). Migrasi
   `20261211120000` diterapkan online 2026-12-11 (33 tabel, 62 policy,
-  121 fungsi).
+  121 fungsi). Migrasi `20261211130000` mengganti fungsi aktivasi dengan
+  join langsung + CTE agar tidak kena statement timeout, dan menambah policy
+  baca `assessment_pin_attempts` (63 policy).
 - **Impor Hasil LJO Alternatif**: tombol **Impor LJO** di Hasil Penilaian;
   sumber link Google Sheets publik/CSV/XLSX; pratinjau validasi, duplikat,
   konfirmasi, timpa opsional, penskoran otomatis dari kunci; dokumen

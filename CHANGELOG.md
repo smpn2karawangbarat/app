@@ -25,6 +25,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
   `assessment_pin_attempts`, `assessment_verify_pin`, `sljo_check_pin`,
   `sljo_paper`/`ljo_get_paper` dengan `p_pin`,
   `assessment_makeup_all_status`, `assessment_set_makeup_all`.
+- Migrasi `20261211130000_makeup_all_perf.sql`: `assessment_set_makeup_all`
+  dihitung ulang dengan join langsung + CTE agar aktivasi susulan tidak
+  melewati statement timeout; policy baca `assessment_pin_attempts` untuk
+  admin sekolah.
 - Cache bust aset sLJO `?v=20261211`.
 
 ### Diuji
@@ -41,8 +45,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
 - Uji `assessment_set_makeup_all` dalam transaksi rollback: aktivasi membuat
   **996** akses `[AUTO]`, penonaktifan menghapus semuanya (`0`), lalu rollback;
   data produksi tidak berubah.
-- Reset database lokal dan E2E penuh belum dijalankan pada iterasi ini
-  (Docker lokal tidak aktif); perilaku UI perlu diuji manual di staging.
+- Reset database lokal (50 migrasi) dan E2E penuh: **201 PASS / 0 FAIL**.
+  Seed siswa demo diberi `birth_date`; E2E mengirim `p_pin` saat membuka
+  lembar jawaban.
+- Uji lokal `assessment_set_makeup_all`: peserta yang sudah submit tidak
+  mendapat akses, peserta yang belum submit mendapat tepat 1 akses `[AUTO]`,
+  dan penonaktifan menghapus akses tersebut (transaksi rollback).
 
 ## [0.23.0] - 2026-12-08 - Impor Hasil LJO Alternatif
 

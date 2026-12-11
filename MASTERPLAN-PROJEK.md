@@ -8,12 +8,12 @@
 
 | Field | Nilai |
 |---|---|
-| Versi dokumen | 1.0 |
+| Versi dokumen | 1.1 |
 | Tanggal dibuat | 2026-12-01 |
-| Terakhir diperbarui | 2026-12-01 |
+| Terakhir diperbarui | 2026-12-11 |
 | Pemilik proyek | Sekolah (SMPN 2 Karawang Barat) |
-| Branch aktif | tahap-b |
-| Commit terakhir | b53547d |
+| Branch aktif | main |
+| Commit terakhir | 699bcc2 (kode); migrasi terpasang s.d. 20261208099000 |
 | Status keseluruhan | STAGING / UJI COBA TERBATAS |
 
 ---
@@ -468,7 +468,7 @@ memiliki akses penuh. Semua tabel baru wajib RLS + audit.
 Sebuah item hanya boleh ditandai DONE jika semua terpenuhi:
 
 1. Kode - TypeScript strict lulus (npm run build).
-2. Uji otomatis - node scripts/test-e2e.mjs tetap **120 PASS / 0 FAIL** atau lebih.
+2. Uji otomatis - node scripts/test-e2e.mjs tetap **200 PASS / 0 FAIL** atau lebih (baseline terakhir).
 3. Uji baru - item yang baru dikerjakan punya minimal 1 uji baru di scripts/test-e2e.mjs (atau skrip terpisah) yang gagal sebelum perbaikan dan lulus sesudahnya.
 4. RLS diperiksa - jika menyentuh tabel baru, policy RLS + uji isolasi antar sekolah ditambahkan.
 5. Dokumentasi diperbarui - PROJECT_STATUS.md, FEATURE_MATRIX.md, DATABASE_STATUS.md, CHANGELOG.md, dan MasterPlan ini (bagian 3, 4, 6).
@@ -558,6 +558,35 @@ Tanpa persetujuan tertulis sekolah, AI Agent tidak boleh:
 - Menambahkan data pribadi sensitif (NIK, KK, alamat detail, kontak, KIP/KPS) ke skema.
 - Mengubah strategi auth (menambah Google OAuth, dsb.).
 - Mendeploy ke URL baru tanpa persetujuan.
+
+---
+
+## 9A. MASALAH DAN RISIKO TERBUKA (dipindah dari docs/arsip/MASTERPLAN.md)
+
+| # | Masalah | Tindakan |
+|---|---|---|
+| 1 | E2E lokal harus tetap hijau setelah setiap migrasi | Jalankan `npm run db:reset` lalu `node scripts/test-e2e.mjs`; catat jumlah PASS/FAIL |
+| 2 | Merge ke `main` memicu deploy GitHub Pages | Merge hanya bila build lulus dan fitur teruji |
+| 3 | Auto-commit editor menghasilkan pesan tidak deskriptif | Agen menulis pesan commit yang jelas |
+| 4 | Hapus rombel (`delete`) dapat berdampak ke anggota lewat cascade | Verifikasi perilaku FK; cegah hapus bila ada anggota/penugasan |
+| 5 | NISN dan anggota rombel di sumber belum lengkap | Minta ekspor ulang dan file Anggota Rombel |
+| 6 | Jendela rollback 7 hari kalender belum disetujui sekolah | Minta keputusan resmi |
+| 7 | Identitas login yang hanya beda spasi bisa bentrok di migrasi produksi | Cek duplikat sebelum `db push` produksi |
+| 8 | Bundle lebih dari 900 kB (xlsx) | Code-splitting (prioritas rendah) |
+| 9 | Akun uji `@staging.sekolah.local` harus dinonaktifkan sebelum produksi | Checklist produksi |
+| 10 | File `files/*.csv` dan JSON analisis berisi data siswa dan belum ter-track | Putuskan: tetap lokal (gitignore) atau hapus; jangan commit data pribadi |
+| 11 | 39 baris impor LJO yang dipadding token E bisa menggeser jawaban bila kosong di tengah | Tinjau baris tersebut; 2 baris yang dilewati dapat diimpor ulang dengan opsi Timpa |
+
+## 9B. CHECKLIST MENUJU PRODUKSI (dipindah dari docs/arsip/MASTERPLAN.md)
+
+- [ ] Putuskan target Supabase (proyek sama atau baru; baru: ikuti `CLONE_GUIDE.md`)
+- [ ] E2E lokal lulus; login 4 peran lulus di browser
+- [ ] Nonaktifkan akun uji, hapus `.test-accounts.local`
+- [ ] Jangan jalankan `seed.sql` di produksi
+- [ ] Buat akun nyata dengan identitas tanpa spasi, password acak, wajib ganti password
+- [ ] Ganti label STAGING di workflow dan UI
+- [ ] Cadangan database dan prosedur restore teruji
+- [ ] Persetujuan sekolah: kebijakan rollback dan data pribadi
 
 ---
 

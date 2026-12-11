@@ -18,5 +18,9 @@ test-accounts*.json
 docs/hasil_dapodik.md
 docs/riset/
 
+# Data siswa hasil impor/analisis di files/ â€” jangan pernah commit
+files/*.csv
+files/*.json
+
 # Pengaturan internal OpenCode
 .qwen/

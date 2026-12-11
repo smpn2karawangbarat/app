@@ -271,6 +271,14 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
   menulis ke `assessment_answers` yang sama dengan LJO aplikasi sehingga draft,
   jawaban, nilai, KKM/remedial otomatis sinkron; proyek `D:\GitHub\ljo` tetap
   berjalan terpisah; dokumen `docs/SLJO.md`.
+- **PIN tanggal lahir (2026-12-11)**: membuka/melanjutkan LJO (aplikasi dan sLJO)
+  wajib PIN `DDMMYYYY`; input password dengan tombol ikon mata; maksimal 5
+  percobaan lalu terkunci 5 menit; verifikasi di server, tanggal lahir tidak
+  dikirim ke sLJO.
+- **Susulan semua mapel (2026-12-11)**: centang **Aktifkan Susulan Semua Mapel**
+  di tab Hasil Penilaian; hanya aktif setelah jadwal mapel terakhir berakhir;
+  membuka mapel yang belum dikirim; mematikan centang hanya menghapus akses
+  otomatis (`assessment_makeups` bertanda `[AUTO]`).
 - **Impor Hasil LJO Alternatif**: tombol **Impor LJO** di Hasil Penilaian;
   sumber link Google Sheets publik/CSV/XLSX; pratinjau validasi, duplikat,
   konfirmasi, timpa opsional, penskoran otomatis dari kunci; dokumen

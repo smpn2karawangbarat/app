@@ -1084,6 +1084,7 @@ export default function AssessmentPage() {
             allowedClassIds={!isStaffViewer ? allowedClassIds : undefined}
             defaultClassroomId={defaultResultsClassId}
             canImport={canManageCurrent}
+            canManage={canManageCurrent}
           />
         ) : tab === 'rekap' ? (
           <RecapTab

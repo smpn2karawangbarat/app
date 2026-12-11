@@ -5,7 +5,10 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Eye,
+  EyeOff,
   IdCard,
+  KeyRound,
   Send,
   Save,
   UserRound,
@@ -132,6 +135,11 @@ function formatDate(value: string | null) {
 function pageLetter(index: number) {
   return String.fromCharCode(65 + index)
 }
+function pinMessage(payload: { message?: string; locked_until?: string | null }) {
+  const msg = payload.message || 'PIN tidak valid.'
+  if (!payload.locked_until || /coba lagi/i.test(msg)) return msg
+  return `${msg} Coba lagi setelah ${formatDateTime(payload.locked_until)}.`
+}
 function statusBadge(subject: LjoSubject) {
   if (subject.status === 'submitted') return <Badge tone="green">Selesai</Badge>
   if (subject.status === 'open') return <Badge tone="blue">Bisa dikerjakan</Badge>
@@ -175,6 +183,12 @@ export default function LjoPage() {
   const [page, setPage] = useState(0)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [pinOpen, setPinOpen] = useState(false)
+  const [pinSubjectId, setPinSubjectId] = useState<string | null>(null)
+  const [pinValue, setPinValue] = useState('')
+  const [pinShow, setPinShow] = useState(false)
+  const [pinError, setPinError] = useState<string | null>(null)
+  const [pinBusy, setPinBusy] = useState(false)
 
   const answersRef = useRef(answers)
   const essayRef = useRef(essay)
@@ -215,26 +229,84 @@ export default function LjoPage() {
     void loadOverview()
   }, [])
 
-  async function openPaper(subjectId: string) {
+  async function openPaper(subjectId: string, pin?: string) {
     setSelectedSubjectId(subjectId)
     setPaperLoading(true)
     setError(null)
     setNotice(null)
     const { data, error: err } = await supabase.rpc('ljo_get_paper', {
       p_subject_id: subjectId,
+      ...(pin ? { p_pin: pin } : {}),
     })
     setPaperLoading(false)
     if (err) {
+      setPinBusy(false)
       setError(err.message)
       setSelectedSubjectId(null)
       return
     }
-    const parsed = data as unknown as LjoPaper
+    const parsed = data as unknown as LjoPaper & {
+      error?: string
+      message?: string
+      attempts_left?: number
+      locked_until?: string | null
+    }
+    if (parsed?.error) {
+      setPinBusy(false)
+      if (parsed.error.startsWith('pin_')) {
+        setPinSubjectId(subjectId)
+        setPinError(pinMessage(parsed))
+        setPinOpen(true)
+      } else {
+        setError(parsed.message || parsed.error)
+      }
+      setSelectedSubjectId(null)
+      return
+    }
+    setPinBusy(false)
+    setPinOpen(false)
+    setPinSubjectId(null)
+    setPinValue('')
+    setPinError(null)
+    setPinShow(false)
     setPaper(parsed)
     setAnswers((parsed.answers ?? {}) as Record<string, string>)
     setEssay(parsed.essay_answer ?? '')
     setSurvey((parsed.survey_answers ?? {}) as Record<string, unknown>)
     setPage(0)
+  }
+
+  function requestPaper(subject: LjoSubject) {
+    if (subject.status === 'submitted') {
+      void openPaper(subject.subject_id)
+      return
+    }
+    setPinSubjectId(subject.subject_id)
+    setPinValue('')
+    setPinError(null)
+    setPinShow(false)
+    setPinOpen(true)
+  }
+
+  async function submitPin() {
+    if (!pinSubjectId) return
+    const pin = pinValue.replace(/\D/g, '')
+    if (pin.length !== 8) {
+      setPinError('PIN harus 8 digit (DDMMYYYY).')
+      return
+    }
+    setPinBusy(true)
+    setPinError(null)
+    await openPaper(pinSubjectId, pin)
+  }
+
+  function closePin() {
+    if (pinBusy) return
+    setPinOpen(false)
+    setPinSubjectId(null)
+    setPinValue('')
+    setPinError(null)
+    setPinShow(false)
   }
 
   async function saveDraft(silent = false) {
@@ -292,6 +364,65 @@ export default function LjoPage() {
   const choices = paper
     ? Array.from({ length: paper.options_count }, (_, i) => String.fromCharCode(65 + i))
     : []
+
+  const pinModal = pinOpen ? (
+    <Modal
+      title="Masukkan PIN"
+      description="PIN adalah tanggal lahir dengan format DDMMYYYY."
+      onClose={closePin}
+      size="sm"
+      footer={
+        <div className="flex justify-end gap-2">
+          <button className="btn-secondary" onClick={closePin} disabled={pinBusy}>
+            Batal
+          </button>
+          <button
+            className="btn-primary"
+            onClick={() => void submitPin()}
+            disabled={pinBusy || pinValue.length !== 8}
+          >
+            {pinBusy ? <Spinner /> : <KeyRound className="h-4 w-4" />} Buka
+          </button>
+        </div>
+      }
+    >
+      <div className="space-y-3">
+        <div>
+          <label className="label" htmlFor="ljo-pin">PIN (DDMMYYYY)</label>
+          <div className="relative">
+            <input
+              id="ljo-pin"
+              className="input pr-11 tracking-widest"
+              type={pinShow ? 'text' : 'password'}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={8}
+              value={pinValue}
+              onChange={(e) => setPinValue(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void submitPin()
+              }}
+              placeholder="DDMMYYYY"
+              autoFocus
+            />
+            <button
+              type="button"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+              onClick={() => setPinShow((v) => !v)}
+              aria-label={pinShow ? 'Sembunyikan PIN' : 'Tampilkan PIN'}
+              title={pinShow ? 'Sembunyikan PIN' : 'Tampilkan PIN'}
+            >
+              {pinShow ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+        {pinError && <p className="text-sm text-red-600">{pinError}</p>}
+        <p className="text-xs text-slate-500">
+          Maksimal 5 percobaan. Jika habis, PIN terkunci selama 5 menit.
+        </p>
+      </div>
+    </Modal>
+  ) : null
 
   if (paper || paperLoading) {
     return (
@@ -611,6 +742,7 @@ export default function LjoPage() {
             )}
           </>
         )}
+        {pinModal}
       </div>
     )
   }
@@ -736,7 +868,7 @@ export default function LjoPage() {
                           )}
                           <button
                             className={s.status === 'open' || s.status === 'submitted' ? 'btn-primary' : 'btn-secondary'}
-                            onClick={() => void openPaper(s.subject_id)}
+                            onClick={() => requestPaper(s)}
                             disabled={s.status === 'upcoming' || s.status === 'closed'}
                           >
                             {s.status === 'submitted'
@@ -757,6 +889,7 @@ export default function LjoPage() {
           )}
         </>
       )}
+      {pinModal}
     </div>
   )
 }

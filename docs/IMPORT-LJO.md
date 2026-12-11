@@ -108,3 +108,13 @@ Migrasi: `supabase/migrations/20261208098000_import_ljo_results.sql`.
 - Impor ulang aman: jawaban yang sudah ada dilewati (kecuali opsi timpa).
 - Proyek `D:\GitHub\ljo` (GAS/Sheets) tetap terpisah; impor ini menjembatani
   datanya ke sistem utama.
+
+## 8. Kaitan dengan PIN & susulan semua mapel (2026-12-11)
+
+- Baris hasil impor disimpan dengan status `submitted`, sehingga tidak
+  memerlukan PIN saat siswa hanya melihat hasil.
+- Peserta yang sudah punya jawaban `submitted` tidak lagi dimasukkan saat
+  admin mengaktifkan **Susulan Semua Mapel**. Untuk membuka ulang, hapus
+  jawaban lebih dahulu melalui aksi **Hapus Jawaban** di tab Hasil.
+- Impor ulang tetap aman: baris yang sudah ada dilewati kecuali opsi
+  **Timpa jawaban** dicentang.

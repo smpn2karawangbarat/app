@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, Download, Search, Trash2, Upload } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, CalendarClock, Download, Search, Trash2, Upload } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { supabase } from '../lib/supabase'
 import { fetchAllRows } from '../lib/fetch-all'
@@ -62,6 +62,14 @@ function formatDateTime(value: string | null) {
   })
 }
 
+interface MakeupAllStatus {
+  allowed: boolean
+  enabled: boolean
+  last_ends_at: string | null
+  open_count: number
+  can_manage: boolean
+}
+
 export default function ResultsTab({
   eventId,
   eventTitle,
@@ -69,6 +77,7 @@ export default function ResultsTab({
   allowedClassIds,
   defaultClassroomId,
   canImport,
+  canManage,
 }: {
   eventId: string
   eventTitle: string
@@ -76,6 +85,7 @@ export default function ResultsTab({
   allowedClassIds?: string[]
   defaultClassroomId?: string
   canImport?: boolean
+  canManage?: boolean
 }) {
   const [subjects, setSubjects] = useState<SubjectRow[]>([])
   const [subjectId, setSubjectId] = useState('')
@@ -99,6 +109,11 @@ export default function ResultsTab({
   const [downloadMode, setDownloadMode] = useState<'raw' | 'standard'>('raw')
   const [downloadParams, setDownloadParams] = useState<Record<string, { min: string; max: string }>>({})
   const [importOpen, setImportOpen] = useState(false)
+  const [makeupAll, setMakeupAll] = useState<MakeupAllStatus | null>(null)
+  const [makeupBusy, setMakeupBusy] = useState(false)
+  const [makeupConfirm, setMakeupConfirm] = useState(false)
+  const [makeupNotice, setMakeupNotice] = useState<string | null>(null)
+  const [makeupError, setMakeupError] = useState<string | null>(null)
 
   useEffect(() => {
     setSubjectId('')
@@ -161,6 +176,50 @@ export default function ResultsTab({
       return
     }
     setResetTarget(null)
+    setReloadTick((v) => v + 1)
+  }
+
+  useEffect(() => {
+    if (!eventId || !canManage) {
+      setMakeupAll(null)
+      return
+    }
+    void (async () => {
+      const { data, error: err } = await supabase.rpc('assessment_makeup_all_status', {
+        p_event_id: eventId,
+      })
+      if (err) {
+        setMakeupError(err.message)
+        setMakeupAll(null)
+        return
+      }
+      setMakeupAll(data as unknown as MakeupAllStatus)
+    })()
+  }, [eventId, canManage, reloadTick])
+
+  async function applyMakeupToggle() {
+    if (!makeupAll) return
+    const next = !makeupAll.enabled
+    setMakeupBusy(true)
+    setMakeupError(null)
+    setMakeupNotice(null)
+    const { data, error: err } = await supabase.rpc('assessment_set_makeup_all', {
+      p_event_id: eventId,
+      p_enabled: next,
+    })
+    setMakeupBusy(false)
+    setMakeupConfirm(false)
+    if (err) {
+      setMakeupError(err.message)
+      return
+    }
+    const result = data as unknown as { affected?: number } | null
+    const affected = Number(result?.affected ?? 0)
+    setMakeupNotice(
+      next
+        ? `Susulan semua mapel diaktifkan untuk ${affected} peserta/mapel yang belum mengirim.`
+        : `Susulan semua mapel dimatikan (${affected} akses otomatis dihapus).`,
+    )
     setReloadTick((v) => v + 1)
   }
 
@@ -463,6 +522,68 @@ export default function ResultsTab({
 
       {error && <Alert tone="error" title="Gagal">{error}</Alert>}
 
+      {canManage && (
+        <div className="card card-pad mb-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <label
+              className={`flex items-start gap-3 ${
+                makeupAll && (makeupAll.allowed || makeupAll.enabled) ? 'cursor-pointer' : 'cursor-not-allowed'
+              }`}
+            >
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                checked={Boolean(makeupAll?.enabled)}
+                disabled={
+                  makeupBusy ||
+                  !makeupAll ||
+                  (!makeupAll.allowed && !makeupAll.enabled)
+                }
+                onChange={() => setMakeupConfirm(true)}
+              />
+              <span>
+                <span className="block text-sm font-semibold text-slate-800">
+                  Aktifkan Susulan Semua Mapel (bagi yang belum)
+                </span>
+                <span className="block text-xs text-slate-500">
+                  Membuka kembali semua mapel untuk peserta yang belum mengirim jawaban,
+                  meski jadwal sudah berakhir. Hanya dapat diaktifkan setelah jadwal mapel terakhir lewat.
+                </span>
+                {makeupAll?.last_ends_at && (
+                  <span className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    Jadwal terakhir: {formatDateTime(makeupAll.last_ends_at)}
+                  </span>
+                )}
+                {makeupAll && !makeupAll.allowed && !makeupAll.enabled && (
+                  <span className="mt-1 block text-xs font-medium text-amber-700">
+                    Belum bisa diaktifkan. Tunggu sampai jadwal mapel terakhir berakhir.
+                  </span>
+                )}
+                {makeupAll?.enabled && (
+                  <span className="mt-1 block text-xs font-medium text-emerald-700">
+                    Aktif · {makeupAll.open_count} akses susulan otomatis masih terbuka.
+                  </span>
+                )}
+              </span>
+            </label>
+            <Badge tone={makeupAll?.enabled ? 'green' : 'slate'}>
+              {makeupAll?.enabled ? 'Susulan aktif' : 'Susulan nonaktif'}
+            </Badge>
+          </div>
+          {makeupError && (
+            <div className="mt-3">
+              <Alert tone="error">{makeupError}</Alert>
+            </div>
+          )}
+          {makeupNotice && (
+            <div className="mt-3">
+              <Alert tone="success">{makeupNotice}</Alert>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="mb-4 grid gap-3 sm:grid-cols-4">
         <div className="card card-pad">
           <div className="text-xs font-semibold uppercase text-slate-500">Siswa</div>
@@ -736,6 +857,51 @@ export default function ResultsTab({
             setReloadTick((t) => t + 1)
           }}
         />
+      )}
+
+      {makeupConfirm && makeupAll && (
+        <Modal
+          title={makeupAll.enabled ? 'Matikan Susulan Semua Mapel' : 'Aktifkan Susulan Semua Mapel'}
+          description={
+            makeupAll.enabled
+              ? 'Akses susulan otomatis untuk semua mapel akan dihapus. Susulan manual tetap dipertahankan.'
+              : 'Semua peserta yang belum mengirim jawaban akan mendapat akses susulan untuk mapelnya.'
+          }
+          onClose={() => (makeupBusy ? undefined : setMakeupConfirm(false))}
+          size="md"
+        >
+          <div className="space-y-3">
+            {makeupError && <Alert tone="error">{makeupError}</Alert>}
+            {!makeupAll.enabled && (
+              <Alert tone="warning" title="Perhatian">
+                Pastikan jadwal mapel terakhir sudah berakhir. Akses susulan otomatis akan
+                terbuka hingga 365 hari dan dapat dimatikan kembali kapan saja.
+              </Alert>
+            )}
+            <div className="text-sm text-slate-600">
+              {makeupAll.last_ends_at && (
+                <>Jadwal terakhir: <strong>{formatDateTime(makeupAll.last_ends_at)}</strong></>
+              )}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                className="btn-secondary"
+                onClick={() => setMakeupConfirm(false)}
+                disabled={makeupBusy}
+              >
+                Batal
+              </button>
+              <button
+                className={makeupAll.enabled ? 'btn-primary !bg-red-600 hover:!bg-red-700' : 'btn-primary'}
+                onClick={() => void applyMakeupToggle()}
+                disabled={makeupBusy}
+              >
+                {makeupBusy ? <Spinner /> : <CalendarClock className="h-4 w-4" />}
+                {makeupAll.enabled ? ' Matikan' : ' Aktifkan'}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
 
     </div>

@@ -148,9 +148,9 @@ Catatan: "✅ terbatas" berarti RLS membatasi baris (guru hanya kelas diampu; wa
 | Ruang | `src/pages/RoomsPage.tsx` | `rooms`, `classrooms.room_id` | RLS admin tulis |
 | Monitoring | `src/pages/MonitoringPage.tsx`, `src/components/Layout.tsx` | `user_presence`, `user_login_events` | `touch_presence`, `log_auth_event`, `monitoring_presence` |
 | Kegiatan Penilaian | `src/pages/AssessmentPage.tsx` | `assessment_events`, `assessment_subjects`, `assessment_answer_keys`, `assessment_participants`, `rooms` | `assessment_event_save/delete/overview`, `assessment_subject_save/delete/list`, `assessment_generate_participants`, `assessment_apply_room_seats`, `assessment_import_participant_numbers`, `assessment_participant_cards` |
-| LJO siswa | `src/pages/LjoPage.tsx` | `assessment_participants`, `assessment_subjects`, `assessment_answers`, `assessment_answer_keys`, `assessment_makeups` | `ljo_student_overview`, `ljo_get_paper`, `ljo_save_answers`, `ljo_submit`, `ljo_results` |
-| Susulan LJO | `src/pages/AssessmentPage.tsx` | `assessment_makeups` | `ljo_open_makeup` |
-| Hasil Penilaian | `src/components/ResultsTab.tsx` | `assessment_answers`, `assessment_participants`, `assessment_subjects`, `teaching_assignments` | `assessment_results_rows`, `ljo_reset_answer` |
+| LJO siswa | `src/pages/LjoPage.tsx` | `assessment_participants`, `assessment_subjects`, `assessment_answers`, `assessment_answer_keys`, `assessment_makeups`, `assessment_pin_attempts` | `ljo_student_overview`, `ljo_get_paper` (PIN tanggal lahir), `ljo_save_answers`, `ljo_submit`, `ljo_results`, `assessment_verify_pin` |
+| Susulan LJO | `src/pages/AssessmentPage.tsx`, `src/components/ResultsTab.tsx` | `assessment_makeups` | `ljo_open_makeup`, `assessment_makeup_all_status`, `assessment_set_makeup_all` |
+| Hasil Penilaian | `src/components/ResultsTab.tsx` | `assessment_answers`, `assessment_participants`, `assessment_subjects`, `teaching_assignments` | `assessment_results_rows`, `ljo_reset_answer`, `assessment_makeup_all_status`, `assessment_set_makeup_all` |
 | Analisis Soal | `src/components/AnalysisTab.tsx` | `assessment_analysis_runs`, `assessment_item_stats` | `assessment_item_analysis` |
 | PH/PTS guru | `src/pages/AssessmentPage.tsx` | `assessment_events`, `assessment_subjects`, `assessment_participants` | `assessment_event_save`, `assessment_subject_save`, `assessment_generate_participants`, `can_manage_assessment_event` |
 | Pembelajaran | `src/pages/PembelajaranPage.tsx` | `teaching_assignments`, `classrooms`, `subjects`, `teachers` | helper RLS |

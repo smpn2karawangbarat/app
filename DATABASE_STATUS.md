@@ -11,10 +11,10 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **48 file** (`supabase/migrations/20261201090000` … `20261208099000`) |
-| Tabel `public` | **32** |
-| Fungsi `public` | **117** (helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap, skor ulang, wali kelas, impor jadwal, KKM/remedial, hasil publik, daftar siswa RLS, sLJO, impor LJO alternatif) |
-| RLS aktif | **32 / 32 tabel** |
+| Migrasi | **49 file** (`supabase/migrations/20261201090000` … `20261211120000`) |
+| Tabel `public` | **33** |
+| Fungsi `public` | **121** (117 + 4 fungsi PIN/susulan baru; helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap, skor ulang, wali kelas, impor jadwal, KKM/remedial, hasil publik, daftar siswa RLS, sLJO, impor LJO alternatif, PIN, susulan semua mapel) |
+| RLS aktif | **33 / 33 tabel** |
 | Policy RLS | **62** |
 | Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
 | Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
@@ -74,6 +74,7 @@
 | `20261208097000_sljo_public.sql` | RPC publik sLJO berbagi `assessment_answers` dengan aplikasi |
 | `20261208098000_import_ljo_results.sql` | Impor hasil LJO alternatif (CSV/Sheets) + validasi & skor otomatis |
 | `20261208099000_import_ljo_allow_e.sql` | Terima token E sebagai jawaban kosong pada impor |
+| `20261211120000_makeup_all_and_pin.sql` | PIN tanggal lahir LJO/sLJO (5 percobaan, kunci 5 menit) + susulan semua mapel setelah jadwal terakhir (`assessment_pin_attempts`, `assessment_verify_pin`, `sljo_check_pin`, `assessment_makeup_all_status`, `assessment_set_makeup_all`) |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -313,6 +314,8 @@ Semua policy memakai `current_school_id()` sehingga isolasi antar sekolah berlak
 | `ljo_student_overview()`, `ljo_get_paper()`, `ljo_results()` | definer | daftar mapel siswa, kertas jawaban tanpa kunci, hasil pribadi |
 | `ljo_save_answers()`, `ljo_submit()` | definer | draf & submit sekali + skor otomatis di server |
 | `ljo_open_makeup()` | definer | susulan Admin/Walas/Guru |
+| `assessment_verify_pin()`, `sljo_check_pin()` | definer | verifikasi PIN tanggal lahir (maks 5 percobaan, kunci 5 menit) |
+| `assessment_makeup_all_status()`, `assessment_set_makeup_all()` | definer | status & aktif/matikan susulan semua mapel setelah jadwal terakhir |
 | `can_view_assessment_student()`, `can_view_assessment_answer()` | definer | batas kartu/peserta & jawaban per kelas/mapel |
 | `can_manage_assessment_event()`, `assessment_results_rows()` | definer | guru PH/PTS kelasnya + hasil terfilter per peran |
 
@@ -377,11 +380,11 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 |---|---|
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
-| Skema `public` | ✅ Ada — 29 tabel terverifikasi |
-| Migrasi diterapkan | **48 dari 48** via `supabase db push` |
+| Skema `public` | ✅ Ada — 29 tabel terverifikasi (sebelum migrasi 0049) |
+| Migrasi diterapkan | **48 dari 48** via `supabase db push` (0049 disiapkan, menunggu persetujuan) |
 | Tabel online | 32 |
 | Policy RLS online | 62 |
-| Fungsi `public` online | 107 |
+| Fungsi `public` online | 107 (sebelum migrasi 0049) |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
 **Kesimpulan:** database online memiliki skema lengkap (32 tabel, 62 policy RLS, 117 fungsi
@@ -393,11 +396,16 @@ ulang diterapkan tanpa menghapus data akademik.
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online setelah migrasi 0049:
+-- Hasil query langsung ke proyek online sebelum migrasi 0049:
 -- 32 tabel public
 -- 62 policy RLS
 -- 117 fungsi public
 ```
+
+**Migrasi 0049** (`20261211120000_makeup_all_and_pin.sql`) menambah
+`assessment_pin_attempts` serta 4 fungsi PIN/susulan. Migrasi ini **belum**
+diterapkan ke database online karena `supabase db push` memerlukan persetujuan
+eksplisit sesuai aturan proyek.
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
 Kredensial tersimpan di `.test-accounts.local` (gitignored). Login diuji via Supabase Auth

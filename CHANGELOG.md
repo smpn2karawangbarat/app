@@ -4,6 +4,36 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.24.0] - 2026-12-11 - PIN Tanggal Lahir & Susulan Semua Mapel
+
+### Ditambahkan
+- **PIN tanggal lahir** untuk membuka atau melanjutkan LJO, baik di aplikasi
+  utama maupun **sLJO**: PIN = `DDMMYYYY` (contoh `31122012`).
+- Kolom PIN bertipe password dengan tombol **ikon mata** untuk
+  menampilkan/menyembunyikan PIN.
+- Pembatasan **5 percobaan**; percobaan ke-5 yang salah mengunci PIN selama
+  **5 menit**. Sisa percobaan dan waktu kunci ditampilkan.
+- Verifikasi PIN di server (`assessment_verify_pin`, `sljo_check_pin`);
+  tanggal lahir tidak pernah dikirim ke browser sLJO. Hasil yang sudah
+  dikirim tetap bisa dilihat tanpa PIN.
+- **Aktifkan Susulan Semua Mapel** di tab **Hasil Penilaian**:
+  - hanya dapat diaktifkan setelah jadwal mapel terakhir berakhir;
+  - membuka semua mapel bagi peserta yang belum mengirim jawaban;
+  - mematikan centang hanya menghapus akses otomatis `[AUTO]`, susulan manual
+    tetap dipertahankan.
+- Migrasi `20261211120000_makeup_all_and_pin.sql`:
+  `assessment_pin_attempts`, `assessment_verify_pin`, `sljo_check_pin`,
+  `sljo_paper`/`ljo_get_paper` dengan `p_pin`,
+  `assessment_makeup_all_status`, `assessment_set_makeup_all`.
+- Cache bust aset sLJO `?v=20261211`.
+
+### Diuji
+- `npm run typecheck` lulus.
+- `npm run build` lulus (Vite, 1661 modul).
+- Uji database lokal/E2E belum dijalankan pada iterasi ini (Docker lokal tidak
+  aktif); migrasi 0049 belum di-push ke database online dan menunggu
+  persetujuan.
+
 ## [0.23.0] - 2026-12-08 - Impor Hasil LJO Alternatif
 
 ### Ditambahkan

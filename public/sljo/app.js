@@ -19,7 +19,11 @@
     saving: false,
     lastSaved: null,
     filtersReady: false,
+    pin: '',
   }
+
+  var EYE_SVG = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>'
+  var EYE_OFF_SVG = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>'
 
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
@@ -111,6 +115,64 @@
         else if (opts.onCancel) opts.onCancel()
       })
     })
+  }
+
+  function showPinDialog(opts) {
+    var root = $('modalRoot')
+    root.innerHTML =
+      '<div class="modal-back" role="dialog" aria-modal="true" aria-labelledby="pinTitle">' +
+      '<div class="modal"><h3 id="pinTitle">Masukkan PIN</h3>' +
+      '<p>PIN adalah <b>tanggal lahir</b> dengan format <b>DDMMYYYY</b> (contoh: 31122012).</p>' +
+      '<div class="pin-field"><input id="pinInput" type="password" inputmode="numeric" maxlength="8" ' +
+      'autocomplete="off" spellcheck="false" placeholder="DDMMYYYY" aria-label="PIN tanggal lahir">' +
+      '<button type="button" class="pin-eye" id="pinToggle" aria-label="Tampilkan PIN" title="Tampilkan PIN">' +
+      EYE_SVG + '</button></div>' +
+      '<p class="error-text" id="pinMsg" hidden></p>' +
+      '<div class="m-actions"><button type="button" class="btn btn-secondary" data-act="cancel">Batal</button>' +
+      '<button type="button" class="btn btn-primary" data-act="ok" id="pinOk">Buka</button></div>' +
+      '</div></div>'
+    var input = $('pinInput')
+    var msg = $('pinMsg')
+    var ok = $('pinOk')
+    function close() { root.innerHTML = '' }
+    function showError(text) { msg.textContent = text; msg.hidden = false }
+    function attempt() {
+      var pin = input.value.replace(/\D/g, '')
+      if (pin.length !== 8) { showError('PIN harus 8 digit (DDMMYYYY).'); input.focus(); return }
+      ok.disabled = true
+      msg.hidden = true
+      api('sljo_check_pin', {
+        p_event_id: EVENT_ID,
+        p_participant_no: state.nopes || opts.participantNo,
+        p_pin: pin,
+      }).then(function () {
+        close()
+        opts.onSuccess(pin)
+      }).catch(function (err) {
+        var text = err.message || 'PIN tidak valid.'
+        if (err.data && err.data.locked_until && !/coba lagi/i.test(text)) {
+          text += ' Coba lagi setelah ' + fmtDateTime(err.data.locked_until) + ' WIB.'
+        }
+        showError(text)
+        input.select()
+      }).then(function () { ok.disabled = false })
+    }
+    $('pinToggle').addEventListener('click', function () {
+      var show = input.type === 'password'
+      input.type = show ? 'text' : 'password'
+      this.innerHTML = show ? EYE_OFF_SVG : EYE_SVG
+      this.setAttribute('aria-label', show ? 'Sembunyikan PIN' : 'Tampilkan PIN')
+      this.setAttribute('title', show ? 'Sembunyikan PIN' : 'Tampilkan PIN')
+      input.focus()
+    })
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') attempt() })
+    root.querySelector('[data-act="cancel"]').addEventListener('click', function () {
+      close()
+      if (opts.onCancel) opts.onCancel()
+    })
+    ok.addEventListener('click', attempt)
+    if (opts.message) showError(opts.message)
+    setTimeout(function () { input.focus() }, 30)
   }
 
   function fatal(message) {
@@ -310,6 +372,7 @@
   function openDetail(nopes) {
     setView('detail')
     state.nopes = nopes
+    state.pin = ''
     $('detailCard').innerHTML = '<div class="loading">Memuat data peserta&hellip;</div>'
     $('scheduleCard').hidden = true
     $('scheduleCard').innerHTML = ''
@@ -375,7 +438,14 @@
         if (subject.answer_status === 'submitted') {
           showResult(subject)
         } else {
-          location.hash = '#/ujian/' + encodeURIComponent(s.participant_no) + '/' + encodeURIComponent(id)
+          state.nopes = s.participant_no
+          showPinDialog({
+            participantNo: s.participant_no,
+            onSuccess: function (pin) {
+              state.pin = pin
+              location.hash = '#/ujian/' + encodeURIComponent(s.participant_no) + '/' + encodeURIComponent(id)
+            },
+          })
         }
       })
     })
@@ -443,6 +513,7 @@
       p_event_id: EVENT_ID,
       p_participant_no: nopes,
       p_subject_id: subjectId,
+      p_pin: state.pin || null,
     }).then(function (res) {
       if (res.submitted) {
         showModal({
@@ -468,6 +539,24 @@
       state.lastSaved = null
       renderExam()
     }).catch(function (err) {
+      if ((err.code || '').indexOf('pin_') === 0) {
+        state.pin = ''
+        $('examBox').innerHTML = ''
+        var pinMessage = err.message || 'Masukkan PIN tanggal lahir.'
+        if (err.data && err.data.locked_until && !/coba lagi/i.test(pinMessage)) {
+          pinMessage += ' Coba lagi setelah ' + fmtDateTime(err.data.locked_until) + ' WIB.'
+        }
+        showPinDialog({
+          participantNo: nopes,
+          message: pinMessage,
+          onSuccess: function (pin) {
+            state.pin = pin
+            openExam(nopes, subjectId)
+          },
+          onCancel: function () { location.hash = '#/siswa/' + encodeURIComponent(nopes) },
+        })
+        return
+      }
       var data = err.data || {}
       var body = '<p>' + esc(err.message) + '</p>'
       if (data.starts_at && data.ends_at) {

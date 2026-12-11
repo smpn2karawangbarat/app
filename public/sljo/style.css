@@ -93,7 +93,7 @@ h2 { margin: 0 0 10px; font-size: 17px; line-height: 1.25; color: var(--slate-90
 h3 { margin: 0 0 8px; font-size: 15px; color: var(--slate-900); }
 p { margin: 0 0 8px; }
 label { display: block; font-size: 12px; font-weight: 700; color: var(--slate-600); margin: 0 0 5px; }
-select, input[type="search"], input[type="text"] {
+select, input[type="search"], input[type="text"], input[type="password"] {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -281,6 +281,24 @@ table.jadwal .mp { font-weight: 700; color: var(--slate-800); }
 .modal p { font-size: 13.5px; color: var(--slate-600); }
 .modal .m-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 .modal .m-actions .btn { min-width: 92px; }
+.pin-field { position: relative; margin: 6px 0 8px; }
+.pin-field input { padding-right: 48px; letter-spacing: 2px; font-weight: 700; }
+.pin-eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--slate-500);
+  cursor: pointer;
+}
+.pin-eye:hover { background: var(--slate-100); color: var(--slate-700); }
 .score-box { text-align: center; padding: 8px 0 4px; }
 .score-box .value { font-size: 42px; line-height: 1; font-weight: 900; color: var(--brand-700); }
 .score-box .label { color: var(--slate-500); font-size: 12px; margin-top: 4px; }

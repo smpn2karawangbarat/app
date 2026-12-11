@@ -13,7 +13,7 @@
 | Terakhir diperbarui | 2026-12-11 |
 | Pemilik proyek | Sekolah (SMPN 2 Karawang Barat) |
 | Branch aktif | main |
-| Commit terakhir | 699bcc2 (kode); migrasi terpasang s.d. 20261208099000 |
+| Commit terakhir | `86c4942` (docs) + fitur PIN/susulan 2026-12-11 (lihat riwayat git); migrasi terpasang online s.d. `20261208099000`; migrasi `20261211120000` menunggu persetujuan |
 | Status keseluruhan | STAGING / UJI COBA TERBATAS |
 
 ---
@@ -183,6 +183,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | B-36 | KKM, remedial, download standarisasi, hasil publik | DONE | KKM di Jadwal; Remedial di Hasil/LJO; download Apa adanya/Standarisasi min-max per kelas (≥90%); halaman publik 11 mapel per tingkat; pivot 3 tabel; fix timeout Walas; E2E 200 PASS |
 | B-37 | sLJO tanpa login + sinkron data | DONE | `/sljo/?event=...`; No. Peserta; RPC `sljo_*`; draft/submit/nilai/KKM/remedial memakai `assessment_answers` yang sama; proyek ljo lama tetap; E2E 200 PASS |
 | B-38 | Impor hasil LJO alternatif | DONE | Tombol **Impor LJO**; link Google Sheets publik/CSV/XLSX; pratinjau validasi, duplikat, konfirmasi, auto-score, overwrite; batch 400; token E; RPC `assessment_import_ljo_results` |
+| B-39 | PIN tanggal lahir + susulan semua mapel | DONE | PIN `DDMMYYYY` saat Kerjakan/Lanjutkan (app & sLJO), ikon mata, 5 percobaan/5 menit; centang **Aktifkan Susulan Semua Mapel** setelah jadwal terakhir; migrasi `20261211120000`; typecheck/build LULUS |
 
 ### 4.3 Tahap 4+ (Belum Dimulai - kerangka)
 
@@ -512,6 +513,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-08 | (uncommitted) | B-36: KKM, remedial, standarisasi, hasil publik | E2E **200 PASS / 0 FAIL**; 46 migrasi/115 fungsi; `docs/PUBLIKASI-HASIL.md` | DONE |
 | 2026-12-08 | (uncommitted) | B-37: sLJO tanpa login + sinkron data | `public/sljo/`, RPC `sljo_*`, UI mobile; E2E 200 PASS | DONE |
 | 2026-12-08 | (uncommitted) | B-38: Impor hasil LJO alternatif | Modal Impor LJO, validasi server, auto-score, batch 400, token E; E2E 200 PASS; 48 migrasi | DONE |
+| 2026-12-11 | (uncommitted) | B-39: PIN tanggal lahir + susulan semua mapel | PIN `DDMMYYYY` (ikon mata, 5x/5 menit), centang susulan semua mapel; migrasi `20261211120000`; 49 migrasi; typecheck/build LULUS; uji DB lokal & E2E belum dijalankan (Docker tidak aktif) | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

@@ -82,3 +82,28 @@ Migrasi: `supabase/migrations/20261208097000_sljo_public.sql`.
 sLJO adalah file statis di `public/sljo/` dan ikut ter-build ke
 `dist/sljo/` pada deploy GitHub Pages. Tidak ada server tambahan dan tidak
 memakai kuota Apps Script.
+
+## 8. PIN tanggal lahir & susulan semua mapel (2026-12-11)
+
+- Saat menekan **Kerjakan/Lanjutkan** (termasuk membuka link `#/ujian/...`
+  langsung), siswa wajib memasukkan **PIN = tanggal lahir `DDMMYYYY`**
+  (contoh: `31122012`).
+- Kolom PIN bertipe password dan memiliki tombol ikon mata untuk
+  menampilkan/menyembunyikan PIN agar tidak salah ketik.
+- Maksimal **5 percobaan**. Percobaan ke-5 yang salah mengunci PIN selama
+  **5 menit**; sisa percobaan dan waktu kunci ditampilkan ke siswa.
+- PIN diverifikasi di server (`assessment_verify_pin` melalui
+  `sljo_check_pin` dan `sljo_paper`). Tanggal lahir **tidak pernah** dikirim
+  ke browser sLJO.
+- Hasil yang sudah dikirim tetap dapat dilihat tanpa PIN.
+- **Susulan semua mapel**: Admin/Walas/Guru pengelola dapat mencentang
+  **Aktifkan Susulan Semua Mapel** di tab **Hasil Penilaian**. Centang hanya
+  bisa diaktifkan setelah jadwal mapel terakhir berakhir dan hanya membuka
+  mapel yang belum dikirim peserta. Mematikan centang hanya menghapus akses
+  otomatis; susulan manual tetap dipertahankan.
+- RPC baru: `sljo_check_pin(event_id, no_peserta, pin)`,
+  `assessment_makeup_all_status(event_id)`,
+  `assessment_set_makeup_all(event_id, enabled)`.
+- `sljo_paper` kini menerima parameter keempat `p_pin`; `ljo_get_paper`
+  menerima `p_pin`.
+- Migrasi: `supabase/migrations/20261211120000_makeup_all_and_pin.sql`.

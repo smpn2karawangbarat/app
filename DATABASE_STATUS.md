@@ -406,7 +406,9 @@ dan susulan semua mapel.
 **Migrasi 0049** (`20261211120000_makeup_all_and_pin.sql`) diterapkan ke
 database online pada **2026-12-11** dan menambah `assessment_pin_attempts`
 (RLS aktif) serta 4 fungsi PIN/susulan. Verifikasi langsung: 33 tabel,
-62 policy, 121 fungsi.
+62 policy, 121 fungsi. Uji RPC PIN (termasuk kunci 5 menit) dan
+`assessment_set_makeup_all` (996 akses dibuat lalu dihapus) dilakukan dalam
+transaksi yang di-rollback, sehingga data produksi tidak berubah.
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
 Kredensial tersimpan di `.test-accounts.local` (gitignored). Login diuji via Supabase Auth

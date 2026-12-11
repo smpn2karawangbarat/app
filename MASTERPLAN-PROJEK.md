@@ -513,7 +513,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-08 | (uncommitted) | B-36: KKM, remedial, standarisasi, hasil publik | E2E **200 PASS / 0 FAIL**; 46 migrasi/115 fungsi; `docs/PUBLIKASI-HASIL.md` | DONE |
 | 2026-12-08 | (uncommitted) | B-37: sLJO tanpa login + sinkron data | `public/sljo/`, RPC `sljo_*`, UI mobile; E2E 200 PASS | DONE |
 | 2026-12-08 | (uncommitted) | B-38: Impor hasil LJO alternatif | Modal Impor LJO, validasi server, auto-score, batch 400, token E; E2E 200 PASS; 48 migrasi | DONE |
-| 2026-12-11 | cfd1b45 | B-39: PIN tanggal lahir + susulan semua mapel | PIN `DDMMYYYY` (ikon mata, 5x/5 menit), centang susulan semua mapel; migrasi `20261211120000` diterapkan online; 33 tabel/121 fungsi/62 policy; typecheck/build LULUS; E2E belum dijalankan | DONE |
+| 2026-12-11 | cfd1b45 | B-39: PIN tanggal lahir + susulan semua mapel | PIN `DDMMYYYY` (ikon mata, 5x/5 menit), centang susulan semua mapel; migrasi `20261211120000` diterapkan online; 33 tabel/121 fungsi/62 policy; uji RPC PIN & makeup-all dalam transaksi rollback LULUS (996 akses dibuat lalu dihapus); typecheck/build LULUS; E2E penuh belum | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

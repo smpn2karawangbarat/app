@@ -34,8 +34,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
   **33 tabel**, **62 policy RLS**, **121 fungsi public**,
   `assessment_pin_attempts` RLS aktif, `sljo_paper`/`ljo_get_paper` hanya
   tersedia dengan parameter `p_pin`.
-- Reset database lokal dan E2E belum dijalankan pada iterasi ini (Docker lokal
-  tidak aktif); perilaku PIN/susulan perlu diuji di staging.
+- Uji RPC PIN di database online dalam transaksi yang di-rollback:
+  `pin_required`, salah 1–5 (`pin_invalid`, sisa 4→0), percobaan ke-5
+  `pin_locked`, PIN benar tetap ditolak saat terkunci, setelah kunci lewat
+  hitungan dimulai ulang, dan PIN benar menghapus baris percobaan.
+- Uji `assessment_set_makeup_all` dalam transaksi rollback: aktivasi membuat
+  **996** akses `[AUTO]`, penonaktifan menghapus semuanya (`0`), lalu rollback;
+  data produksi tidak berubah.
+- Reset database lokal dan E2E penuh belum dijalankan pada iterasi ini
+  (Docker lokal tidak aktif); perilaku UI perlu diuji manual di staging.
 
 ## [0.23.0] - 2026-12-08 - Impor Hasil LJO Alternatif
 

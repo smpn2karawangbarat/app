@@ -278,7 +278,9 @@ Verifikasi akhir **2026-12-01**: `supabase db reset` → `node scripts/test-e2e.
 - **Susulan semua mapel (2026-12-11)**: centang **Aktifkan Susulan Semua Mapel**
   di tab Hasil Penilaian; hanya aktif setelah jadwal mapel terakhir berakhir;
   membuka mapel yang belum dikirim; mematikan centang hanya menghapus akses
-  otomatis (`assessment_makeups` bertanda `[AUTO]`).
+  otomatis (`assessment_makeups` bertanda `[AUTO]`). Migrasi
+  `20261211120000` diterapkan online 2026-12-11 (33 tabel, 62 policy,
+  121 fungsi).
 - **Impor Hasil LJO Alternatif**: tombol **Impor LJO** di Hasil Penilaian;
   sumber link Google Sheets publik/CSV/XLSX; pratinjau validasi, duplikat,
   konfirmasi, timpa opsional, penskoran otomatis dari kunci; dokumen

@@ -1,7 +1,7 @@
 # DATABASE STATUS — Tahap 1
 
 **Proyek:** SIM Sekolah (WebApp Digitalisasi Sekolah)
-**Tanggal verifikasi:** 2026-12-02
+**Tanggal verifikasi:** 2026-12-11
 **Database:** PostgreSQL 17 (Supabase lokal)
 **Status:** **SIAP UNTUK PENGUJIAN IMPORT DATA SEKOLAH** — skema inti, RLS, audit, mesin import, serta Fase A (Ruang, Foto Profil, Monitoring) sudah dibuat dan diuji end-to-end.
 
@@ -380,32 +380,33 @@ Detail log tersimpan pada keluaran terminal sesi pengujian; skrip dapat dijalank
 |---|---|
 | Proyek Supabase tujuan | `ivqytkymppcvhbnvexsj` (`https://ivqytkymppcvhbnvexsj.supabase.co`) |
 | Auth (GoTrue) | ✅ Reachable, `v2.199.0` |
-| Skema `public` | ✅ Ada — 29 tabel terverifikasi (sebelum migrasi 0049) |
-| Migrasi diterapkan | **48 dari 48** via `supabase db push` (0049 disiapkan, menunggu persetujuan) |
-| Tabel online | 32 |
+| Skema `public` | ✅ Ada — 33 tabel terverifikasi |
+| Migrasi diterapkan | **49 dari 49** via `supabase db push` (0049 diterapkan 2026-12-11) |
+| Tabel online | 33 |
 | Policy RLS online | 62 |
-| Fungsi `public` online | 107 (sebelum migrasi 0049) |
+| Fungsi `public` online | 121 |
 | Akses CLI | ✅ Berhasil via Supabase Management API (tanpa service role di frontend) |
 
-**Kesimpulan:** database online memiliki skema lengkap (32 tabel, 62 policy RLS, 117 fungsi
+**Kesimpulan:** database online memiliki skema lengkap (33 tabel, 62 policy RLS, 121 fungsi
 `public`) yang identik dengan database lokal. Migrasi B-12, identitas sekolah, periode login,
 generator akun, wali kelas, email belajar siswa/guru, ekskul, Fase A (ruang/foto/presence),
 LJO Fase B–D, analisis butir soal, mapel agama, rekap penilaian, serta kunci dianulir & skor
-ulang diterapkan tanpa menghapus data akademik.
+ulang diterapkan tanpa menghapus data akademik. Migrasi 0049 menambahkan PIN tanggal lahir
+dan susulan semua mapel.
 
 **Verifikasi:**
 
 ```sql
--- Hasil query langsung ke proyek online sebelum migrasi 0049:
--- 32 tabel public
+-- Hasil query langsung ke proyek online setelah migrasi 0049:
+-- 33 tabel public
 -- 62 policy RLS
--- 117 fungsi public
+-- 121 fungsi public
 ```
 
-**Migrasi 0049** (`20261211120000_makeup_all_and_pin.sql`) menambah
-`assessment_pin_attempts` serta 4 fungsi PIN/susulan. Migrasi ini **belum**
-diterapkan ke database online karena `supabase db push` memerlukan persetujuan
-eksplisit sesuai aturan proyek.
+**Migrasi 0049** (`20261211120000_makeup_all_and_pin.sql`) diterapkan ke
+database online pada **2026-12-11** dan menambah `assessment_pin_attempts`
+(RLS aktif) serta 4 fungsi PIN/susulan. Verifikasi langsung: 33 tabel,
+62 policy, 121 fungsi.
 
 **Akun:** 5 akun (superadmin, admin, operator, guru, siswa) aktif pada staging.
 Kredensial tersimpan di `.test-accounts.local` (gitignored). Login diuji via Supabase Auth

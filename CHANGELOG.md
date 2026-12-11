@@ -30,9 +30,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi
 ### Diuji
 - `npm run typecheck` lulus.
 - `npm run build` lulus (Vite, 1661 modul).
-- Uji database lokal/E2E belum dijalankan pada iterasi ini (Docker lokal tidak
-  aktif); migrasi 0049 belum di-push ke database online dan menunggu
-  persetujuan.
+- Migrasi 0049 diterapkan ke database online 2026-12-11; verifikasi:
+  **33 tabel**, **62 policy RLS**, **121 fungsi public**,
+  `assessment_pin_attempts` RLS aktif, `sljo_paper`/`ljo_get_paper` hanya
+  tersedia dengan parameter `p_pin`.
+- Reset database lokal dan E2E belum dijalankan pada iterasi ini (Docker lokal
+  tidak aktif); perilaku PIN/susulan perlu diuji di staging.
 
 ## [0.23.0] - 2026-12-08 - Impor Hasil LJO Alternatif
 

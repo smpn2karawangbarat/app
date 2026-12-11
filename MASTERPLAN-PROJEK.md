@@ -13,7 +13,7 @@
 | Terakhir diperbarui | 2026-12-11 |
 | Pemilik proyek | Sekolah (SMPN 2 Karawang Barat) |
 | Branch aktif | main |
-| Commit terakhir | `f448881` (perbaikan performa susulan + uji PIN); migrasi terpasang online s.d. `20261211120000`, 0050 menunggu push |
+| Commit terakhir | `1bba222` (perbaikan performa susulan + uji PIN); migrasi terpasang online s.d. `20261211120000`, 0050 menunggu push |
 | Status keseluruhan | STAGING / UJI COBA TERBATAS |
 
 ---
@@ -513,7 +513,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-08 | (uncommitted) | B-36: KKM, remedial, standarisasi, hasil publik | E2E **200 PASS / 0 FAIL**; 46 migrasi/115 fungsi; `docs/PUBLIKASI-HASIL.md` | DONE |
 | 2026-12-08 | (uncommitted) | B-37: sLJO tanpa login + sinkron data | `public/sljo/`, RPC `sljo_*`, UI mobile; E2E 200 PASS | DONE |
 | 2026-12-08 | (uncommitted) | B-38: Impor hasil LJO alternatif | Modal Impor LJO, validasi server, auto-score, batch 400, token E; E2E 200 PASS; 48 migrasi | DONE |
-| 2026-12-11 | f448881 | B-39: PIN tanggal lahir + susulan semua mapel | PIN `DDMMYYYY` (ikon mata, 5x/5 menit), centang susulan semua mapel; migrasi `20261211120000` diterapkan online; uji RPC PIN & makeup-all dalam transaksi rollback LULUS; migrasi `20261211130000` mengatasi statement timeout susulan; E2E penuh **201 PASS** | DONE |
+| 2026-12-11 | 1bba222 | B-39: PIN tanggal lahir + susulan semua mapel | PIN `DDMMYYYY` (ikon mata, 5x/5 menit), centang susulan semua mapel; migrasi `20261211120000` diterapkan online; uji RPC PIN & makeup-all dalam transaksi rollback LULUS; migrasi `20261211130000` mengatasi statement timeout susulan; E2E penuh **201 PASS** | DONE |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

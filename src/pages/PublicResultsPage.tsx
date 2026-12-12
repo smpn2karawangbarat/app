@@ -287,19 +287,27 @@ export default function PublicResultsPage() {
                   <table className="min-w-full border-separate border-spacing-0 text-xs">
                     <thead>
                       <tr>
-                        <th className="sticky left-0 top-0 z-30 w-12 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-left text-[11px] font-semibold text-slate-700">
+                        <th 
+                          className="sticky left-0 top-0 z-30 w-12 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-left text-[11px] font-semibold text-slate-700"
+                        >
                           No
                         </th>
-                        <th className="sticky top-0 z-30 min-w-[180px] max-w-[250px] border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-left text-[11px] font-semibold text-slate-700" style={{ left: '48px' }}>
+                        <th 
+                          className="sticky top-0 z-30 min-w-[180px] max-w-[250px] border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-left text-[11px] font-semibold text-slate-700" 
+                          style={{ left: '48px' }}
+                        >
                           Nama Lengkap
                         </th>
-                        <th className="sticky top-0 z-30 w-14 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-center text-[11px] font-semibold text-slate-700" style={{ left: '228px' }}>
+                        <th 
+                          className="sticky top-0 z-30 w-14 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-center text-[11px] font-semibold text-slate-700" 
+                          style={{ left: '228px' }}
+                        >
                           Kls
                         </th>
-                        <th className="sticky top-0 z-20 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-left text-[11px] font-semibold text-slate-700 xl:static">
+                        <th className="sticky top-0 z-20 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-left text-[11px] font-semibold text-slate-700">
                           NIPD
                         </th>
-                        <th className="sticky top-0 z-20 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-center text-[11px] font-semibold text-slate-700 xl:static">
+                        <th className="sticky top-0 z-20 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-center text-[11px] font-semibold text-slate-700">
                           No. Peserta
                         </th>
                         {subjects.map((s) => (
@@ -320,19 +328,28 @@ export default function PublicResultsPage() {
                         
                         return (
                           <tr key={`${r.participant_no ?? r.nipd}-${i}`} className="hover:bg-slate-50/60">
-                            <td className={`sticky left-0 z-10 w-12 border-b border-r border-slate-200 px-3 py-2 text-slate-500 ${baseRowClass}`}>
+                            <td 
+                              className={`sticky left-0 z-10 w-12 border-b border-r border-slate-200 px-3 py-2 text-slate-500 ${baseRowClass}`}
+                            >
                               {i + 1}
                             </td>
-                            <td className={`sticky z-10 min-w-[180px] max-w-[250px] truncate border-b border-r border-slate-200 px-3 py-2 font-medium text-slate-800 ${baseRowClass}`} style={{ left: '48px' }} title={r.name}>
+                            <td 
+                              className={`sticky z-10 min-w-[180px] max-w-[250px] truncate border-b border-r border-slate-200 px-3 py-2 font-medium text-slate-800 ${baseRowClass}`} 
+                              style={{ left: '48px' }} 
+                              title={r.name}
+                            >
                               {r.name}
                             </td>
-                            <td className={`sticky z-10 w-14 border-b border-r border-slate-200 px-3 py-2 text-center ${baseRowClass}`} style={{ left: '228px' }}>
+                            <td 
+                              className={`sticky z-10 w-14 border-b border-r border-slate-200 px-3 py-2 text-center ${baseRowClass}`} 
+                              style={{ left: '228px' }}
+                            >
                               {r.class ?? '—'}
                             </td>
-                            <td className="border-b border-r border-slate-200 px-3 py-2 font-mono xl:static">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 font-mono">
                               {r.nipd}
                             </td>
-                            <td className="border-b border-r border-slate-200 px-3 py-2 text-center font-mono xl:static">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 text-center font-mono">
                               {r.participant_no ?? '—'}
                             </td>
                             {subjects.map((s) => {

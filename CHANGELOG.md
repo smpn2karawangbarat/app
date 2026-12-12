@@ -4,6 +4,25 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.24.1] - 2026-12-12 - Perbaikan Crash Halaman Publik Hasil (React #310)
+
+### Diperbaiki
+- Halaman publik `/publik/hasil` blank dengan `Minified React error #310`
+  ("Rendered more hooks than during the previous render").
+- Akar penyebab: dua `useMemo` (`subjects`, `allScores`) di
+  `src/pages/PublicResultsPage.tsx` dipanggil setelah early return
+  `loading` dan `error`, sehingga jumlah hooks berbeda antar render.
+  Keduanya dipindahkan ke atas sebelum early return pertama (Rules of Hooks).
+- Commit sebelumnya (`2a58f40`, `4126e4e`) hanya mengubah dependency array
+  dan tidak memindahkan posisi hooks.
+
+### Diuji
+- `npm run typecheck` lulus.
+- `npm run build` lulus (Vite, 1661 modul).
+- E2E (`node scripts/test-e2e.mjs`) dan uji browser terhadap URL event
+  belum dijalankan pada perubahan ini; perubahan hanya di sisi frontend
+  tanpa migrasi.
+
 ## [0.24.0] - 2026-12-11 - PIN Tanggal Lahir & Susulan Semua Mapel
 
 ### Ditambahkan

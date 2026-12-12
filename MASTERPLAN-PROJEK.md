@@ -514,6 +514,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-08 | (uncommitted) | B-37: sLJO tanpa login + sinkron data | `public/sljo/`, RPC `sljo_*`, UI mobile; E2E 200 PASS | DONE |
 | 2026-12-08 | (uncommitted) | B-38: Impor hasil LJO alternatif | Modal Impor LJO, validasi server, auto-score, batch 400, token E; E2E 200 PASS; 48 migrasi | DONE |
 | 2026-12-11 | 1bba222 | B-39: PIN tanggal lahir + susulan semua mapel | PIN `DDMMYYYY` (ikon mata, 5x/5 menit), centang susulan semua mapel; migrasi `20261211120000` diterapkan online; uji RPC PIN & makeup-all dalam transaksi rollback LULUS; migrasi `20261211130000` mengatasi statement timeout susulan; E2E penuh **201 PASS** | DONE |
+| 2026-12-12 | (lihat git log) | Fix crash halaman publik `/publik/hasil` (React #310): 2 `useMemo` dipindah ke atas early return di `PublicResultsPage.tsx` | `npm run typecheck` LULUS; `npm run build` LULUS (1661 modul); E2E dan uji browser terhadap URL event belum dijalankan; tanpa migrasi | FIX (menunggu verifikasi browser) |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---

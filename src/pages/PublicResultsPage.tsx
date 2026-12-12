@@ -126,6 +126,23 @@ export default function PublicResultsPage() {
     return map
   }, [data])
 
+  // Semua hooks harus dipanggil sebelum early return apa pun (Rules of Hooks).
+  const subjects = useMemo(() => data?.subjects ?? [], [data?.subjects])
+
+  // Kumpulan semua nilai untuk perhitungan highlighting
+  const allScores = useMemo(() => {
+    const scores: number[] = []
+    for (const row of data?.rows ?? []) {
+      for (const subject of subjects) {
+        const score = row.scores?.[subject.code]
+        if (score !== null && score !== undefined) {
+          scores.push(Number(score))
+        }
+      }
+    }
+    return scores
+  }, [data?.rows, subjects])
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center gap-2 bg-slate-100 text-slate-500">
@@ -145,24 +162,6 @@ export default function PublicResultsPage() {
       </div>
     )
   }
-
-  const subjects = useMemo(() => data?.subjects ?? [], [data?.subjects])
-
-  // Get all score values for highlighting calculation
-  const allScores = useMemo(() => {
-    const scores: number[] = []
-    const rows = data?.rows ?? []
-    
-    for (const row of rows) {
-      for (const subject of subjects) {
-        const score = row.scores?.[subject.code]
-        if (score !== null && score !== undefined) {
-          scores.push(Number(score))
-        }
-      }
-    }
-    return scores
-  }, [data?.rows, subjects])
 
   return (
     <div className="min-h-screen bg-slate-100 py-6 print:bg-white print:py-0">

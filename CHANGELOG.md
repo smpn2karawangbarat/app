@@ -4,6 +4,38 @@ Semua perubahan penting Tahap 1 dicatat di sini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.24.2] - 2026-12-12 - Tabel Hasil Publik: Kolom Rata-rata & Scroll Dinamis
+
+### Ditambahkan
+- Kolom **Rata-rata** di paling kanan tabel hasil publik `/publik/hasil`.
+  Dihitung per siswa hanya dari nilai terisi (null, undefined, string kosong,
+  dan non-angka diabaikan); semua kosong tampil `-`; tidak pernah `NaN`.
+  Format 1 desimal lokal id-ID. Baris Rata-rata bawah ikut memuat rata-rata
+  keseluruhan.
+- Indikator rentang baris dinamis saat scroll (contoh "Menampilkan 16-25 dari
+  435 siswa"), termasuk kasus data kosong dan kurang dari 10 baris.
+- Dokumen prototipe `docs/prototype-highlight-table.html`.
+
+### Diubah
+- Seluruh siswa dirender langsung; tombol "Tampilkan semua" dan "Tampilkan 10
+  pertama" dihapus. Container tabel setinggi header + 10 baris (396 px) dengan
+  header sticky; tinggi baris dikunci 36 px; tidak dibatasi saat dicetak.
+- Tabel per tingkat dipisah menjadi komponen `GradeTable` (hooks tidak lagi
+  berada di dalam `map`). Reset scroll saat `resetKey` atau jumlah baris
+  berubah; `setState` rentang hanya bila nilai berubah.
+- Min/max highlight gradien dihitung sekali (sebelumnya per sel); badan tabel
+  di-memoize.
+- Hitungan "Belum Mengirim" memakai validasi angka yang sama (string kosong
+  dianggap belum mengirim).
+- Emoji pada judul opsi Highlighting dan beberapa karakter khusus diganti
+  teks ASCII.
+
+### Diuji
+- `npm run typecheck` lulus.
+- `npm run build` lulus (Vite, 1661 modul).
+- Uji browser (scroll, indikator rentang, kolom Rata-rata) dan E2E belum
+  dijalankan pada perubahan ini; tanpa migrasi.
+
 ## [0.24.1] - 2026-12-12 - Perbaikan Crash Halaman Publik Hasil (React #310)
 
 ### Diperbaiki

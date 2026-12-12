@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Printer, School, ShieldCheck, Palette } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -37,30 +37,74 @@ interface PublicData {
   rows: PublicRow[]
 }
 
+interface ScoreBounds {
+  min: number
+  max: number
+}
+
 const GRADES = [7, 8, 9]
-const PAGE_SIZE = 10
+
+// Tinggi baris dan header dikunci agar perhitungan rentang baris presisi.
+const ROW_HEIGHT = 36 // px, sama dengan class h-9
+const HEADER_HEIGHT = 36 // px, sama dengan class h-9
+const VISIBLE_ROWS = 10
+
+const HIGHLIGHT_OPTIONS: { value: HighlightMode; title: string; desc: string }[] = [
+  { value: 'none', title: 'Tanpa Highlight', desc: 'Zebra striping saja' },
+  { value: 'empty', title: 'Nilai Kosong', desc: 'Tandai sel kosong' },
+  { value: 'gradient-green', title: 'Gradien Hijau-Kuning', desc: 'Tinggi hijau, rendah kuning' },
+  { value: 'categories', title: 'Kategori Nilai', desc: 'Sangat Baik, Baik, Cukup, Kurang' },
+]
+
+/** Ubah nilai apa pun menjadi angka valid, atau null bila kosong/tidak valid. */
+function toValidNumber(value: unknown): number | null {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'string' && value.trim() === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
 
 function scoreText(value: number | null | undefined) {
   if (value === null || value === undefined) return ''
   return Number(value).toLocaleString('id-ID', { maximumFractionDigits: 1 })
 }
 
+/** Rata-rata hanya dari nilai terisi; null bila semua kosong. */
+function rowAverage(
+  scores: Record<string, number | null> | undefined,
+  subjects: PublicSubject[],
+): number | null {
+  let sum = 0
+  let count = 0
+  for (const subject of subjects) {
+    const n = toValidNumber(scores?.[subject.code])
+    if (n !== null) {
+      sum += n
+      count += 1
+    }
+  }
+  return count > 0 ? sum / count : null
+}
+
+function averageText(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return '-'
+  return value.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+}
+
 function getCellHighlight(
   value: number | null | undefined,
   mode: HighlightMode,
-  allValues: number[],
+  bounds: ScoreBounds,
 ): string {
   if (mode === 'none' || !value) return ''
 
   if (mode === 'empty') {
-    return '' // empty cells handled separately
+    return '' // sel kosong ditangani terpisah
   }
 
   if (mode === 'gradient-green') {
-    const min = Math.min(...allValues)
-    const max = Math.max(...allValues)
-    const range = max - min
-    const normalized = range > 0 ? (value - min) / range : 0.5
+    const range = bounds.max - bounds.min
+    const normalized = range > 0 ? (value - bounds.min) / range : 0.5
 
     if (normalized >= 0.8) return 'bg-emerald-500/90 text-white'
     if (normalized >= 0.6) return 'bg-emerald-400/80 text-slate-900'
@@ -79,6 +123,204 @@ function getCellHighlight(
   return ''
 }
 
+interface GradeTableProps {
+  rows: PublicRow[]
+  subjects: PublicSubject[]
+  highlightMode: HighlightMode
+  bounds: ScoreBounds
+  /** Ubah nilai ini (mis. kata kunci pencarian/filter) untuk mereset scroll ke atas. */
+  resetKey: string
+}
+
+function GradeTable({ rows, subjects, highlightMode, bounds, resetKey }: GradeTableProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [range, setRange] = useState<{ start: number; end: number }>({ start: 0, end: 0 })
+  const totalRows = rows.length
+
+  const updateRange = useCallback(() => {
+    const el = containerRef.current
+    if (!el || totalRows === 0) {
+      setRange((prev) => (prev.start === 0 && prev.end === 0 ? prev : { start: 0, end: 0 }))
+      return
+    }
+    const viewport = Math.max(0, el.clientHeight - HEADER_HEIGHT)
+    const start = Math.min(totalRows, Math.max(1, Math.floor(el.scrollTop / ROW_HEIGHT) + 1))
+    const end = Math.min(
+      totalRows,
+      Math.max(start, Math.ceil((el.scrollTop + viewport) / ROW_HEIGHT)),
+    )
+    // Hanya update state bila nilai benar-benar berubah (cegah re-render berlebih).
+    setRange((prev) => (prev.start === start && prev.end === end ? prev : { start, end }))
+  }, [totalRows])
+
+  // Reset scroll ke atas saat data/filter berubah, lalu sinkronkan indikator.
+  useLayoutEffect(() => {
+    const el = containerRef.current
+    if (el) el.scrollTop = 0
+    updateRange()
+  }, [resetKey, totalRows, updateRange])
+
+  // Hitung ulang saat ukuran jendela berubah.
+  useEffect(() => {
+    window.addEventListener('resize', updateRange)
+    return () => window.removeEventListener('resize', updateRange)
+  }, [updateRange])
+
+  const studentAverages = useMemo(
+    () => rows.map((r) => rowAverage(r.scores, subjects)),
+    [rows, subjects],
+  )
+
+  const overallAverage = useMemo(() => {
+    const valid = studentAverages.filter((v): v is number => v !== null)
+    return valid.length > 0 ? valid.reduce((a, b) => a + b, 0) / valid.length : null
+  }, [studentAverages])
+
+  // Badan tabel di-memoize: scroll hanya mengubah indikator, bukan seluruh baris.
+  const bodyRows = useMemo(
+    () =>
+      rows.map((r, i) => {
+        const baseRowClass = i % 2 === 1 ? 'bg-blue-50' : 'bg-white'
+        return (
+          <tr
+            key={`${r.participant_no ?? r.nipd}-${i}`}
+            className="h-9 whitespace-nowrap hover:bg-slate-50/60"
+          >
+            <td
+              className={`sticky left-0 z-10 h-9 w-12 border-b border-r border-slate-200 px-3 text-slate-500 ${baseRowClass}`}
+            >
+              {i + 1}
+            </td>
+            <td
+              className={`sticky z-10 h-9 min-w-[180px] max-w-[250px] truncate border-b border-r border-slate-200 px-3 font-medium text-slate-800 ${baseRowClass}`}
+              style={{ left: '48px' }}
+              title={r.name}
+            >
+              {r.name}
+            </td>
+            <td
+              className={`sticky z-10 h-9 w-14 border-b border-r border-slate-200 px-3 text-center ${baseRowClass}`}
+              style={{ left: '228px' }}
+            >
+              {r.class ?? '-'}
+            </td>
+            <td className="h-9 border-b border-r border-slate-200 px-3 font-mono">{r.nipd}</td>
+            <td className="h-9 border-b border-r border-slate-200 px-3 text-center font-mono">
+              {r.participant_no ?? '-'}
+            </td>
+            {subjects.map((s) => {
+              const value = toValidNumber(r.scores?.[s.code])
+              let cellClass =
+                'h-9 border-b border-r border-slate-200 px-3 text-center transition-colors'
+              if (value === null) {
+                if (highlightMode === 'empty') cellClass += ' bg-red-50 border-red-300'
+              } else {
+                const highlight = getCellHighlight(value, highlightMode, bounds)
+                if (highlight) cellClass += ` ${highlight}`
+              }
+              return (
+                <td key={s.code} className={cellClass}>
+                  {scoreText(value)}
+                </td>
+              )
+            })}
+            <td className="h-9 border-b border-slate-200 bg-slate-50 px-3 text-center font-semibold text-slate-800">
+              {averageText(studentAverages[i] ?? null)}
+            </td>
+          </tr>
+        )
+      }),
+    [rows, subjects, highlightMode, bounds, studentAverages],
+  )
+
+  const shownStart = range.start || (totalRows > 0 ? 1 : 0)
+  const shownEnd = range.end || Math.min(totalRows, VISIBLE_ROWS)
+  const indicator =
+    totalRows === 0
+      ? 'Menampilkan 0 dari 0 siswa'
+      : `Menampilkan ${shownStart}-${shownEnd} dari ${totalRows} siswa`
+
+  return (
+    <div className="mb-4 overflow-hidden rounded-xl bg-white shadow-sm print:rounded-none print:shadow-none">
+      <div
+        ref={containerRef}
+        onScroll={updateRange}
+        className="max-h-[396px] overflow-auto print:max-h-none print:overflow-visible"
+      >
+        <table className="min-w-full border-separate border-spacing-0 text-xs">
+          <thead>
+            <tr className="h-9">
+              <th className="sticky left-0 top-0 z-30 h-9 w-12 whitespace-nowrap border-b-2 border-r border-slate-300 bg-slate-50 px-3 text-left text-[11px] font-semibold text-slate-700">
+                No
+              </th>
+              <th
+                className="sticky top-0 z-30 h-9 min-w-[180px] max-w-[250px] whitespace-nowrap border-b-2 border-r border-slate-300 bg-slate-50 px-3 text-left text-[11px] font-semibold text-slate-700"
+                style={{ left: '48px' }}
+              >
+                Nama Lengkap
+              </th>
+              <th
+                className="sticky top-0 z-30 h-9 w-14 whitespace-nowrap border-b-2 border-r border-slate-300 bg-slate-50 px-3 text-center text-[11px] font-semibold text-slate-700"
+                style={{ left: '228px' }}
+              >
+                Kls
+              </th>
+              <th className="sticky top-0 z-20 h-9 whitespace-nowrap border-b-2 border-r border-slate-300 bg-slate-50 px-3 text-left text-[11px] font-semibold text-slate-700">
+                NIPD
+              </th>
+              <th className="sticky top-0 z-20 h-9 whitespace-nowrap border-b-2 border-r border-slate-300 bg-slate-50 px-3 text-center text-[11px] font-semibold text-slate-700">
+                No. Peserta
+              </th>
+              {subjects.map((s) => (
+                <th
+                  key={s.code}
+                  className="sticky top-0 z-20 h-9 whitespace-nowrap border-b-2 border-r border-slate-300 bg-slate-50 px-3 text-center text-[11px] font-semibold text-slate-700"
+                  title={s.name}
+                >
+                  {s.code}
+                </th>
+              ))}
+              <th className="sticky top-0 z-20 h-9 whitespace-nowrap border-b-2 border-slate-300 bg-slate-100 px-3 text-center text-[11px] font-semibold text-slate-700">
+                Rata-rata
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {bodyRows}
+            <tr className="h-9 whitespace-nowrap bg-slate-100 font-semibold">
+              <td
+                className="sticky left-0 z-10 h-9 border-b border-r border-slate-200 bg-slate-100 px-3"
+                colSpan={5}
+              >
+                Rata-rata
+              </td>
+              {subjects.map((s) => {
+                const values = rows
+                  .map((r) => toValidNumber(r.scores?.[s.code]))
+                  .filter((v): v is number => v !== null)
+                const avg =
+                  values.length > 0 ? values.reduce((sum, v) => sum + v, 0) / values.length : null
+                return (
+                  <td key={s.code} className="h-9 border-b border-r border-slate-200 px-3 text-center">
+                    {scoreText(avg)}
+                  </td>
+                )
+              })}
+              <td className="h-9 border-b border-slate-200 px-3 text-center">
+                {averageText(overallAverage)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div className="border-t border-slate-200 bg-slate-50 px-4 py-3">
+        <p className="text-xs text-slate-500">{indicator}</p>
+      </div>
+    </div>
+  )
+}
+
 export default function PublicResultsPage() {
   const [params] = useSearchParams()
   const eventId = params.get('event') ?? ''
@@ -87,7 +329,6 @@ export default function PublicResultsPage() {
   const [error, setError] = useState<string | null>(null)
   const [highlightMode, setHighlightMode] = useState<HighlightMode>('none')
   const [showHighlightPanel, setShowHighlightPanel] = useState(false)
-  const [showAllRows, setShowAllRows] = useState<Record<number, boolean>>({})
 
   useEffect(() => {
     if (!eventId) {
@@ -129,24 +370,26 @@ export default function PublicResultsPage() {
   // Semua hooks harus dipanggil sebelum early return apa pun (Rules of Hooks).
   const subjects = useMemo(() => data?.subjects ?? [], [data?.subjects])
 
-  // Kumpulan semua nilai untuk perhitungan highlighting
-  const allScores = useMemo(() => {
-    const scores: number[] = []
+  // Batas min/max seluruh nilai untuk highlighting (dihitung sekali, bukan per sel).
+  const bounds = useMemo<ScoreBounds>(() => {
+    let min = Infinity
+    let max = -Infinity
     for (const row of data?.rows ?? []) {
       for (const subject of subjects) {
-        const score = row.scores?.[subject.code]
-        if (score !== null && score !== undefined) {
-          scores.push(Number(score))
+        const n = toValidNumber(row.scores?.[subject.code])
+        if (n !== null) {
+          if (n < min) min = n
+          if (n > max) max = n
         }
       }
     }
-    return scores
+    return Number.isFinite(min) && Number.isFinite(max) ? { min, max } : { min: 0, max: 0 }
   }, [data?.rows, subjects])
 
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center gap-2 bg-slate-100 text-slate-500">
-        <Spinner /> Memuat hasil…
+        <Spinner /> Memuat hasil...
       </div>
     )
   }
@@ -176,11 +419,11 @@ export default function PublicResultsPage() {
                 REKAPITULASI {data.event.type} {data.event.school_name.toUpperCase()}
               </h1>
               <p className="text-sm text-slate-500">
-                {data.event.title} · Semester {data.event.semester_name} ·{' '}
+                {data.event.title} - Semester {data.event.semester_name} -{' '}
                 {data.event.academic_year_code}
               </p>
               <p className="text-xs text-slate-400">
-                NPSN {data.event.school_npsn ?? '—'} · Halaman publik (tanpa login)
+                NPSN {data.event.school_npsn ?? '-'} - Halaman publik (tanpa login)
               </p>
             </div>
           </div>
@@ -202,62 +445,22 @@ export default function PublicResultsPage() {
           <div className="mb-4 rounded-xl bg-white p-4 shadow-sm print:hidden">
             <h3 className="mb-3 text-sm font-semibold text-slate-900">Mode Highlighting Nilai</h3>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="relative flex cursor-pointer">
-                <input
-                  type="radio"
-                  name="highlight"
-                  value="none"
-                  checked={highlightMode === 'none'}
-                  onChange={(e) => setHighlightMode(e.target.value as HighlightMode)}
-                  className="peer sr-only"
-                />
-                <div className="w-full rounded-lg border-2 border-slate-200 p-3 hover:border-slate-300 peer-checked:border-blue-500 peer-checked:bg-blue-50">
-                  <div className="text-xs font-medium text-slate-900">❌ Tanpa Highlight</div>
-                  <div className="text-[11px] text-slate-500">Zebra striping saja</div>
-                </div>
-              </label>
-              <label className="relative flex cursor-pointer">
-                <input
-                  type="radio"
-                  name="highlight"
-                  value="empty"
-                  checked={highlightMode === 'empty'}
-                  onChange={(e) => setHighlightMode(e.target.value as HighlightMode)}
-                  className="peer sr-only"
-                />
-                <div className="w-full rounded-lg border-2 border-slate-200 p-3 hover:border-slate-300 peer-checked:border-blue-500 peer-checked:bg-blue-50">
-                  <div className="text-xs font-medium text-slate-900">🔴 Nilai Kosong</div>
-                  <div className="text-[11px] text-slate-500">Tandai sel kosong</div>
-                </div>
-              </label>
-              <label className="relative flex cursor-pointer">
-                <input
-                  type="radio"
-                  name="highlight"
-                  value="gradient-green"
-                  checked={highlightMode === 'gradient-green'}
-                  onChange={(e) => setHighlightMode(e.target.value as HighlightMode)}
-                  className="peer sr-only"
-                />
-                <div className="w-full rounded-lg border-2 border-slate-200 p-3 hover:border-slate-300 peer-checked:border-blue-500 peer-checked:bg-blue-50">
-                  <div className="text-xs font-medium text-slate-900">🟢 Gradien Hijau-Kuning</div>
-                  <div className="text-[11px] text-slate-500">Tinggi hijau, rendah kuning</div>
-                </div>
-              </label>
-              <label className="relative flex cursor-pointer">
-                <input
-                  type="radio"
-                  name="highlight"
-                  value="categories"
-                  checked={highlightMode === 'categories'}
-                  onChange={(e) => setHighlightMode(e.target.value as HighlightMode)}
-                  className="peer sr-only"
-                />
-                <div className="w-full rounded-lg border-2 border-slate-200 p-3 hover:border-slate-300 peer-checked:border-blue-500 peer-checked:bg-blue-50">
-                  <div className="text-xs font-medium text-slate-900">📊 Kategori Nilai</div>
-                  <div className="text-[11px] text-slate-500">Sangat Baik, Baik, Cukup, Kurang</div>
-                </div>
-              </label>
+              {HIGHLIGHT_OPTIONS.map((opt) => (
+                <label key={opt.value} className="relative flex cursor-pointer">
+                  <input
+                    type="radio"
+                    name="highlight"
+                    value={opt.value}
+                    checked={highlightMode === opt.value}
+                    onChange={(e) => setHighlightMode(e.target.value as HighlightMode)}
+                    className="peer sr-only"
+                  />
+                  <div className="w-full rounded-lg border-2 border-slate-200 p-3 hover:border-slate-300 peer-checked:border-blue-500 peer-checked:bg-blue-50">
+                    <div className="text-xs font-medium text-slate-900">{opt.title}</div>
+                    <div className="text-[11px] text-slate-500">{opt.desc}</div>
+                  </div>
+                </label>
+              ))}
             </div>
           </div>
         )}
@@ -265,158 +468,29 @@ export default function PublicResultsPage() {
         {GRADES.map((grade) => {
           const rows = byGrade.get(grade) ?? []
           if (rows.length === 0) return null
-          
-          const totalRows = rows.length
-          const showAll = showAllRows[grade] ?? false
-          const displayedRows = showAll ? rows : rows.slice(0, PAGE_SIZE)
-          const displayCount = displayedRows.length
-          
+
           const classes = Array.from(
             new Set(rows.map((r) => r.class ?? 'Tanpa kelas')),
           ).sort((a, b) => a.localeCompare(b, 'id'))
           const scheduledCodes =
             data.scheduled?.[String(grade)] ?? subjects.map((s) => s.code)
-          
+
           return (
             <section key={grade} className="mb-6">
-              <h2 className="mb-2 text-base font-bold text-slate-800">
-                Tingkat {grade}
-              </h2>
+              <h2 className="mb-2 text-base font-bold text-slate-800">Tingkat {grade}</h2>
 
-              <div className="mb-4 overflow-hidden rounded-xl bg-white shadow-sm print:rounded-none print:shadow-none">
-                <div className="max-h-[600px] overflow-auto">
-                  <table className="min-w-full border-separate border-spacing-0 text-xs">
-                    <thead>
-                      <tr>
-                        <th 
-                          className="sticky left-0 top-0 z-30 w-12 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-left text-[11px] font-semibold text-slate-700"
-                        >
-                          No
-                        </th>
-                        <th 
-                          className="sticky top-0 z-30 min-w-[180px] max-w-[250px] border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-left text-[11px] font-semibold text-slate-700" 
-                          style={{ left: '48px' }}
-                        >
-                          Nama Lengkap
-                        </th>
-                        <th 
-                          className="sticky top-0 z-30 w-14 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-center text-[11px] font-semibold text-slate-700" 
-                          style={{ left: '228px' }}
-                        >
-                          Kls
-                        </th>
-                        <th className="sticky top-0 z-20 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-left text-[11px] font-semibold text-slate-700">
-                          NIPD
-                        </th>
-                        <th className="sticky top-0 z-20 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-center text-[11px] font-semibold text-slate-700">
-                          No. Peserta
-                        </th>
-                        {subjects.map((s) => (
-                          <th
-                            key={s.code}
-                            className="sticky top-0 z-20 border-b-2 border-r border-slate-300 bg-slate-50 px-3 py-2 text-center text-[11px] font-semibold text-slate-700"
-                            title={s.name}
-                          >
-                            {s.code}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {displayedRows.map((r, i) => {
-                        const isEven = i % 2 === 1
-                        const baseRowClass = isEven ? 'bg-blue-50' : 'bg-white'
-                        
-                        return (
-                          <tr key={`${r.participant_no ?? r.nipd}-${i}`} className="hover:bg-slate-50/60">
-                            <td 
-                              className={`sticky left-0 z-10 w-12 border-b border-r border-slate-200 px-3 py-2 text-slate-500 ${baseRowClass}`}
-                            >
-                              {i + 1}
-                            </td>
-                            <td 
-                              className={`sticky z-10 min-w-[180px] max-w-[250px] truncate border-b border-r border-slate-200 px-3 py-2 font-medium text-slate-800 ${baseRowClass}`} 
-                              style={{ left: '48px' }} 
-                              title={r.name}
-                            >
-                              {r.name}
-                            </td>
-                            <td 
-                              className={`sticky z-10 w-14 border-b border-r border-slate-200 px-3 py-2 text-center ${baseRowClass}`} 
-                              style={{ left: '228px' }}
-                            >
-                              {r.class ?? '—'}
-                            </td>
-                            <td className="border-b border-r border-slate-200 px-3 py-2 font-mono">
-                              {r.nipd}
-                            </td>
-                            <td className="border-b border-r border-slate-200 px-3 py-2 text-center font-mono">
-                              {r.participant_no ?? '—'}
-                            </td>
-                            {subjects.map((s) => {
-                              const value = r.scores?.[s.code]
-                              const isEmpty = value === null || value === undefined
-                              let cellClass = 'border-b border-r border-slate-200 px-3 py-2 text-center transition-colors'
-                              
-                              if (highlightMode === 'empty' && isEmpty) {
-                                cellClass += ' bg-red-50 border-red-300'
-                              } else if (!isEmpty && value !== null && value !== undefined) {
-                                const highlight = getCellHighlight(value, highlightMode, allScores)
-                                if (highlight) cellClass += ` ${highlight}`
-                              }
-                              
-                              return (
-                                <td key={s.code} className={cellClass}>
-                                  {scoreText(value)}
-                                </td>
-                              )
-                            })}
-                          </tr>
-                        )
-                      })}
-                      <tr className="bg-slate-100 font-semibold">
-                        <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-slate-100 px-3 py-2" colSpan={5}>
-                          Rata-rata
-                        </td>
-                        {subjects.map((s) => {
-                          const values = rows
-                            .map((r) => r.scores?.[s.code])
-                            .filter((v): v is number => v !== null && v !== undefined)
-                          const avg =
-                            values.length > 0
-                              ? values.reduce((sum, v) => sum + Number(v), 0) / values.length
-                              : null
-                          return (
-                            <td key={s.code} className="border-b border-r border-slate-200 px-3 py-2 text-center">
-                              {scoreText(avg)}
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                
-                {/* Pagination Info & Controls */}
-                <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
-                  <p className="text-xs text-slate-500">
-                    Menampilkan {showAll ? '1' : '1'}-{displayCount} dari {totalRows} siswa
-                  </p>
-                  {totalRows > PAGE_SIZE && (
-                    <button
-                      onClick={() => setShowAllRows({ ...showAllRows, [grade]: !showAll })}
-                      className="text-xs font-medium text-blue-600 hover:text-blue-700 print:hidden"
-                    >
-                      {showAll ? 'Tampilkan 10 pertama' : `Tampilkan semua (${totalRows})`}
-                    </button>
-                  )}
-                </div>
-              </div>
+              <GradeTable
+                rows={rows}
+                subjects={subjects}
+                highlightMode={highlightMode}
+                bounds={bounds}
+                resetKey={`${eventId}-${grade}`}
+              />
 
               <h3 className="mb-1 text-sm font-semibold text-slate-700">
                 Jumlah Belum Mengirim per Kelas
                 <span className="ml-2 text-[11px] font-normal text-slate-400">
-                  — = mapel tidak dijadwalkan pada tingkat ini
+                  - = mapel tidak dijadwalkan pada tingkat ini
                 </span>
               </h3>
               <div className="overflow-x-auto rounded-xl bg-white shadow-sm print:rounded-none print:shadow-none">
@@ -443,16 +517,16 @@ export default function PublicResultsPage() {
                             if (!scheduledCodes.includes(s.code)) {
                               return (
                                 <td key={s.code} className="td text-center text-slate-300">
-                                  —
+                                  -
                                 </td>
                               )
                             }
                             const missing = classRows.filter(
-                              (r) => r.scores?.[s.code] === null || r.scores?.[s.code] === undefined,
+                              (r) => toValidNumber(r.scores?.[s.code]) === null,
                             ).length
                             return (
                               <td key={s.code} className="td text-center">
-                                {missing > 0 ? missing : 0}
+                                {missing}
                               </td>
                             )
                           })}

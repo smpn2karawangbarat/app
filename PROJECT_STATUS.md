@@ -2,7 +2,7 @@
 
 **Proyek:** SIM Sekolah (WebApp Digitalisasi Sekolah)
 **Sekolah percontohan:** SMPN 2 Karawang Barat
-**Tanggal status:** 2026-12-12 (pembaruan terakhir: fix crash halaman publik `/publik/hasil` React #310, lihat `CHANGELOG.md` 0.24.1; typecheck dan build lulus, uji browser menunggu verifikasi)
+**Tanggal status:** 2026-12-12 (pembaruan terakhir: fix crash halaman publik `/publik/hasil` React #310 dan revisi tabel hasil publik dengan kolom Rata-rata + scroll dinamis, lihat `CHANGELOG.md` 0.24.1 dan 0.24.2; typecheck dan build lulus, uji browser menunggu verifikasi)
 **Tahap:** Tahap 1 & 2 selesai; Tahap B (CRUD Data Referensi + Akun) — **BERJALAN**, Fase A + LJO Fase B–D DONE
 **Status keseluruhan:** **STAGING / UJI COBA TERBATAS** — database online, hosting GitHub Pages, dan akun nyata Admin/Operator/Guru/Siswa sudah aktif. Import data produksi tetap menunggu persetujuan.
 

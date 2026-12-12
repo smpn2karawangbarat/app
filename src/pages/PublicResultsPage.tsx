@@ -151,8 +151,11 @@ export default function PublicResultsPage() {
   // Get all score values for highlighting calculation
   const allScores = useMemo(() => {
     const scores: number[] = []
-    for (const row of data?.rows ?? []) {
-      for (const subject of subjects) {
+    const rows = data?.rows ?? []
+    const subjectList = data?.subjects ?? []
+    
+    for (const row of rows) {
+      for (const subject of subjectList) {
         const score = row.scores?.[subject.code]
         if (score !== null && score !== undefined) {
           scores.push(Number(score))
@@ -160,7 +163,7 @@ export default function PublicResultsPage() {
       }
     }
     return scores
-  }, [data?.rows, subjects])
+  }, [data])
 
   return (
     <div className="min-h-screen bg-slate-100 py-6 print:bg-white print:py-0">

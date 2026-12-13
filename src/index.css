@@ -349,3 +349,73 @@ body {
 [data-mode='dark'] .text-violet-700 {
   color: #c4b5fd !important;
 }
+
+/* ------------------------------------------------------------------------- */
+/* Latar kotak-kotak untuk pratinjau PNG transparan (TTD / logo / stempel)   */
+/* ------------------------------------------------------------------------- */
+.checkerboard-bg {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+    linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Cetak A4 Biodata Rapor                                                    */
+/* ------------------------------------------------------------------------- */
+@page {
+  size: A4 portrait;
+  margin: 14mm 16mm;
+}
+
+.biodata-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 16mm 18mm;
+  background: #ffffff;
+  color: #000000;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 11pt;
+  line-height: 1.4;
+  position: relative;
+  box-sizing: border-box;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  .lg\:pl-64 {
+    padding-left: 0 !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  .biodata-sheet {
+    width: auto !important;
+    min-height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    page-break-after: always;
+    break-after: page;
+  }
+  .biodata-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}

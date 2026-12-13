@@ -11,15 +11,15 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **60 file** (50 lama + `20261211140000_makeup_all_perf2.sql` + 6 migrasi Fase 1 `20261213090000`-`20261213090500` + 3 migrasi Fase 2 `20261213100000`-`20261213110000`) |
+| Migrasi | **61 file** (50 lama + `20261211140000_makeup_all_perf2.sql` + 6 migrasi Fase 1 `20261213090000`-`20261213090500` + 3 migrasi Fase 2 `20261213100000`-`20261213110000` + 1 migrasi Fase 3 `20261213120000_biodata_rpc_and_regions.sql`) |
 | Tabel `public` | **47** (33 lama + 14 tabel Fase 1; terukur di database lokal setelah `db reset`) |
-| Fungsi `public` | **128** (124 lama + `dapodik_sync_preview`, `dapodik_sync_apply`, `dapodik_compare_rows`, `dapodik_compare_resolve`) |
+| Fungsi `public` | **149** (124 lama + 4 Fase 2 + 21 Fase 3: 11 RPC pengaturan + 10 RPC biodata RBAC) |
 | RLS aktif | **47 / 47 tabel** (terukur di database lokal) |
-| Policy RLS | **94** (terukur di database lokal setelah `db reset`) |
-| Storage bucket | **2** (terukur): `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) dan `school-assets` (privat, Fase 1.4) |
-| Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
-| Uji E2E | **255 lulus, 0 gagal** (lokal, setelah `db reset`; Fase 2 menambah 30 uji: 26 sinkron + 4 pembanding) (`node scripts/test-e2e.mjs`) |
-| Build frontend | `npm run typecheck` & `npm run build` lulus (Vite + TypeScript) |
+| Policy RLS | **95** (terukur di database lokal setelah `db reset`; +1 `student_photos_select_ortu` untuk foto anak tertaut) |
+| Storage bucket | **2** (terukur): `student-photos` (privat, JPG/JPEG/PNG, maks 2 MB) dan `school-assets` (privat, Fase 1.4; logo/stempel/TTD PNG) |
+| Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun, **48 wilayah Karawang** (Fase 3) |
+| Uji E2E | **282 lulus, 0 gagal** (lokal, setelah `db reset`; Fase 2 +30 uji, Fase 3 +27 uji: settings/RBAC/workflow/audit) (`node scripts/test-e2e.mjs`) |
+| Build frontend | `npm run typecheck` & `npm run build` lulus (Vite + TypeScript; bundle 1.42 MB) |
 
 ---
 
@@ -86,6 +86,7 @@
 | `20261213100000_sync_category2_fields.sql` | Fase 2.0: perluasan `field_key` Kategori 2 ortu/wali, `student_guardians.is_alive`, `biodata_supplements.has_guardian` |
 | `20261213100100_sync_rpc_student.sql` | Fase 2.2-2.3: RPC `dapodik_sync_preview` & `dapodik_sync_apply` (Peserta Didik) |
 | `20261213110000_sync_compare_rpc.sql` | Fase 2.6: RPC `dapodik_compare_rows` & `dapodik_compare_resolve` |
+| `20261213120000_biodata_rpc_and_regions.sql` | Fase 3: `biodata_supplements.dusun`, seed 43 wilayah Karawang (Perda 16/2023), 11 RPC pengaturan (`biodata_settings_get`, `biodata_period_upsert`, `biodata_print_settings_save`, `biodata_kepsek_save/delete`, `biodata_region_upsert/delete`), 10 RPC biodata RBAC (`biodata_list`, `biodata_detail`, `biodata_batch_print_data`, `biodata_save_student/guardian`, `biodata_submit`, `biodata_validate`, `biodata_finalize`, `biodata_unlock`), policy baca foto untuk orang tua tertaut |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -748,3 +749,15 @@ Catatan penting:
 | `20261213100100_sync_rpc_student.sql` | RPC `dapodik_sync_preview` (dry-run) dan `dapodik_sync_apply` (chunk 400 baris, `dapodik_id_map`, `app.sync_ctx=on` untuk Kategori 1, pembandingan Kategori 2 dua nilai, tanpa delete, menandai `is_present`, tidak pernah membuat akun otomatis) |
 | `20261213110000_sync_compare_rpc.sql` | RPC `dapodik_compare_rows` (daftar selisih Kategori 2 per tingkat/rombel/status/field dengan cast `c.grade_level::int`) dan `dapodik_compare_resolve` (`copy_to_sim`, `acknowledge`, `pending_dapodik` + audit) |
 | Frontend & Navigasi | `src/lib/sync-package.ts` (parser paket v2.0 JSON/CSV + whitelist/forbidden keys), `src/pages/import/SinkronDapodikPage.tsx`, `src/pages/import/DapodikComparePage.tsx`, `src/navigation.ts`, `src/App.tsx` |
+
+---
+
+## 30. Fase 3 Biodata Rapor Digital & Pengaturan Kepala Sekolah (2026-12-13) - DIJALANKAN LOKAL, E2E 282 LULUS / 0 GAGAL
+
+**Status:** selesai dan terverifikasi lokal (2026-12-13): `npm run db:reset` menerapkan 61 migrasi tanpa error, `npm test` = 7 PASS (`biodata-format.test.ts`), `npm run typecheck` bersih, `npm run build` sukses (1.42 MB), dan `node scripts/test-e2e.mjs` = **282 lulus, 0 gagal** (+27 uji baru dari Fase 3).
+
+| Komponen | Isi |
+|---|---|
+| `20261213120000_biodata_rpc_and_regions.sql` | Kolom `biodata_supplements.dusun`, seed 43 wilayah Karawang (untuk sekolah NPSN 20217931), `can_view_student_photo_path`, policy `student_photos_select_ortu`, 11 fungsi/RPC pengaturan (`_biodata_resolve_ay`, `is_biodata_period_open`, `resolve_active_kepsek`, `biodata_settings_get`, `biodata_period_upsert`, `biodata_print_settings_save`, `biodata_kepsek_save`, `biodata_kepsek_delete`, `biodata_region_upsert`, `biodata_region_delete`, helper internal), 10 RPC biodata RBAC (`biodata_list`, `biodata_detail`, `biodata_batch_print_data`, `biodata_save_student`, `biodata_save_guardian`, `biodata_submit`, `biodata_validate`, `biodata_finalize`, `biodata_unlock`) |
+| `supabase/seed.sql` | Seed 48 wilayah Kab. Karawang pada `region_reference` untuk pengujian lokal pasca `db reset` |
+| Frontend & Navigasi | `src/lib/biodata-format.ts` (+7 unit tests), `src/lib/biodata-types.ts`, `src/lib/signed-urls.ts`, `src/components/BiodataSheet.tsx` (cetak A4 + watermark `DRAFT`), `src/pages/BiodataPage.tsx`, `src/pages/BiodataFormPage.tsx` (5 tab, Kategori 1 terkunci, Status Hidup Ayah/Ibu, validasi Wali), `src/pages/BiodataPrintPage.tsx` (batch chunk 50), `src/pages/systems/BiodataSettingsPage.tsx` (periode, Kepsek 3 tahun default + TTD PNG transparan di `school-assets`, logo/stempel, wilayah), `src/navigation.ts`, `src/App.tsx`, `src/index.css` |

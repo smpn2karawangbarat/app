@@ -19,6 +19,10 @@ import MonitoringPage from './pages/MonitoringPage'
 import AssessmentPage from './pages/AssessmentPage'
 import LjoPage from './pages/LjoPage'
 import PublicResultsPage from './pages/PublicResultsPage'
+import BiodataPage from './pages/BiodataPage'
+import BiodataFormPage from './pages/BiodataFormPage'
+import BiodataPrintPage from './pages/BiodataPrintPage'
+import BiodataSettingsPage from './pages/systems/BiodataSettingsPage'
 import {
   SekolahPage,
   TahunPelajaranPage,
@@ -81,7 +85,15 @@ function Protected() {
   return <Outlet />
 }
 
-function Guard({ path, children }: { path: string; children: ReactNode }) {
+function Guard({
+  path,
+  allowedRoles,
+  children,
+}: {
+  path: string
+  allowedRoles?: AppRole[] | 'all'
+  children: ReactNode
+}) {
   const { context } = useAuth()
   const item = findItem(path)
   const roles: AppRole[] = context?.roles?.length
@@ -90,7 +102,8 @@ function Guard({ path, children }: { path: string; children: ReactNode }) {
       ? [context.primary_role]
       : []
 
-  if (item && !canAccess(item.roles, roles)) {
+  const effectiveRoles = allowedRoles ?? item?.roles
+  if (effectiveRoles && !canAccess(effectiveRoles, roles)) {
     return (
       <div className="card card-pad text-center">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600">
@@ -124,11 +137,14 @@ const PAGE_ELEMENTS: Record<string, ReactNode> = {
   '/email-belajar': <EmailBelajarPage />,
   '/akademik/penilaian': <AssessmentPage />,
   '/ljo': <LjoPage />,
+  '/biodata': <BiodataPage />,
+  '/biodata/saya': <BiodataFormPage />,
   '/kesiswaan/ekskul': <EkskulPage />,
   '/import': <ImportWizard />,
   '/import/sinkron': <SinkronDapodikPage />,
   '/import/pembanding': <DapodikComparePage />,
   '/import/riwayat': <ImportHistoryPage />,
+  '/sistem/biodata-pengaturan': <BiodataSettingsPage />,
   '/sistem/pengguna': <UsersPage />,
   '/sistem/monitoring': <MonitoringPage />,
   '/sistem/audit': <AuditLogPage />,
@@ -197,6 +213,28 @@ export default function App() {
               }
             />
           ))}
+          <Route
+            path="/biodata/cetak"
+            element={
+              <Guard
+                path="/biodata/cetak"
+                allowedRoles={['superadmin', 'operator', 'kepala_sekolah', 'wali_kelas']}
+              >
+                <BiodataPrintPage />
+              </Guard>
+            }
+          />
+          <Route
+            path="/biodata/:studentId"
+            element={
+              <Guard
+                path="/biodata/:studentId"
+                allowedRoles={['superadmin', 'operator', 'kepala_sekolah', 'wali_kelas', 'siswa']}
+              >
+                <BiodataFormPage />
+              </Guard>
+            }
+          />
           <Route
             path="/profil"
             element={

@@ -47,7 +47,7 @@ Baca file ini di awal setiap sesi. Jangan membaca dokumen detail kecuali relevan
 ## 4. Alur kerja
 
 - Awal sesi: `git status`, `git log -5`; pilih satu item (prioritas FIX, lalu WIP, lalu TODO).
-- Satu fitur per iterasi. Uji: `npm run typecheck`, `npm run build`, `node scripts/test-e2e.mjs` (baseline terakhir tercatat 255 PASS / 0 FAIL; jalankan lokal setelah `npm run db:reset`).
+- Satu fitur per iterasi. Uji: `npm run typecheck`, `npm run build`, `node scripts/test-e2e.mjs` (baseline terakhir tercatat 282 PASS / 0 FAIL; jalankan lokal setelah `npm run db:reset`).
 - Status DONE hanya dengan bukti uji nyata. Jangan mengarang hash commit atau angka uji.
 - Perbarui dokumen status setelah fitur selesai; commit dengan pesan jelas (`feat(...)`, `fix(...)`, `docs(...)`).
 - Wajib minta persetujuan sebelum: akun nyata massal, reset password, perintah yang menghapus/menimpa data, import produksi, `db push` ke online, merge ke `main` bila build/uji gagal.
@@ -67,14 +67,14 @@ Baca file ini di awal setiap sesi. Jangan membaca dokumen detail kecuali relevan
 
 ## 6. Rencana Aktif: Sinkron Dapodik, Biodata Rapor, Portal Orang Tua
 
-Status: **Fase 0, Fase 1, dan Fase 2 DONE (terverifikasi lokal 2026-12-13, E2E 255/0).** Fase 3 dan Fase 4 siap dikerjakan. Dokumen desain: `BLUEPRINT_DAPODIK_BIODATA.md`.
+Status: **Fase 0, 1, 2, dan 3 DONE (terverifikasi lokal 2026-12-13, E2E 282/0).** Fase 4 siap dikerjakan. Dokumen desain: `BLUEPRINT_DAPODIK_BIODATA.md`.
 
 | Fase | Isi | Status |
 |---|---|---|
 | 0 | Gerbang keputusan sekolah (D-1 s.d. D-7) dan verifikasi 40 kolom `getPesertaDidik` | DONE (disetujui sekolah 2026-12-13) |
 | 1 | Migrasi/skema DB dan RLS (checklist 1.1 s.d. 1.7, lihat blueprint bagian 6) | DONE (lokal: `db reset` 57 migrasi tanpa error, E2E 225 lulus / 0 gagal) |
 | 2 | Engine sinkron Opsi A dan Halaman Pembanding Operator | DONE (lokal: `db reset` 60 migrasi tanpa error, `typecheck`/`build` sukses, E2E 255 lulus / 0 gagal) |
-| 3 | Formulir dan cetakan Biodata Rapor + RBAC Walas/Siswa | TODO |
+| 3 | Formulir dan cetakan Biodata Rapor + RBAC Walas/Siswa | DONE (lokal: `db reset` 61 migrasi tanpa error, `typecheck`/`build` sukses, E2E 282 lulus / 0 gagal) |
 | 4 | Portal akun login Orang Tua | TODO |
 
 Aturan untuk agent yang mengerjakan rencana ini:
@@ -112,3 +112,15 @@ Aturan untuk agent yang mengerjakan rencana ini:
 - [x] 2.8 Pengecualian terbatas `SENSITIVE_PATTERNS` (SELESAI secara desain 2026-12-13): Import Wizard umum (`import-config.ts`) tidak berubah sesuai blueprint. Sinkron Dapodik memakai parser terpisah `sync-package.ts` dengan daftar putih dan terlarang sendiri (FORBIDDEN_PACKAGE_KEYS). Pembagian tanggung jawab sudah tepat.
 - [x] 2.9 Perbaikan TypeScript (SELESAI 2026-12-13, verifikasi manual): diperbaiki 5 masalah di `SinkronDapodikPage.tsx` (Alert tidak menerima prop className, tag div tidak seimbang di baris 248-260, indentasi AlertTriangle di 3 tempat). `DapodikComparePage.tsx` sudah benar. Semua Alert: 5 pembuka + 5 penutup seimbang. Node.js tidak tersedia di environment untuk menjalankan `npm run typecheck`; verifikasi dilakukan manual dengan membaca kode, grep struktur JSX, dan mengecek import statement. Berikutnya: 2.10 build dan E2E (menunggu environment dengan Node.js)
 - [x] 2.10 Build dan E2E final Fase 2 (SELESAI 2026-12-13): diperbaiki cast `c.grade_level::int` pada `dapodik_compare_rows`, error TS pada `SinkronDapodikPage.tsx`, `TableExportToolbar` & token `brand-*` pada `DapodikComparePage.tsx`, dan ditambah 4 uji E2E Pembanding di `scripts/test-e2e.mjs`. Hasil lokal setelah `npm run db:reset` (60 migrasi): `npm run typecheck` (0 error), `npm run build` (sukses), `node scripts/test-e2e.mjs` = **255 lulus / 0 gagal**. Baseline E2E baru: 255 lulus / 0 gagal.
+
+**Posisi Fase 3** (Biodata Rapor Digital; perbarui setiap selesai satu sub-tugas; uji hanya di Supabase lokal 127.0.0.1):
+
+- [x] 3.0 `20261213120000_biodata_rpc_and_regions.sql` (DIJALANKAN lokal 2026-12-13: `db:reset` = 61 migrasi, seed 43 wilayah Karawang + 11 RPC pengaturan + 10 RPC biodata RBAC terverifikasi)
+- [x] 3.1 `src/lib/biodata-format.ts` + `biodata-format.test.ts` (DIBUAT 2026-12-13): 7 unit tests (RT satu digit, awalan ganda, wali sama dengan ayah/ibu, tanggal tidak valid, romawi, deceased occupation, region unlisted); `npm test` = 7 PASS
+- [x] 3.2 Types `src/lib/biodata-types.ts` + signed URLs `src/lib/signed-urls.ts` (DIBUAT 2026-12-13)
+- [x] 3.3 `BiodataPage.tsx` (list + filters + batch finalize) dan `BiodataFormPage.tsx` (5 tabs: Identitas/Alamat/Ortu/Foto/Pratinjau; workflow actions) (DIBUAT 2026-12-13)
+- [x] 3.4 `BiodataSheet.tsx` + CSS cetak A4 + `BiodataPrintPage.tsx` (batch chunk 50 + watermark DRAFT) (DIBUAT 2026-12-13)
+- [x] 3.5 `/sistem/biodata-pengaturan` (BiodataSettingsPage.tsx): periode, Kepsek CRUD, TTD PNG transparan + checkerboard preview, logo/stamp upload, region CRUD (DIBUAT 2026-12-13)
+- [x] 3.6 Navigasi + routing (DIBUAT 2026-12-13): `/biodata`, `/biodata/saya`, `/biodata/cetak`, `/biodata/:studentId`, `/sistem/biodata-pengaturan` dengan `allowedRoles` override di Guard
+- [x] 3.7 Seed wilayah (DIPERBAIKI 2026-12-13): 48 wilayah Karawang ditambahkan ke `seed.sql` untuk database lokal
+- [x] 3.8 Uji E2E Fase 3 (DIJALANKAN lokal 2026-12-13): +27 test (settings/kepsek TTD PNG/RBAC periode/Kategori 1 lock/Status Hidup meninggal/validasi Wali/workflow submit-validate-finalize-unlock/batch print/audit log). Hasil: `npm run typecheck` (0 error), `npm run build` (1.42 MB bundle), `node scripts/test-e2e.mjs` = **282 lulus / 0 gagal**. Baseline E2E baru: 282 lulus / 0 gagal.

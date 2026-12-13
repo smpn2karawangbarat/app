@@ -22,6 +22,8 @@ import {
   Library,
   BarChart3,
   FileText,
+  IdCard,
+  SlidersHorizontal,
   ShieldCheck,
   UserCog,
   ScrollText,
@@ -106,6 +108,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Kesiswaan',
     icon: Trophy,
     items: [
+      { label: 'Biodata Rapor', to: '/biodata', icon: IdCard, status: 'ready', roles: [...STAFF, 'wali_kelas'], description: 'Pengisian, validasi wali kelas, finalisasi, dan cetak A4 biodata' },
+      { label: 'Biodata Saya', to: '/biodata/saya', icon: IdCard, status: 'ready', roles: ['siswa'], description: 'Lengkapi dan ajukan biodata rapor peserta didik' },
       { label: 'Ekstrakurikuler', to: '/kesiswaan/ekskul', icon: Sparkles, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Prestasi', to: '/kesiswaan/prestasi', icon: Trophy, status: 'wip', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Bimbingan Konseling', to: '/kesiswaan/bk', icon: Users, status: 'wip', roles: [...STAFF, 'guru', 'wali_kelas'] },
@@ -134,6 +138,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Sistem',
     icon: Settings,
     items: [
+      { label: 'Pengaturan Biodata', to: '/sistem/biodata-pengaturan', icon: SlidersHorizontal, status: 'ready', roles: ADMIN, description: 'Periode pengisian, Kepala Sekolah, TTD PNG, dan referensi wilayah' },
       { label: 'Pengguna & Role', to: '/sistem/pengguna', icon: UserCog, status: 'ready', roles: ['superadmin'] },
       { label: 'Monitoring Pengguna', to: '/sistem/monitoring', icon: Activity, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Audit Log', to: '/sistem/audit', icon: ScrollText, status: 'ready', roles: ['superadmin', 'kepala_sekolah'] },

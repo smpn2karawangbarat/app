@@ -2558,6 +2558,179 @@ async function main() {
   }
 
   /* ------------------------------------------------------------------ */
+  section('Fase 3: Biodata Rapor Digital, RBAC & Pengaturan Kepsek')
+  if (!svc || !ph7?.id || !ph8?.id || !activeYear?.id) {
+    check('Fase 3: prasyarat seed dan service_role tersedia', false)
+  } else {
+    let kepsekSavedId = null
+    let sigPath = null
+    try {
+      // 1. Pengaturan cetak & Kepsek + TTD PNG transparan
+      const cfg = await admin.rpc('biodata_settings_get', { p_academic_year_id: activeYear.id })
+      check('Biodata settings: wilayah Karawang ter-seed', !cfg.error && (cfg.data?.regions ?? []).length >= 30, cfg.error?.message ?? `${cfg.data?.regions?.length ?? 0} wilayah`)
+
+      const badKepsek = await admin.rpc('biodata_kepsek_save', {
+        p_full_name: 'Kepsek Uji',
+        p_signature_path: `${adminCtx.school_id}/signature/salah.jpg`,
+        p_is_default: true,
+      })
+      check('Kepsek: TTD non-PNG ditolak', Boolean(badKepsek.error), badKepsek.error?.message)
+
+      const pngBuf = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+        'base64',
+      )
+      sigPath = `${adminCtx.school_id}/signature/e2e-ttd-${Date.now()}.png`
+      const upSig = await admin.storage.from('school-assets').upload(sigPath, pngBuf, { upsert: true, contentType: 'image/png' })
+      check('Kepsek: unggah TTD PNG ke bucket privat school-assets berhasil', !upSig.error, upSig.error?.message)
+
+      const sigUrl = await admin.storage.from('school-assets').createSignedUrl(sigPath, 60)
+      check('Kepsek: signed URL TTD dapat dibuat', Boolean(sigUrl.data?.signedUrl), sigUrl.error?.message)
+
+      const saveKep = await admin.rpc('biodata_kepsek_save', {
+        p_full_name: 'Dr. Kepsek E2E, M.Pd.',
+        p_nip: '197501012000011001',
+        p_signature_path: sigPath,
+        p_is_default: true,
+        p_is_active: true,
+      })
+      kepsekSavedId = saveKep.data?.id ?? null
+      check('Kepsek: simpan default (berlaku 3 tahun terakhir) berhasil', !saveKep.error && Boolean(kepsekSavedId), saveKep.error?.message)
+
+      const guruKep = await guru.rpc('biodata_kepsek_save', { p_full_name: 'Ilegal', p_is_default: true })
+      check('Kepsek: guru ditolak mengubah pengaturan Kepsek', Boolean(guruKep.error), guruKep.error?.message)
+
+      // 2. Periode tutup: siswa ditolak, walas rombel binaan boleh, walas rombel lain ditolak
+      await admin.rpc('biodata_period_upsert', { p_academic_year_id: activeYear.id, p_is_open: false })
+      const siswaClosed = await siswa.rpc('biodata_save_student', {
+        p_student_id: ph7.id,
+        p_payload: { address: 'Alamat Ditolak' },
+        p_academic_year_id: activeYear.id,
+      })
+      check('RBAC: siswa edit saat periode tutup ditolak', Boolean(siswaClosed.error) && /PERIODE_BIODATA_TUTUP/.test(siswaClosed.error.message), siswaClosed.error?.message)
+
+      const walasOther = await guru.rpc('biodata_save_student', {
+        p_student_id: ph8.id,
+        p_payload: { address: 'Alamat Kelas Lain' },
+        p_academic_year_id: activeYear.id,
+      })
+      check('RBAC: wali kelas mengedit siswa rombel lain ditolak', Boolean(walasOther.error), walasOther.error?.message)
+
+      const walasOwn = await guru.rpc('biodata_save_student', {
+        p_student_id: ph7.id,
+        p_payload: { address: 'Jl. Tuparev No. 10', rt: '5', rw: '2', kelurahan: 'Nagasari', kecamatan: 'Karawang Barat' },
+        p_academic_year_id: activeYear.id,
+      })
+      check('RBAC: wali kelas mengedit siswa binaan meski periode tutup berhasil', !walasOwn.error && walasOwn.data?.ok === true, walasOwn.error?.message)
+
+      // 3. Kategori 1 terkunci di RPC biodata_save_student
+      await admin.rpc('biodata_period_upsert', { p_academic_year_id: activeYear.id, p_is_open: true })
+      const cat1Attempt = await siswa.rpc('biodata_save_student', {
+        p_student_id: ph7.id,
+        p_payload: { full_name: 'NAMA DIUBAH' },
+        p_academic_year_id: activeYear.id,
+      })
+      check('RBAC: edit Kategori 1 via biodata_save_student ditolak (FIELD_LOCKED)', Boolean(cat1Attempt.error) && /FIELD_LOCKED/.test(cat1Attempt.error.message), cat1Attempt.error?.message)
+
+      // 4. Siswa edit saat periode buka, Status Hidup Ayah meninggal, validasi Wali wajib
+      const siswaOpen = await siswa.rpc('biodata_save_student', {
+        p_student_id: ph7.id,
+        p_payload: {
+          status_dalam_keluarga: 'Anak Kandung',
+          jenis_tinggal: 'Wali',
+          admitted_class: '7.A',
+          admitted_date: '2026-07-15',
+          dusun: 'Krajan I',
+        },
+        p_academic_year_id: activeYear.id,
+      })
+      check('RBAC: siswa mengisi suplemen saat periode buka berhasil', !siswaOpen.error && siswaOpen.data?.ok === true, siswaOpen.error?.message)
+
+      const ayahMeninggal = await siswa.rpc('biodata_save_guardian', {
+        p_student_id: ph7.id,
+        p_relation: 'ayah',
+        p_payload: { full_name: 'Almarhum Ayah Uji', is_alive: false, occupation: 'Wiraswasta' },
+        p_academic_year_id: activeYear.id,
+      })
+      check('Ortu: Status Hidup Ayah meninggal tersimpan', !ayahMeninggal.error && ayahMeninggal.data?.ok === true, ayahMeninggal.error?.message)
+      const det1 = await siswa.rpc('biodata_detail', { p_student_id: ph7.id, p_academic_year_id: activeYear.id })
+      check('Ortu: pekerjaan Ayah meninggal terkunci ke Sudah Meninggal', det1.data?.guardians?.ayah?.occupation === 'Sudah Meninggal', det1.data?.guardians?.ayah?.occupation)
+      check('Kepsek: detail biodata memuat Kepsek default & TTD', det1.data?.kepsek?.full_name === 'Dr. Kepsek E2E, M.Pd.' && det1.data?.kepsek?.signature_path === sigPath)
+
+      const badSubmit = await siswa.rpc('biodata_submit', { p_student_id: ph7.id, p_academic_year_id: activeYear.id })
+      check('Validasi Wali: submit dengan jenis_tinggal=Wali tanpa data wali lengkap ditolak', Boolean(badSubmit.error) && /DATA_WALI_BELUM_LENGKAP/.test(badSubmit.error.message), badSubmit.error?.message)
+
+      await siswa.rpc('biodata_save_guardian', {
+        p_student_id: ph7.id,
+        p_relation: 'wali',
+        p_payload: {
+          full_name: 'Wali E2E',
+          hubungan_wali: 'Kakek / Nenek',
+          occupation: 'Pensiunan',
+          phone: '08123456789',
+          address: 'Jl. Kertabumi No. 5',
+        },
+        p_academic_year_id: activeYear.id,
+      })
+      const okSubmit = await siswa.rpc('biodata_submit', { p_student_id: ph7.id, p_academic_year_id: activeYear.id })
+      check('Alur kerja: siswa mengajukan biodata berhasil (diajukan)', !okSubmit.error && okSubmit.data?.status === 'diajukan', okSubmit.error?.message)
+
+      const editAfterSubmit = await siswa.rpc('biodata_save_student', {
+        p_student_id: ph7.id,
+        p_payload: { dusun: 'Ditolak' },
+        p_academic_year_id: activeYear.id,
+      })
+      check('RBAC: siswa tidak dapat mengedit setelah status diajukan', Boolean(editAfterSubmit.error) && /BIODATA_SUDAH_DIAJUKAN/.test(editAfterSubmit.error.message), editAfterSubmit.error?.message)
+
+      // 5. Validasi Walas, Finalisasi Admin, Cetak Massal, Buka Kunci
+      const siswaValidate = await siswa.rpc('biodata_validate', { p_student_id: ph7.id, p_academic_year_id: activeYear.id })
+      check('Alur kerja: siswa ditolak melakukan validasi', Boolean(siswaValidate.error), siswaValidate.error?.message)
+
+      const walasValidate = await guru.rpc('biodata_validate', { p_student_id: ph7.id, p_academic_year_id: activeYear.id })
+      check('Alur kerja: wali kelas binaan memvalidasi biodata (divalidasi_walas)', !walasValidate.error && walasValidate.data?.status === 'divalidasi_walas', walasValidate.error?.message)
+
+      const walasFinalize = await guru.rpc('biodata_finalize', { p_student_ids: [ph7.id], p_academic_year_id: activeYear.id })
+      check('Alur kerja: wali kelas ditolak memfinalisasi (hanya Admin)', Boolean(walasFinalize.error), walasFinalize.error?.message)
+
+      const adminFinalize = await admin.rpc('biodata_finalize', { p_student_ids: [ph7.id], p_academic_year_id: activeYear.id })
+      check('Alur kerja: admin memfinalisasi & mengunci biodata (final)', !adminFinalize.error && adminFinalize.data?.status === 'final', adminFinalize.error?.message)
+
+      const editLocked = await guru.rpc('biodata_save_student', {
+        p_student_id: ph7.id,
+        p_payload: { dusun: 'Terkunci' },
+        p_academic_year_id: activeYear.id,
+      })
+      check('Alur kerja: wali kelas tidak bisa edit biodata berstatus final', Boolean(editLocked.error) && /BIODATA_TERKUNCI/.test(editLocked.error.message), editLocked.error?.message)
+
+      const batchFinal = await admin.rpc('biodata_batch_print_data', {
+        p_classroom_id: CLASS_7A,
+        p_academic_year_id: activeYear.id,
+        p_include_draft: false,
+      })
+      check('Cetak massal: include_draft=false hanya memuat siswa final', !batchFinal.error && (batchFinal.data?.items ?? []).length === 1 && batchFinal.data.items[0].student.id === ph7.id, batchFinal.error?.message)
+
+      const unlockNoReason = await admin.rpc('biodata_unlock', { p_student_id: ph7.id, p_reason: '   ', p_academic_year_id: activeYear.id })
+      check('Alur kerja: buka kunci tanpa alasan ditolak', Boolean(unlockNoReason.error), unlockNoReason.error?.message)
+
+      const unlockOk = await admin.rpc('biodata_unlock', { p_student_id: ph7.id, p_reason: 'Uji E2E buka kunci', p_academic_year_id: activeYear.id })
+      check('Alur kerja: admin membuka kunci biodata ke draf', !unlockOk.error && unlockOk.data?.status === 'draft' && unlockOk.data?.locked === false, unlockOk.error?.message)
+
+      const { data: auditUnlock } = await svc.from('audit_logs').select('action, metadata').eq('record_id', ph7.id).eq('action', 'UNLOCK').order('changed_at', { ascending: false }).limit(1).maybeSingle()
+      check('Audit: pembukaan kunci tercatat dengan alasan di audit_logs', auditUnlock?.metadata?.reason === 'Uji E2E buka kunci', JSON.stringify(auditUnlock))
+    } finally {
+      await svc.from('biodata_status').delete().eq('student_id', ph7.id)
+      await svc.from('biodata_supplements').delete().eq('student_id', ph7.id)
+      await svc.from('student_guardians').delete().eq('student_id', ph7.id)
+      await svc.from('profile_field_values').delete().eq('student_id', ph7.id)
+      await svc.from('profile_compare_status').delete().eq('student_id', ph7.id)
+      await svc.from('biodata_periods').delete().eq('academic_year_id', activeYear.id)
+      if (kepsekSavedId) await svc.from('kepala_sekolah_periode').delete().eq('id', kepsekSavedId)
+      if (sigPath) await admin.storage.from('school-assets').remove([sigPath])
+      check('Fase 3: data dummy biodata & kepsek dibersihkan', true)
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
   console.log('\n' + '='.repeat(64))
   console.log(`HASIL: ${passed} lulus, ${failed} gagal`)
   if (failed > 0) {

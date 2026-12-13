@@ -96,9 +96,9 @@ Larangan keras:
 | 7 | Asesmen dan Penilaian | TODO | - |
 | 8 | LMS | TODO | - |
 | 9 | Jurnal Siswa | TODO | - |
-| 10 | Integrasi e-Rapor dan Dapodik lanjutan | HOLD | Menunggu kelayakan dan izin |
+| 10 | Integrasi e-Rapor dan Dapodik lanjutan | WIP (Sinkron Opsi A via unggah berkas disetujui 2026-12-13) | BLUEPRINT_DAPODIK_BIODATA.md Fase 2; Sinkron v1 = Peserta Didik. Tanpa endpoint langsung/Sync Agent (C-12 tetap HOLD) |
 | 11 | Email Belajar dan Google Auth | HOLD | Menunggu kebijakan usia/kebijakan sekolah |
-| 12 | Portal Orang Tua | HOLD | Tahap 2 |
+| 12 | Portal Orang Tua | WIP (rancangan disetujui sekolah 2026-12-13) | BLUEPRINT_DAPODIK_BIODATA.md Fase 4; menunggu Fase 1-3 |
 | 13 | AI dan otomatisasi lanjutan | HOLD | - |
 
 Status rinci Tahap B (sedang berjalan):
@@ -198,7 +198,7 @@ AI Agent mengambil satu item, mengerjakan sampai lolos uji, memperbarui dokumen,
 | C-07 | LMS (materi, tugas, gradebook) | TODO |
 | C-08 | Jurnal Siswa | TODO |
 | C-09 | Ekspor e-Rapor (format resmi) | HOLD |
-| C-10 | Portal Orang Tua | HOLD |
+| C-10 | Portal Orang Tua | WIP (rancangan disetujui 2026-12-13; lihat BLUEPRINT_DAPODIK_BIODATA.md Fase 4) |
 | C-11 | Google Workspace / email belajar | HOLD |
 | C-12 | Local Sync Agent Dapodik | HOLD |
 | C-13 | AI (kisi-kisi, soal, analisis) | HOLD |
@@ -230,7 +230,8 @@ Setiap modul baru menambah tabel baru, tidak mengubah tabel inti yang sudah stab
 | Perkembangan Ekskul | extracurricular_progress | TODO |
 | Nilai/Deskripsi Ekskul | extracurricular_grades | TODO |
 | Laporan Ekskul | extracurricular_reports | TODO |
-| Orang Tua | guardians, guardian_links | HOLD |
+| Orang Tua | guardian_accounts, guardian_student_links, guardian_link_codes, student_guardians | WIP (rancangan disetujui 2026-12-13; migrasi Fase 1) |
+| Sinkron Dapodik Opsi A | dapodik_sync_runs, dapodik_id_map, profile_field_values, profile_compare_status, biodata_supplements, biodata_status, biodata_periods, biodata_print_settings, kepala_sekolah_periode, region_reference | WIP (rancangan disetujui 2026-12-13; migrasi Fase 1) |
 | Sync Agent | dapodik_sync_logs | HOLD |
 
 Aturan skema modular:
@@ -516,6 +517,7 @@ AI Agent WAJIB menambahkan baris baru di sini setiap selesai mengerjakan satu it
 | 2026-12-11 | 1bba222 | B-39: PIN tanggal lahir + susulan semua mapel | PIN `DDMMYYYY` (ikon mata, 5x/5 menit), centang susulan semua mapel; migrasi `20261211120000` diterapkan online; uji RPC PIN & makeup-all dalam transaksi rollback LULUS; migrasi `20261211130000` mengatasi statement timeout susulan; E2E penuh **201 PASS** | DONE |
 | 2026-12-12 | (lihat git log) | Fix crash halaman publik `/publik/hasil` (React #310): 2 `useMemo` dipindah ke atas early return di `PublicResultsPage.tsx` | `npm run typecheck` LULUS; `npm run build` LULUS (1661 modul); E2E dan uji browser terhadap URL event belum dijalankan; tanpa migrasi | FIX (menunggu verifikasi browser) |
 | 2026-12-12 | (lihat git log) | Tabel hasil publik `/publik/hasil`: kolom Rata-rata per siswa, tanpa batas 10 baris (scroll 10 baris terlihat, header sticky), indikator rentang baris dinamis, komponen `GradeTable` | `npm run typecheck` LULUS; `npm run build` LULUS (1661 modul); uji browser dan E2E belum dijalankan; tanpa migrasi | FIX (menunggu verifikasi browser) |
+| 2026-12-13 | (uncommitted) | Blueprint Sinkron Dapodik Opsi A + Biodata Rapor + Portal Orang Tua; Fase 0 selesai (D-1..D-7 disetujui sekolah; 40 kolom getPesertaDidik terverifikasi oleh pemilik proyek) | Dokumentasi saja: BLUEPRINT_DAPODIK_BIODATA.md, AGENTS.md, MASTERPLAN; belum ada kode/migrasi, tanpa uji | DOKUMENTASI |
 | - | - | (baris berikutnya ditambahkan oleh AI Agent) | - | - |
 
 ---
@@ -559,7 +561,7 @@ Tanpa persetujuan tertulis sekolah, AI Agent tidak boleh:
 - Menambahkan integrasi API Dapodik/e-Rapor langsung.
 - Menambahkan modul Presensi/Penilaian/LMS sebelum Tahap B selesai.
 - Mengubah schools.npsn atau tabel referensi inti.
-- Menambahkan data pribadi sensitif (NIK, KK, alamat detail, kontak, KIP/KPS) ke skema.
+- Menambahkan data pribadi sensitif (NIK, KK, KIP/KPS) ke skema. NIK tidak pernah disimpan (D-2). Pengecualian disetujui sekolah 2026-12-13 (D-1/D-3/D-4): alamat, kontak, dan data orang tua/wali boleh disimpan hanya di tabel baru terpisah dengan RLS ketat dan audit (lihat BLUEPRINT_DAPODIK_BIODATA.md bagian 1A).
 - Mengubah strategi auth (menambah Google OAuth, dsb.).
 - Mendeploy ke URL baru tanpa persetujuan.
 
@@ -597,7 +599,7 @@ Tanpa persetujuan tertulis sekolah, AI Agent tidak boleh:
 ## 10. PERSETUJUAN YANG MASIH DITUNGGU DARI SEKOLAH
 
 1. Kebijakan jendela rollback import: 7 hari kalender (saat ini) vs 7 hari kerja.
-2. Kebijakan retensi data pribadi dan akses orang tua.
+2. Kebijakan retensi data pribadi dan akses orang tua: akses orang tua DISETUJUI 2026-12-13 (akun `ortu-<NIPD>`, lihat BLUEPRINT_DAPODIK_BIODATA.md). Masa simpan data (berapa tahun setelah siswa lulus/pindah) belum ditetapkan sekolah; sementara tautan orang tua dinonaktifkan otomatis saat siswa lulus/pindah.
 3. Persetujuan menjalankan import data produksi (setelah file valid tersedia).
 4. Rencana migrasi hosting dari GitHub Pages ke infrastruktur sekolah (jangka menengah).
 

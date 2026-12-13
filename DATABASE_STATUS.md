@@ -11,14 +11,14 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **50 file** (`supabase/migrations/20261201090000` … `20261211130000`) |
-| Tabel `public` | **33** |
-| Fungsi `public` | **121** (117 + 4 fungsi PIN/susulan baru; helper RLS, import, rollback, keamanan, akun, periode/generator/wali kelas, email belajar siswa/guru, ekskul, validasi email, ruang/foto/presence, LJO, analisis butir, mapel agama, rekap, skor ulang, wali kelas, impor jadwal, KKM/remedial, hasil publik, daftar siswa RLS, sLJO, impor LJO alternatif, PIN, susulan semua mapel) |
-| RLS aktif | **33 / 33 tabel** |
-| Policy RLS | **63** |
-| Storage bucket | `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) |
+| Migrasi | **60 file** (50 lama + `20261211140000_makeup_all_perf2.sql` + 6 migrasi Fase 1 `20261213090000`-`20261213090500` + 3 migrasi Fase 2 `20261213100000`-`20261213110000`) |
+| Tabel `public` | **47** (33 lama + 14 tabel Fase 1; terukur di database lokal setelah `db reset`) |
+| Fungsi `public` | **128** (124 lama + `dapodik_sync_preview`, `dapodik_sync_apply`, `dapodik_compare_rows`, `dapodik_compare_resolve`) |
+| RLS aktif | **47 / 47 tabel** (terukur di database lokal) |
+| Policy RLS | **94** (terukur di database lokal setelah `db reset`) |
+| Storage bucket | **2** (terukur): `student-photos` (privat, JPG/JPEG/PNG, maks 1 MB) dan `school-assets` (privat, Fase 1.4) |
 | Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun |
-| Uji E2E | **201 lulus, 0 gagal** (`node scripts/test-e2e.mjs`) |
+| Uji E2E | **255 lulus, 0 gagal** (lokal, setelah `db reset`; Fase 2 menambah 30 uji: 26 sinkron + 4 pembanding) (`node scripts/test-e2e.mjs`) |
 | Build frontend | `npm run typecheck` & `npm run build` lulus (Vite + TypeScript) |
 
 ---
@@ -76,6 +76,16 @@
 | `20261208099000_import_ljo_allow_e.sql` | Terima token E sebagai jawaban kosong pada impor |
 | `20261211120000_makeup_all_and_pin.sql` | PIN tanggal lahir LJO/sLJO (5 percobaan, kunci 5 menit) + susulan semua mapel setelah jadwal terakhir (`assessment_pin_attempts`, `assessment_verify_pin`, `sljo_check_pin`, `assessment_makeup_all_status`, `assessment_set_makeup_all`) |
 | `20261211130000_makeup_all_perf.sql` | Percepat `assessment_set_makeup_all` (join langsung + CTE, tanpa `subject_applies_to_student` per baris) agar tidak kena statement timeout; policy baca `assessment_pin_attempts` untuk admin sekolah |
+| `20261211140000_makeup_all_perf2.sql` | Penyusulan perf kedua `assessment_set_makeup_all`: CTE `submitted` + LEFT JOIN dari 0050 di-inline planner menjadi anti-join lambat (tetap kena timeout 8 detik); diganti `NOT EXISTS` pada unique index `assessment_answers(assessment_subject_id, student_id)`. |
+| `20261213090000_ortu_enum_role.sql` | Fase 1.0: nilai enum `app_role` `orang_tua` |
+| `20261213090100_sync_core.sql` | Fase 1.1: `dapodik_sync_runs`, `dapodik_id_map` + RLS |
+| `20261213090200_profile_biodata.sql` | Fase 1.2: `profile_field_values`, `profile_compare_status`, `student_guardians`, `biodata_supplements` + RLS |
+| `20261213090300_field_lock_trigger.sql` | Fase 1.3: trigger `students_lock_category1` (kunci kolom Kategori 1 kecuali sinkron/definer) |
+| `20261213090400_biodata_workflow.sql` | Fase 1.4: `kepala_sekolah_periode`, `biodata_periods`, `biodata_status`, `biodata_print_settings`, `region_reference`, bucket `school-assets` |
+| `20261213090500_guardian_accounts.sql` | Fase 1.5: seed role `orang_tua`, `guardian_accounts`, `guardian_student_links`, `guardian_link_codes`, `is_guardian_of`, `my_children` |
+| `20261213100000_sync_category2_fields.sql` | Fase 2.0: perluasan `field_key` Kategori 2 ortu/wali, `student_guardians.is_alive`, `biodata_supplements.has_guardian` |
+| `20261213100100_sync_rpc_student.sql` | Fase 2.2-2.3: RPC `dapodik_sync_preview` & `dapodik_sync_apply` (Peserta Didik) |
+| `20261213110000_sync_compare_rpc.sql` | Fase 2.6: RPC `dapodik_compare_rows` & `dapodik_compare_resolve` |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -700,3 +710,41 @@ REST API + `current_user_context` — semuanya berhasil dan sesuai peran.
 | Pivot | 3 tabel per tingkat, tanpa sel kosong `—` |
 | Dokumen | `docs/PUBLIKASI-HASIL.md` |
 | Uji | E2E **200 PASS / 0 FAIL** |
+
+---
+
+## 28. Fase 1 Sinkron Dapodik, Biodata Rapor, Portal Orang Tua (2026-12-13) - DIJALANKAN LOKAL, E2E 225 LULUS / 0 GAGAL
+
+**Status:** diterapkan dan diuji di database LOKAL (2026-12-13): `supabase db reset --local` dari database kosong menerapkan 57 migrasi tanpa error, lalu `node scripts/test-e2e.mjs` = **225 lulus, 0 gagal**. Belum diterapkan ke database online (`db push` butuh persetujuan). Angka ringkasan di bagian 1 sudah diperbarui dari hasil pengukuran di database lokal (checklist 1.6 dan 1.7 selesai). Dua perbaikan ditemukan saat uji: (1) literal tanpa tipe pada `v_changed || '...'` di `students_lock_category1` dibaca sebagai array sehingga trigger error di setiap UPDATE kolom Kategori 1, kini diberi tipe `text`; (2) tes bagian 14 (mapel agama) menyiapkan agama lewat UPDATE Admin yang kini ditolak trigger, kini memakai klien `service_role` lokal. Rujukan desain: `BLUEPRINT_DAPODIK_BIODATA.md`.
+
+| Migrasi | Isi |
+|---|---|
+| `20261213090000_ortu_enum_role.sql` | Nilai enum `app_role` `orang_tua` (transaksi terpisah) |
+| `20261213090100_sync_core.sql` | `dapodik_sync_runs`, `dapodik_id_map` + RLS (baca staf, tulis admin) |
+| `20261213090200_profile_biodata.sql` | `profile_field_values`, `profile_compare_status`, `student_guardians`, `biodata_supplements` + RLS |
+| `20261213090300_field_lock_trigger.sql` | Trigger `students_lock_category1`: tolak UPDATE kolom Kategori 1 (nama, NISN, NIPD, tempat/tanggal lahir, JK, agama) dari peran `authenticated`/`anon`; RPC definer dan `app.sync_ctx=on` diizinkan |
+| `20261213090400_biodata_workflow.sql` | `kepala_sekolah_periode` (1 Kepsek default + opsional per periode, `signature_path`), `biodata_periods`, `biodata_status`, `biodata_print_settings`, `region_reference`, bucket privat `school-assets` + policy storage |
+| `20261213090500_guardian_accounts.sql` | Seed role `orang_tua`, `guardian_accounts`, `guardian_student_links`, `guardian_link_codes`, helper `is_guardian_of`/`my_children`, policy baca orang tua pada tabel biodata |
+
+Tabel baru: 13 (dihitung dari pernyataan `create table` di 5 berkas SQL; seluruh migrasi berhasil diterapkan pada `db reset` lokal tanpa error). Fungsi baru: `students_lock_category1`, `is_guardian_of`, `my_children`.
+
+Catatan penting:
+- Pengecualian aturan skema (disetujui sekolah 2026-12-13, D-1/D-3/D-4): alamat, telepon, dan data ayah/ibu/wali hanya di tabel baru terpisah (`profile_field_values`, `student_guardians`, `biodata_supplements`). Tabel inti `students` tetap tanpa kolom sensitif; NIK tidak pernah disimpan (D-2). Catatan "kolom sensitif tidak ada di skema" pada bagian 3.7 berlaku untuk tabel inti.
+- Tabel inti tidak mendapat policy orang tua; akses data akademik oleh orang tua lewat RPC definer (Fase 4).
+- `profile_compare_status` sengaja tidak dibuka untuk siswa maupun orang tua.
+- Data awal `region_reference` belum diisi.
+- Tes RLS Fase 1 di `scripts/test-e2e.mjs` sudah dijalankan lokal: seluruhnya lulus (225 lulus, 0 gagal), termasuk trigger kunci Kategori 1 (pesan `FIELD_LOCKED` terverifikasi), constraint `hubungan_wali`, RLS `student_guardians`, `guardian_link_codes`, dan helper `is_guardian_of`/`my_children`. Belum tercakup: tes orang tua login (menunggu RPC Fase 4) dan perilaku `current_user` pada `import_apply` secara eksplisit (tes impor lama tetap hijau, jadi jalur RPC definer lolos).
+- Rekonsiliasi jumlah migrasi selesai: ringkasan bagian 1 mencatat 60 file (57 s.d. Fase 1 + 3 migrasi Fase 2), sama dengan jumlah yang diterapkan `db reset` lokal.
+
+---
+
+## 29. Fase 2 Sinkron Dapodik v1 & Halaman Pembanding (2026-12-13) - DIJALANKAN LOKAL, E2E 255 LULUS / 0 GAGAL
+
+**Status:** selesai dan terverifikasi lokal (2026-12-13): `npm run db:reset` menerapkan 60 migrasi tanpa error, `npm run typecheck` bersih, `npm run build` sukses, dan `node scripts/test-e2e.mjs` = **255 lulus, 0 gagal** (+30 uji baru dari Fase 2).
+
+| Komponen | Isi |
+|---|---|
+| `20261213100000_sync_category2_fields.sql` | Menambah `field_key` Kategori 2 ortu/wali (`father_name`, `father_occupation`, `mother_name`, `mother_occupation`, `guardian_name`, `guardian_occupation`), `student_guardians.is_alive`, dan `biodata_supplements.has_guardian` |
+| `20261213100100_sync_rpc_student.sql` | RPC `dapodik_sync_preview` (dry-run) dan `dapodik_sync_apply` (chunk 400 baris, `dapodik_id_map`, `app.sync_ctx=on` untuk Kategori 1, pembandingan Kategori 2 dua nilai, tanpa delete, menandai `is_present`, tidak pernah membuat akun otomatis) |
+| `20261213110000_sync_compare_rpc.sql` | RPC `dapodik_compare_rows` (daftar selisih Kategori 2 per tingkat/rombel/status/field dengan cast `c.grade_level::int`) dan `dapodik_compare_resolve` (`copy_to_sim`, `acknowledge`, `pending_dapodik` + audit) |
+| Frontend & Navigasi | `src/lib/sync-package.ts` (parser paket v2.0 JSON/CSV + whitelist/forbidden keys), `src/pages/import/SinkronDapodikPage.tsx`, `src/pages/import/DapodikComparePage.tsx`, `src/navigation.ts`, `src/App.tsx` |

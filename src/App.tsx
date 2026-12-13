@@ -7,6 +7,8 @@ import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import ImportWizard from './pages/import/ImportWizard'
 import ImportHistoryPage from './pages/import/ImportHistoryPage'
+import SinkronDapodikPage from './pages/import/SinkronDapodikPage'
+import DapodikComparePage from './pages/import/DapodikComparePage'
 import WipPage from './pages/WipPage'
 import ProfilePage from './pages/ProfilePage'
 import AppearancePage from './pages/AppearancePage'
@@ -124,6 +126,8 @@ const PAGE_ELEMENTS: Record<string, ReactNode> = {
   '/ljo': <LjoPage />,
   '/kesiswaan/ekskul': <EkskulPage />,
   '/import': <ImportWizard />,
+  '/import/sinkron': <SinkronDapodikPage />,
+  '/import/pembanding': <DapodikComparePage />,
   '/import/riwayat': <ImportHistoryPage />,
   '/sistem/pengguna': <UsersPage />,
   '/sistem/monitoring': <MonitoringPage />,

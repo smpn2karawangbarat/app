@@ -1929,6 +1929,7 @@ async function main() {
 
   let religionEventId = null
   let religionBackup = []
+  const religionDb = SERVICE_KEY ? makeClient(SERVICE_KEY) : admin
   try {
     if (activeYear && activeSemester) {
       const { data: paSubjects } = await admin
@@ -1960,8 +1961,8 @@ async function main() {
       religionBackup = originals ?? []
 
       if (islamSubject?.id && kristenSubject?.id && selfStudentId && otherStudentId) {
-        await admin.from('students').update({ religion: 'Kristen' }).eq('id', selfStudentId)
-        await admin.from('students').update({ religion: 'Islam' }).eq('id', otherStudentId)
+        await religionDb.from('students').update({ religion: 'Kristen' }).eq('id', selfStudentId)
+        await religionDb.from('students').update({ religion: 'Islam' }).eq('id', otherStudentId)
 
         const eventSave = await admin.rpc('assessment_event_save', {
           p_id: null,
@@ -2081,7 +2082,7 @@ async function main() {
   } finally {
     if (religionEventId) await admin.from('assessment_events').delete().eq('id', religionEventId)
     for (const row of religionBackup) {
-      await admin.from('students').update({ religion: row.religion }).eq('id', row.id)
+      await religionDb.from('students').update({ religion: row.religion }).eq('id', row.id)
     }
     check('Agama: kegiatan uji dibersihkan', true)
   }
@@ -2273,6 +2274,287 @@ async function main() {
   } finally {
     if (importEventId) await admin.from('assessment_events').delete().eq('id', importEventId)
     check('Import jadwal: kegiatan uji dibersihkan', true)
+  }
+
+  /* ------------------------------------------------------------------ */
+  section('Fase 1: kunci Kategori 1 & RLS biodata/orang tua')
+  const svc = SERVICE_KEY ? makeClient(SERVICE_KEY) : null
+  const { data: ph7 } = await admin
+    .from('students')
+    .select('id, birth_place, status')
+    .eq('nisd', DEMO_STUDENT_7A)
+    .maybeSingle()
+  const { data: ph8 } = await admin
+    .from('students')
+    .select('id')
+    .eq('nisd', DEMO_STUDENT_8A)
+    .maybeSingle()
+  check('Fase 1: data siswa seed 7A dan 8A tersedia', Boolean(ph7?.id && ph8?.id))
+
+  if (ph7?.id && ph8?.id) {
+    // Trigger students_lock_category1: UPDATE langsung dari klien ditolak.
+    const lockedUpd = await admin
+      .from('students')
+      .update({ birth_place: 'DIUBAH-E2E' })
+      .eq('id', ph7.id)
+      .select('id')
+    const { data: afterLock } = await admin
+      .from('students')
+      .select('birth_place')
+      .eq('id', ph7.id)
+      .maybeSingle()
+    check(
+      'Kategori 1: UPDATE langsung birth_place oleh Admin ditolak dan nilai tidak berubah',
+      (Boolean(lockedUpd.error) || (lockedUpd.data ?? []).length === 0) &&
+        afterLock?.birth_place === ph7.birth_place,
+      lockedUpd.error?.message ?? 'tanpa baris terubah',
+    )
+    check(
+      'Kategori 1: pesan penolakan memuat FIELD_LOCKED (bila ada error)',
+      !lockedUpd.error || /FIELD_LOCKED/.test(lockedUpd.error.message),
+      lockedUpd.error?.message ?? 'tanpa error (ditolak RLS)',
+    )
+    const openUpd = await admin
+      .from('students')
+      .update({ status: ph7.status })
+      .eq('id', ph7.id)
+      .select('id')
+    check(
+      'Kolom non-Kategori 1 (status) tetap dapat diperbarui',
+      !openUpd.error && (openUpd.data ?? []).length === 1,
+      openUpd.error?.message ?? 'OK',
+    )
+
+    // RLS student_guardians (data dummy; dibersihkan di finally).
+    if (!svc) {
+      check('Fase 1: SERVICE_ROLE_KEY tersedia untuk uji RLS student_guardians', false, 'lewati; jalankan supabase start')
+    } else {
+      const dummyName = 'Ayah Dummy E2E Fase1'
+      try {
+        const seedRows = await svc.from('student_guardians').insert([
+          { school_id: adminCtx.school_id, student_id: ph7.id, relation: 'ayah', full_name: dummyName },
+          { school_id: adminCtx.school_id, student_id: ph8.id, relation: 'ayah', full_name: dummyName },
+        ])
+        check('Fase 1: seed dummy student_guardians', !seedRows.error, seedRows.error?.message)
+
+        // Hubungan wali: pilihan standar diterima; aturan constraint ditegakkan di database.
+        const waliOk = await svc.from('student_guardians').insert({
+          school_id: adminCtx.school_id,
+          student_id: ph7.id,
+          relation: 'wali',
+          full_name: `${dummyName} Wali`,
+          hubungan_wali: 'Kakek / Nenek',
+        })
+        check('Hubungan wali: pilihan standar pada baris wali diterima', !waliOk.error, waliOk.error?.message)
+        const waliLain = await svc.from('student_guardians').insert({
+          school_id: adminCtx.school_id,
+          student_id: ph8.id,
+          relation: 'wali',
+          full_name: `${dummyName} Wali`,
+          hubungan_wali: 'Lainnya',
+          hubungan_wali_lainnya: 'Tetangga dekat',
+        })
+        check('Hubungan wali: Lainnya + isian bebas diterima', !waliLain.error, waliLain.error?.message)
+        const waliBadValue = await svc.from('student_guardians').update({ hubungan_wali: 'Teman' }).eq('student_id', ph7.id).eq('relation', 'wali')
+        check('Hubungan wali: nilai di luar pilihan ditolak', Boolean(waliBadValue.error))
+        const ayahBad = await svc.from('student_guardians').update({ hubungan_wali: 'Kakak' }).eq('student_id', ph7.id).eq('relation', 'ayah')
+        check('Hubungan wali: tidak boleh diisi pada baris ayah/ibu', Boolean(ayahBad.error))
+        const lainnyaBad = await svc.from('student_guardians').update({ hubungan_wali_lainnya: 'Tetangga' }).eq('student_id', ph7.id).eq('relation', 'wali')
+        check('Hubungan wali: isian bebas tanpa pilihan Lainnya ditolak', Boolean(lainnyaBad.error))
+
+        const adminG = await countRows(admin, 'student_guardians', { full_name: dummyName })
+        check('Admin membaca semua data orang tua dummy', adminG === 2, `${adminG}`)
+        const kepsekG = await countRows(kepsek, 'student_guardians', { full_name: dummyName })
+        check('Kepala Sekolah membaca data orang tua (baca saja)', kepsekG === 2, `${kepsekG}`)
+        const siswaG = await countRows(siswa, 'student_guardians', { full_name: dummyName })
+        check('Siswa hanya melihat data orang tua dirinya sendiri', siswaG === 1, `${siswaG}`)
+        const guruOwn = await countRows(guru, 'student_guardians', { student_id: ph7.id, full_name: dummyName })
+        const guruOther = await countRows(guru, 'student_guardians', { student_id: ph8.id, full_name: dummyName })
+        check('Wali kelas melihat orang tua siswa kelasnya', guruOwn === 1, `${guruOwn}`)
+        check('Guru TIDAK melihat orang tua siswa kelas lain', guruOther === 0, `${guruOther}`)
+
+        const kepsekWrite = await kepsek.from('student_guardians').insert({
+          school_id: adminCtx.school_id,
+          student_id: ph7.id,
+          relation: 'ibu',
+          full_name: 'Ilegal Kepsek',
+        })
+        check('Kepala Sekolah tidak dapat menulis student_guardians', Boolean(kepsekWrite.error))
+        const siswaWrite = await siswa.from('student_guardians').insert({
+          school_id: adminCtx.school_id,
+          student_id: ph7.id,
+          relation: 'ibu',
+          full_name: 'Ilegal Siswa',
+        })
+        check('Siswa tidak dapat menulis langsung student_guardians', Boolean(siswaWrite.error))
+        const guruWrite = await guru.from('student_guardians').insert({
+          school_id: adminCtx.school_id,
+          student_id: ph7.id,
+          relation: 'ibu',
+          full_name: 'Ilegal Guru',
+        })
+        check('Guru tidak dapat menulis langsung student_guardians', Boolean(guruWrite.error))
+
+        // Tabel biodata/orang tua lain: siswa tidak boleh melihat tautan atau kode.
+        const siswaCodes = await countRows(siswa, 'guardian_link_codes')
+        check('Siswa tidak dapat membaca guardian_link_codes', siswaCodes === 0, `${siswaCodes}`)
+        const guruCodes = await countRows(guru, 'guardian_link_codes')
+        check('Guru tidak dapat membaca guardian_link_codes', guruCodes === 0, `${guruCodes}`)
+        const siswaCompare = await countRows(siswa, 'profile_compare_status')
+        check('Siswa tidak melihat profile_compare_status', siswaCompare === 0, `${siswaCompare}`)
+
+        // Helper orang tua untuk non-orang tua.
+        const isG = await siswa.rpc('is_guardian_of', { p_student: ph7.id })
+        check('is_guardian_of false untuk siswa (bukan orang tua)', !isG.error && isG.data === false, isG.error?.message)
+        const kids = await siswa.rpc('my_children')
+        check('my_children kosong untuk siswa', !kids.error && (kids.data ?? []).length === 0, kids.error?.message)
+      } finally {
+        await svc.from('student_guardians').delete().like('full_name', `${dummyName}%`)
+        check('Fase 1: data dummy student_guardians dibersihkan', true)
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  section('Fase 2: sinkron Dapodik Peserta Didik (preview/apply)')
+  {
+    const tag = String(Date.now()).slice(-7)
+    const pidA = `e2e-pd-${tag}-a`
+    const pidB = `e2e-pd-${tag}-b`
+    const pidC = `e2e-pd-${tag}-c`
+    const nisdA = `98${tag}1`
+    const nisdA2 = `98${tag}9`
+    const nisdB = `98${tag}2`
+    const mkRow = (pid, nisd, name, extra = {}) => ({
+      peserta_didik_id: pid,
+      semester_code: '20261',
+      full_name: name,
+      nisd,
+      nisn: null,
+      gender: 'L',
+      birth_place: 'Kota Dummy',
+      birth_date: '2012-03-04',
+      religion: 'Islam',
+      address: 'Jalan Dummy 1',
+      previous_school: 'SD Dummy',
+      child_order: '1',
+      father_name: 'Ayah Dummy',
+      father_occupation: 'Petani',
+      mother_name: null,
+      guardian_name: null,
+      ...extra,
+    })
+    const hashA = `e2e-hash-${tag}-1`
+    const metaBase = { file_name: 'e2e-fase2', semester_code: '20261' }
+    const rowsAB = [mkRow(pidA, nisdA, 'Siswa Dummy Alpha'), mkRow(pidB, nisdB, 'Siswa Dummy Beta')]
+    const countDummy = async () => {
+      const r = await svc.from('students').select('id', { count: 'exact', head: true }).like('nisd', `98${tag}%`)
+      return r.count ?? 0
+    }
+
+    if (!svc) {
+      check('Fase 2: SERVICE_ROLE_KEY tersedia', false, 'lewati; jalankan supabase start')
+    } else {
+      try {
+        // Preview (dry-run) tidak menulis
+        const pv = await admin.rpc('dapodik_sync_preview', { p_rows: rowsAB, p_meta: metaBase })
+        check('Sinkron preview: 2 baris baru terdeteksi sebagai insert', !pv.error && pv.data?.insert === 2 && pv.data?.dry_run === true, pv.error?.message ?? JSON.stringify(pv.data))
+        check('Sinkron preview: tidak menulis ke tabel students', (await countDummy()) === 0)
+
+        // Hak akses
+        const denied = await siswa.rpc('dapodik_sync_apply', { p_rows: rowsAB, p_meta: metaBase })
+        check('Sinkron apply: siswa ditolak', Boolean(denied.error), denied.error?.message)
+        const deniedGuru = await guru.rpc('dapodik_sync_preview', { p_rows: rowsAB, p_meta: metaBase })
+        check('Sinkron preview: guru ditolak', Boolean(deniedGuru.error), deniedGuru.error?.message)
+
+        // Apply pertama
+        const a1 = await admin.rpc('dapodik_sync_apply', { p_rows: rowsAB, p_meta: { ...metaBase, file_hash: hashA, finalize: true } })
+        check('Sinkron apply: 2 siswa baru dimasukkan', !a1.error && a1.data?.inserted === 2 && a1.data?.errors === 0, a1.error?.message ?? JSON.stringify(a1.data))
+        const runId = a1.data?.run_id
+        const stA = await svc.from('students').select('id, dapodik_id, full_name, birth_place').eq('nisd', nisdA).maybeSingle()
+        check('Sinkron apply: Kategori 1 tersimpan + dapodik_id terisi', stA.data?.dapodik_id === pidA && stA.data?.full_name === 'Siswa Dummy Alpha', stA.error?.message)
+        const map1 = await svc.from('dapodik_id_map').select('id', { count: 'exact', head: true }).in('dapodik_id', [pidA, pidB]).eq('is_present', true)
+        check('Sinkron apply: dapodik_id_map memuat 2 ID', (map1.count ?? 0) === 2, `${map1.count}`)
+        const run1 = runId ? await svc.from('dapodik_sync_runs').select('status, counts').eq('id', runId).maybeSingle() : null
+        check('Sinkron apply: run tercatat completed', run1?.data?.status === 'completed', JSON.stringify(run1?.data))
+
+        // Kategori 2: dua nilai + status match; wali kosong tidak membuat baris selisih
+        const fv = await svc.from('profile_field_values').select('source, value').eq('student_id', stA.data?.id).eq('field_key', 'address')
+        const srcs = (fv.data ?? []).map((x) => x.source).sort().join(',')
+        check('Kategori 2: nilai dapodik dan sim tersimpan terpisah', srcs === 'dapodik,sim', srcs)
+        const cs = await svc.from('profile_compare_status').select('status').eq('student_id', stA.data?.id).eq('field_key', 'address').maybeSingle()
+        check('Kategori 2: status awal match', cs.data?.status === 'match', cs.data?.status)
+        const csWali = await svc.from('profile_compare_status').select('status').eq('student_id', stA.data?.id).eq('field_key', 'guardian_name').maybeSingle()
+        check('Kategori 2: wali kosong = match (bukan selisih palsu)', csWali.data?.status === 'match', csWali.data?.status)
+
+        // Idempoten: berkas yang sama ditolak; baris sama = tanpa perubahan
+        const dup = await admin.rpc('dapodik_sync_apply', { p_rows: rowsAB, p_meta: { ...metaBase, file_hash: hashA } })
+        check('Sinkron apply: berkas dengan hash sama ditolak', dup.data?.ok === false && dup.data?.error === 'duplicate_file', dup.error?.message ?? JSON.stringify(dup.data))
+        const a2 = await admin.rpc('dapodik_sync_apply', { p_rows: rowsAB, p_meta: { ...metaBase, file_hash: `${hashA}-b`, finalize: true } })
+        check('Sinkron ulang: 0 insert, 0 update, 2 tanpa perubahan', !a2.error && a2.data?.inserted === 0 && a2.data?.updated === 0 && a2.data?.unchanged === 2, a2.error?.message ?? JSON.stringify(a2.data))
+        check('Sinkron ulang: jumlah siswa dummy tetap 2', (await countDummy()) === 2)
+
+        // Selisih Kategori 2: SIM diubah, Dapodik tetap
+        await svc.from('profile_field_values').update({ value: 'Jalan SIM Berbeda 9' }).eq('student_id', stA.data?.id).eq('field_key', 'address').eq('source', 'sim')
+        const a3 = await admin.rpc('dapodik_sync_apply', { p_rows: [rowsAB[0]], p_meta: metaBase })
+        check('Sinkron apply: baris tanpa perubahan Kategori 1 tidak error', !a3.error && a3.data?.errors === 0, a3.error?.message ?? JSON.stringify(a3.data))
+        const cs2 = await svc.from('profile_compare_status').select('status').eq('student_id', stA.data?.id).eq('field_key', 'address').maybeSingle()
+        check('Kategori 2: SIM berbeda dari Dapodik menjadi diff', cs2.data?.status === 'diff', cs2.data?.status)
+        const pv2 = await admin.rpc('dapodik_sync_preview', { p_rows: [rowsAB[0]], p_meta: metaBase })
+        check('Sinkron preview: selisih Kategori 2 terhitung', !pv2.error && pv2.data?.rows_with_cat2_diff === 1, pv2.error?.message ?? JSON.stringify(pv2.data))
+
+        // Dapodik berubah (mis. alamat diperbaiki di Dapodik): nilai dapodik ikut, SIM tidak ditimpa
+        const a4 = await admin.rpc('dapodik_sync_apply', { p_rows: [mkRow(pidA, nisdA, 'Siswa Dummy Alpha', { address: 'Jalan SIM Berbeda 9' })], p_meta: metaBase })
+        const cs3 = await svc.from('profile_compare_status').select('status').eq('student_id', stA.data?.id).eq('field_key', 'address').maybeSingle()
+        check('Kategori 2: setelah Dapodik disamakan, status kembali match', !a4.error && cs3.data?.status === 'match', a4.error?.message ?? cs3.data?.status)
+
+        // NIPD berubah dengan ID Dapodik sama: siswa yang sama diperbarui, tidak digandakan
+        const a5 = await admin.rpc('dapodik_sync_apply', { p_rows: [mkRow(pidA, nisdA2, 'Siswa Dummy Alpha', { address: 'Jalan SIM Berbeda 9' })], p_meta: metaBase })
+        const stA2 = await svc.from('students').select('id, nisd').eq('dapodik_id', pidA)
+        check('NIPD berubah: 1 update, siswa tidak digandakan', !a5.error && a5.data?.updated === 1 && (stA2.data ?? []).length === 1 && stA2.data[0].id === stA.data?.id && stA2.data[0].nisd === nisdA2, a5.error?.message ?? JSON.stringify(a5.data))
+
+        // Konflik: ID Dapodik lain memakai NIPD siswa yang sudah terpetakan
+        const a6 = await admin.rpc('dapodik_sync_apply', { p_rows: [mkRow(pidC, nisdB, 'Siswa Dummy Gamma')], p_meta: metaBase })
+        check('Konflik NIPD: baris ditolak ke daftar isu, tidak menimpa', !a6.error && a6.data?.errors === 1 && a6.data?.inserted === 0, a6.error?.message ?? JSON.stringify(a6.data))
+        const stB = await svc.from('students').select('full_name').eq('nisd', nisdB).maybeSingle()
+        check('Konflik NIPD: data siswa lama tidak berubah', stB.data?.full_name === 'Siswa Dummy Beta', stB.data?.full_name)
+        const issuesTxt = JSON.stringify(a6.data?.issues ?? [])
+        check('Konflik NIPD: pesan isu tidak memuat nama siswa', !/Gamma|Beta|Alpha/.test(issuesTxt), issuesTxt)
+
+        // Tanpa DELETE: siswa yang tidak muncul hanya ditandai is_present = false
+        const a7 = await admin.rpc('dapodik_sync_apply', { p_rows: [mkRow(pidA, nisdA2, 'Siswa Dummy Alpha', { address: 'Jalan SIM Berbeda 9' })], p_meta: { ...metaBase, finalize: true } })
+        const mapB = await svc.from('dapodik_id_map').select('is_present').eq('dapodik_id', pidB).maybeSingle()
+        check('Absen di paket: ditandai is_present=false', !a7.error && mapB.data?.is_present === false, a7.error?.message ?? JSON.stringify(mapB.data))
+        check('Absen di paket: siswa tidak dihapus', (await countDummy()) === 2)
+
+        // Akun tidak disentuh
+        const usr = await svc.from('students').select('user_id').in('nisd', [nisdA2, nisdB])
+        check('Sinkron tidak membuat akun (user_id tetap null)', (usr.data ?? []).every((x) => x.user_id === null))
+
+        // Uji RPC Pembanding (Fase 2.6): dapodik_compare_rows & dapodik_compare_resolve
+        await svc.from('profile_field_values').update({ value: 'Alamat SIM Uji Banding' }).eq('student_id', stA.data?.id).eq('field_key', 'address').eq('source', 'sim')
+        await svc.from('profile_compare_status').update({ status: 'diff' }).eq('student_id', stA.data?.id).eq('field_key', 'address')
+
+        const cmpGuru = await guru.rpc('dapodik_compare_rows', { p_status: 'diff' })
+        check('Pembanding: guru ditolak (hanya admin)', Boolean(cmpGuru.error), cmpGuru.error?.message)
+
+        const cmpAdmin = await admin.rpc('dapodik_compare_rows', { p_status: 'diff', p_field: 'address' })
+        const cmpRow = (cmpAdmin.data ?? []).find((r) => r.student_id === stA.data?.id && r.field_key === 'address')
+        check('Pembanding: admin melihat baris selisih Kategori 2', !cmpAdmin.error && Boolean(cmpRow) && cmpRow?.value_sim === 'Alamat SIM Uji Banding', cmpAdmin.error?.message ?? JSON.stringify(cmpRow))
+
+        const resPending = await admin.rpc('dapodik_compare_resolve', { p_student_id: stA.data?.id, p_field_key: 'address', p_action: 'pending_dapodik', p_note: 'Menunggu sinkron' })
+        check('Pembanding: aksi pending_dapodik berhasil', !resPending.error && resPending.data?.status === 'pending_dapodik', resPending.error?.message ?? JSON.stringify(resPending.data))
+
+        const resCopy = await admin.rpc('dapodik_compare_resolve', { p_student_id: stA.data?.id, p_field_key: 'address', p_action: 'copy_to_sim' })
+        check('Pembanding: aksi copy_to_sim menyamakan nilai -> match', !resCopy.error && resCopy.data?.status === 'match', resCopy.error?.message ?? JSON.stringify(resCopy.data))
+      } finally {
+        await svc.from('dapodik_id_map').delete().like('dapodik_id', `e2e-pd-${tag}-%`)
+        await svc.from('students').delete().like('nisd', `98${tag}%`)
+        await svc.from('dapodik_sync_runs').delete().eq('file_name', 'e2e-fase2')
+        await svc.from('dapodik_sync_runs').delete().like('file_hash', `e2e-hash-${tag}-%`)
+        check('Fase 2: data dummy sinkron dibersihkan', true)
+      }
+    }
   }
 
   /* ------------------------------------------------------------------ */

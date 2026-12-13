@@ -31,7 +31,7 @@ Baca file ini di awal setiap sesi. Jangan membaca dokumen detail kecuali relevan
 5. sLJO berbagi tabel `assessment_answers` dengan LJO aplikasi. Jangan membuat tabel/sheet duplikat. Kunci jawaban tidak pernah dikirim ke browser siswa.
 6. Kunci pembelajaran: `(semester_id, classroom_id, subject_id, teacher_id)`. Siswa dikunci NIPD (NISN opsional). Wali kelas bersumber dari `teaching_assignments.is_homeroom`.
 7. Jangan ubah tabel inti untuk modul baru; tambah tabel baru. Tabel baru wajib: PK UUID, `school_id`, `created_at`/`updated_at`, RLS, minimal 1 index, dan grant DML untuk `authenticated`.
-8. Jangan tambahkan data sensitif ke skema (NIK, KK, alamat detail, kontak pribadi, KIP/KPS, koordinat). Jangan hapus data historis akademik.
+8. Jangan tambahkan data sensitif ke skema (NIK, KK, KIP/KPS, koordinat). **NIK tidak pernah disimpan dan tidak masuk payload sinkron (D-2).** Jangan hapus data historis akademik. **Pengecualian disetujui sekolah (2026-12-13, D-1/D-3/D-4):** alamat siswa, telepon, dan data ayah/ibu/wali (nama, pekerjaan, alamat, HP) boleh disimpan HANYA di tabel baru terpisah (`profile_field_values`, `student_guardians`, `biodata_supplements`, dst.) dengan RLS ketat dan audit; tabel inti tetap tanpa kolom sensitif dan impor umum (`SENSITIVE_PATTERNS`) tidak berubah. Rincian: `BLUEPRINT_DAPODIK_BIODATA.md` bagian 1A.
 9. **Dilarang meng-commit isi folder `files/`** (foto profil, CSV hasil/rekap PSAS, JSON analisis/hasil impor). Isinya data pribadi siswa. `.gitignore` sudah memuat `files/*.csv` dan `files/*.json`; jangan memakai `git add -f` untuk file di folder ini dan jangan melonggarkan aturan tersebut.
 10. Nomor peserta format `YY-GGGG-KKK-T`. Mapel agama hanya untuk siswa seagama (PAIDBP hanya Muslim). Periode (Tahun/Semester) mengikuti login.
 11. Supabase `.range`/PostgREST memotong di 1.000 baris: pakai `fetchAllRows` untuk data lebih besar.
@@ -47,7 +47,7 @@ Baca file ini di awal setiap sesi. Jangan membaca dokumen detail kecuali relevan
 ## 4. Alur kerja
 
 - Awal sesi: `git status`, `git log -5`; pilih satu item (prioritas FIX, lalu WIP, lalu TODO).
-- Satu fitur per iterasi. Uji: `npm run typecheck`, `npm run build`, `node scripts/test-e2e.mjs` (baseline terakhir tercatat 200 PASS / 0 FAIL; jalankan lokal setelah `npm run db:reset`).
+- Satu fitur per iterasi. Uji: `npm run typecheck`, `npm run build`, `node scripts/test-e2e.mjs` (baseline terakhir tercatat 255 PASS / 0 FAIL; jalankan lokal setelah `npm run db:reset`).
 - Status DONE hanya dengan bukti uji nyata. Jangan mengarang hash commit atau angka uji.
 - Perbarui dokumen status setelah fitur selesai; commit dengan pesan jelas (`feat(...)`, `fix(...)`, `docs(...)`).
 - Wajib minta persetujuan sebelum: akun nyata massal, reset password, perintah yang menghapus/menimpa data, import produksi, `db push` ke online, merge ke `main` bila build/uji gagal.
@@ -63,3 +63,52 @@ Baca file ini di awal setiap sesi. Jangan membaca dokumen detail kecuali relevan
 | `MASTERPLAN-PROJEK.md` | Memilih item backlog atau memperbarui progres (sumber kebenaran prioritas) |
 | `docs/SLJO.md`, `docs/IMPORT-LJO.md` | Mengubah sLJO atau impor hasil LJO |
 | `CLONE_GUIDE.md` | Menyiapkan klon untuk sekolah lain |
+| `BLUEPRINT_DAPODIK_BIODATA.md` | Mengerjakan sinkron Dapodik Opsi A, Biodata Rapor digital, atau Portal Orang Tua |
+
+## 6. Rencana Aktif: Sinkron Dapodik, Biodata Rapor, Portal Orang Tua
+
+Status: **Fase 0, Fase 1, dan Fase 2 DONE (terverifikasi lokal 2026-12-13, E2E 255/0).** Fase 3 dan Fase 4 siap dikerjakan. Dokumen desain: `BLUEPRINT_DAPODIK_BIODATA.md`.
+
+| Fase | Isi | Status |
+|---|---|---|
+| 0 | Gerbang keputusan sekolah (D-1 s.d. D-7) dan verifikasi 40 kolom `getPesertaDidik` | DONE (disetujui sekolah 2026-12-13) |
+| 1 | Migrasi/skema DB dan RLS (checklist 1.1 s.d. 1.7, lihat blueprint bagian 6) | DONE (lokal: `db reset` 57 migrasi tanpa error, E2E 225 lulus / 0 gagal) |
+| 2 | Engine sinkron Opsi A dan Halaman Pembanding Operator | DONE (lokal: `db reset` 60 migrasi tanpa error, `typecheck`/`build` sukses, E2E 255 lulus / 0 gagal) |
+| 3 | Formulir dan cetakan Biodata Rapor + RBAC Walas/Siswa | TODO |
+| 4 | Portal akun login Orang Tua | TODO |
+
+Aturan untuk agent yang mengerjakan rencana ini:
+
+- Sekolah menyetujui D-1 s.d. D-7 (2026-12-13). Data alamat, kontak, dan orang tua boleh disimpan HANYA di tabel baru terpisah dengan RLS ketat dan audit (aturan 8). `SENSITIVE_PATTERNS` untuk Import Wizard umum tidak berubah.
+- NIK tidak disimpan dan tidak masuk payload (D-2). Agama = kategori 1 terkunci (D-7).
+- Akun orang tua: 1 akun per siswa, username `ortu-<NIPD>`, pemilih peran aktif Ayah/Ibu/Wali dicatat di audit.
+- Sinkron v1 = Peserta Didik saja; GTK/Rombel/Anggota/Pembelajaran/Rombel Ekskul = Sinkron v2.
+- Setiap selesai satu migrasi Fase 1, perbarui log posisi di bagian 8 blueprint dan baris "Posisi Fase 1" di bawah.
+
+**Posisi Fase 1** (DONE dan terverifikasi lokal 2026-12-13; semua migrasi diterapkan lewat `db reset` lokal, belum ke database online):
+
+- [x] 1.0 `20261213090000_ortu_enum_role.sql` - enum `orang_tua` (dibuat 2026-12-13, belum dijalankan)
+- [x] 1.1 `20261213090100_sync_core.sql` - `dapodik_sync_runs`, `dapodik_id_map` (dibuat 2026-12-13, belum dijalankan)
+- [x] 1.2 `20261213090200_profile_biodata.sql` - `profile_field_values`, `profile_compare_status`, `student_guardians`, `biodata_supplements` (dibuat 2026-12-13, belum dijalankan; policy baca ortu menyusul di 1.5)
+- [x] 1.3 `20261213090300_field_lock_trigger.sql` - trigger `students_lock_category1` (tolak UPDATE kolom Kategori 1 dari peran authenticated/anon; RPC definer dan `app.sync_ctx=on` diizinkan; dibuat 2026-12-13, belum dijalankan)
+- [x] 1.4 `20261213090400_biodata_workflow.sql` - `kepala_sekolah_periode` (1 Kepsek default untuk semua angkatan aktif + opsional per periode, `signature_path` PNG transparan), `biodata_periods`, `biodata_status`, `biodata_print_settings`, `region_reference`, bucket privat `school-assets` + policy storage (dibuat 2026-12-13, belum dijalankan; data awal `region_reference` belum diisi)
+- [x] 1.5 `20261213090500_guardian_accounts.sql` - seed role `orang_tua`, `guardian_accounts`, `guardian_student_links`, `guardian_link_codes`, helper `is_guardian_of`/`my_children`, policy baca ortu pada tabel biodata (dibuat 2026-12-13, belum dijalankan; tabel inti tanpa policy ortu)
+- [x] 1.6 uji RLS di E2E: section "Fase 1: kunci Kategori 1 & RLS biodata/orang tua" di `scripts/test-e2e.mjs` DIJALANKAN lokal: `db reset` 57 migrasi tanpa error, `node scripts/test-e2e.mjs` = **225 lulus / 0 gagal**. Belum tercakup: tes ortu login (butuh akun ortu dummy, menunggu RPC Fase 4)
+- [x] 1.7 `DATABASE_STATUS.md` bagian 28 dan angka ringkasan bagian 1 diperbarui (13 tabel baru, 57 migrasi, E2E 225 lulus / 0 gagal)
+- CATATAN: Fase 1 SELESAI terverifikasi lokal. Syarat selesai terpenuhi: migrasi jalan dari database kosong, E2E lama tetap hijau, tes RLS baru lulus (225/225). `db push` ke online tetap butuh persetujuan pengguna. Baseline E2E baru: 225 lulus / 0 gagal
+- Satu fase per iterasi; ikuti checklist di bagian 6 blueprint. Catat posisi terakhir di bagian 8 blueprint.
+- Setelah keputusan sekolah turun, perbarui aturan 8 di file ini dan MASTERPLAN-PROJEK.md (bagian 2, 4.4, 9, 10; C-10 dari HOLD).
+
+**Posisi Fase 2** (Sinkron v1 = Peserta Didik saja; perbarui setiap selesai satu sub-tugas; uji hanya di Supabase lokal 127.0.0.1, jangan set `E2E_ALLOW_REMOTE=1`):
+
+- [x] 2.0 `20261213100000_sync_category2_fields.sql` (DIJALANKAN lokal 2026-12-13: `db:reset` = 58 migrasi, kolom `is_alive` dan `has_guardian` terverifikasi di database, `node scripts/test-e2e.mjs` = 225 lulus / 0 gagal): field_key ortu/wali Kategori 2 (`father_name`, `father_occupation`, `mother_name`, `mother_occupation`, `guardian_name`, `guardian_occupation`), `student_guardians.is_alive`, `biodata_supplements.has_guardian`. Kontrak 40 kolom `getPesertaDidik` dicatat di blueprint bagian 1B. Berikutnya: 2.1 parser paket v2.0 (`src/lib/sync-package.ts`)
+- [x] 2.1 Parser paket v2.0 `src/lib/sync-package.ts` (DIBUAT 2026-12-13): JSON/CSV, daftar putih kolom, Kategori 1/2 dipisah, kunci terlarang (nik, email, tinggi/berat, kebutuhan khusus, password) menolak paket, wali "-"/0 jadi null, hash berkas, `chunkRows` 400 dan `toRpcRows`. `npm run typecheck` bersih (tanpa galat TS). Uji unit parser belum ditulis; menyusul di 2.4. Berikutnya: 2.2/2.3 migrasi RPC `dapodik_sync_preview` dan `dapodik_sync_apply`
+- [x] 2.2 RPC `dapodik_sync_preview` (dry-run) - DIBUAT di `20261213100100_sync_rpc_student.sql` (2026-12-13), DIJALANKAN lokal 2026-12-13
+- [x] 2.3 RPC `dapodik_sync_apply` (upsert per chunk 400 baris, `dapodik_id_map`, tanpa delete, tandai `is_present`, Kategori 1 via `app.sync_ctx`, Kategori 2 dua nilai + status banding) - DIBUAT di berkas yang sama, DIJALANKAN lokal 2026-12-13
+- [x] 2.4 Uji E2E sinkron (DIJALANKAN lokal 2026-12-13): `db:reset` 59 migrasi tanpa error, `node scripts/test-e2e.mjs` = **251 lulus / 0 gagal** (baseline naik dari 225 menjadi 251, +26 test Fase 2). Tercakup: preview dry-run, apply insert/update/unchanged, idempoten hash berkas, selisih Kategori 2 (match/diff), NIPD berubah (1 update tanpa duplikasi siswa), konflik NIPD (ditolak ke isu), absen di paket (is_present=false tanpa delete), akun tidak pernah dibuat otomatis. Berikutnya: 2.5 UI SinkronDapodikPage
+- [x] 2.5 UI `SinkronDapodikPage.tsx` (DIBUAT 2026-12-13): komponen lengkap dengan upload, preview dry-run, apply per chunk dengan progress bar, done summary. Diperbaiki 2026-12-13: 5 masalah Alert (hapus prop className, perbaiki tag div tidak seimbang, perbaiki indentasi AlertTriangle). Berikutnya: 2.6 RPC Pembanding
+- [x] 2.6 RPC `dapodik_compare_rows`/`dapodik_compare_resolve` + UI `DapodikComparePage.tsx` (DIBUAT 2026-12-13): migrasi `20261213110000_sync_compare_rpc.sql` + halaman `/import/pembanding` dengan filter tingkat/status/field, ringkasan per status dan field, tabel selisih, aksi (copy_to_sim, acknowledge, pending_dapodik). Struktur JSX sudah benar dari awal. Berikutnya: 2.7 navigasi
+- [x] 2.7 Navigasi grup Import Dapodik (DIBUAT 2026-12-13): `navigation.ts` diperbarui dengan 2 menu baru (Sinkron Dapodik, Halaman Pembanding) + ikon GitCompare; `App.tsx` routing ditambah. Berikutnya: 2.8 SENSITIVE_PATTERNS
+- [x] 2.8 Pengecualian terbatas `SENSITIVE_PATTERNS` (SELESAI secara desain 2026-12-13): Import Wizard umum (`import-config.ts`) tidak berubah sesuai blueprint. Sinkron Dapodik memakai parser terpisah `sync-package.ts` dengan daftar putih dan terlarang sendiri (FORBIDDEN_PACKAGE_KEYS). Pembagian tanggung jawab sudah tepat.
+- [x] 2.9 Perbaikan TypeScript (SELESAI 2026-12-13, verifikasi manual): diperbaiki 5 masalah di `SinkronDapodikPage.tsx` (Alert tidak menerima prop className, tag div tidak seimbang di baris 248-260, indentasi AlertTriangle di 3 tempat). `DapodikComparePage.tsx` sudah benar. Semua Alert: 5 pembuka + 5 penutup seimbang. Node.js tidak tersedia di environment untuk menjalankan `npm run typecheck`; verifikasi dilakukan manual dengan membaca kode, grep struktur JSX, dan mengecek import statement. Berikutnya: 2.10 build dan E2E (menunggu environment dengan Node.js)
+- [x] 2.10 Build dan E2E final Fase 2 (SELESAI 2026-12-13): diperbaiki cast `c.grade_level::int` pada `dapodik_compare_rows`, error TS pada `SinkronDapodikPage.tsx`, `TableExportToolbar` & token `brand-*` pada `DapodikComparePage.tsx`, dan ditambah 4 uji E2E Pembanding di `scripts/test-e2e.mjs`. Hasil lokal setelah `npm run db:reset` (60 migrasi): `npm run typecheck` (0 error), `npm run build` (sukses), `node scripts/test-e2e.mjs` = **255 lulus / 0 gagal**. Baseline E2E baru: 255 lulus / 0 gagal.

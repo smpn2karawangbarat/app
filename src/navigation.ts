@@ -12,6 +12,7 @@ import {
   Mail,
   Upload,
   History,
+  GitCompare,
   PenLine,
   NotebookPen,
   CalendarCheck,
@@ -83,6 +84,8 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Upload,
     items: [
       { label: 'Import Wizard', to: '/import', icon: Upload, status: 'ready', roles: ADMIN },
+      { label: 'Sinkron Dapodik', to: '/import/sinkron', icon: Upload, status: 'ready', roles: ADMIN, description: 'Sinkronisasi Data Peserta Didik (Opsi A)' },
+      { label: 'Halaman Pembanding', to: '/import/pembanding', icon: GitCompare, status: 'ready', roles: ADMIN, description: 'Rekonsiliasi Selisih Kategori 2' },
       { label: 'Riwayat Import', to: '/import/riwayat', icon: History, status: 'ready', roles: ADMIN },
     ],
   },

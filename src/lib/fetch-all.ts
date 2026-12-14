@@ -37,3 +37,34 @@ export async function fetchAllRows<T>(
 
   return out
 }
+
+/**
+ * Ambil seluruh hasil dari RPC yang returns TABLE dengan pagination manual.
+ * PostgREST membatasi RPC TABLE di max_rows=1000, kita bypass dengan .range().
+ */
+export async function fetchAllRpcRows<T>(
+  rpcName: string,
+  params: Record<string, any> = {},
+  options: {
+    pageSize?: number
+    maxRows?: number
+  } = {},
+): Promise<T[]> {
+  const pageSize = Math.min(Math.max(options.pageSize ?? 1000, 1), 1000)
+  const maxRows = options.maxRows ?? 50000
+  const out: T[] = []
+  let from = 0
+
+  while (from < maxRows) {
+    const { data, error } = await supabase
+      .rpc(rpcName, params)
+      .range(from, from + pageSize - 1)
+    if (error) throw new Error(error.message)
+    const rows = (data ?? []) as T[]
+    out.push(...rows)
+    if (rows.length < pageSize) break
+    from += pageSize
+  }
+
+  return out
+}

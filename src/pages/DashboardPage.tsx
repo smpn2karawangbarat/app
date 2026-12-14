@@ -19,6 +19,7 @@ import { useAuth } from '../context/AuthContext'
 import { PageHeader, StatCard, EmptyState, Spinner, Badge } from '../components/ui'
 import { NAV_GROUPS, canAccess } from '../navigation'
 import { ROLE_LABELS } from '../lib/types'
+import { BIODATA_STATUS_META, type BiodataWorkflowStatus } from '../lib/biodata-types'
 
 interface Counts {
   teachers: number | null
@@ -49,12 +50,17 @@ export default function DashboardPage() {
   })
   const [loading, setLoading] = useState(true)
   const [ownClasses, setOwnClasses] = useState<{ id: string; name: string; homeroom: boolean }[]>([])
+  const [ortuChildren, setOrtuChildren] = useState<
+    { student_id: string; full_name: string; classroom_name: string | null; biodata_status: string }[]
+  >([])
 
   const roles = context?.roles?.length ? context.roles : context ? [context.primary_role] : []
   const isStaff = roles.some((r) => ['superadmin', 'operator', 'kepala_sekolah'].includes(r))
   const isAdmin = roles.some((r) => ['superadmin', 'operator'].includes(r))
   const isGuru = roles.some((r) => ['guru', 'wali_kelas'].includes(r))
   const isSiswa = roles.includes('siswa')
+  const isOrtu = roles.includes('orang_tua')
+  const skipSchoolCounts = isSiswa || isOrtu
 
   useEffect(() => {
     if (!context) return
@@ -62,17 +68,28 @@ export default function DashboardPage() {
     async function load() {
       setLoading(true)
       const [teachers, students, classrooms, subjects, assignments, imports] = await Promise.all([
-        isSiswa ? Promise.resolve(null) : countOf('teachers'),
-        // Siswa tidak perlu hitung data sekolah; RLS count sekolah mahal dan
-        // membuat dashboard/login lambat saat banyak siswa masuk bersamaan.
-        isSiswa ? Promise.resolve(null) : countOf('students'),
-        isSiswa ? Promise.resolve(null) : countOf('classrooms'),
+        skipSchoolCounts ? Promise.resolve(null) : countOf('teachers'),
+        // Siswa/Ortu tidak perlu hitung data sekolah; RLS count sekolah mahal dan
+        // membuat dashboard/login lambat saat banyak pengguna masuk bersamaan.
+        skipSchoolCounts ? Promise.resolve(null) : countOf('students'),
+        skipSchoolCounts ? Promise.resolve(null) : countOf('classrooms'),
         isStaff ? countOf('subjects') : Promise.resolve(null),
-        isSiswa ? Promise.resolve(null) : countOf('teaching_assignments'),
+        skipSchoolCounts ? Promise.resolve(null) : countOf('teaching_assignments'),
         isAdmin ? countOf('dapodik_imports') : Promise.resolve(null),
       ])
       if (cancelled) return
       setCounts({ teachers, students, classrooms, subjects, assignments, imports })
+
+      if (isOrtu) {
+        const { data: childData } = await supabase.rpc('parent_children_overview')
+        if (!cancelled && childData) {
+          setOrtuChildren(
+            ((childData as {
+              children?: { student_id: string; full_name: string; classroom_name: string | null; biodata_status: string }[]
+            }).children ?? []),
+          )
+        }
+      }
 
       if (isGuru) {
         const { data } = await supabase
@@ -101,7 +118,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true
     }
-  }, [context, isStaff, isAdmin, isGuru, isSiswa])
+  }, [context, isStaff, isAdmin, isGuru, skipSchoolCounts, isOrtu])
 
   const wipGroups = useMemo(
     () =>
@@ -143,9 +160,51 @@ export default function DashboardPage() {
               </p>
             </div>
           )}
-          {!isSiswa && (
+          {isOrtu && (
+            <div className="card card-pad">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                  <Users className="h-4 w-4 text-brand-600" /> Portal Orang Tua
+                </div>
+                <div className="flex gap-2">
+                  <Link to="/ortu/akun" className="btn-secondary !py-1.5 text-xs">
+                    Kelola Akun &amp; Tautan
+                  </Link>
+                  <Link to="/ortu" className="btn-primary !py-1.5 text-xs">
+                    Buka Portal Anak <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+              <p className="mt-1 text-sm text-slate-500">
+                Pantau profil akademik, hasil penilaian, dan lengkapi biodata rapor anak tertaut.
+              </p>
+              {ortuChildren.length > 0 && (
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {ortuChildren.map((ch) => {
+                    const statusMeta = BIODATA_STATUS_META[ch.biodata_status as BiodataWorkflowStatus] ?? BIODATA_STATUS_META.draft
+                    return (
+                      <Link
+                        key={ch.student_id}
+                        to={`/ortu/anak/${ch.student_id}`}
+                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 transition hover:border-brand-300 hover:bg-brand-50/40"
+                      >
+                        <div>
+                          <div className="text-sm font-semibold text-slate-800">{ch.full_name}</div>
+                          <div className="text-xs text-slate-500">Kelas {ch.classroom_name ?? '—'}</div>
+                        </div>
+                        <Badge tone={statusMeta.tone} className="text-[10px]">
+                          {statusMeta.label}
+                        </Badge>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+          {!skipSchoolCounts && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {!isSiswa && (
+            {!skipSchoolCounts && (
               <StatCard
                 label="Guru / PTK"
                 value={counts.teachers ?? '—'}
@@ -294,7 +353,7 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {!isStaff && !isGuru && !isSiswa && (
+          {!isStaff && !isGuru && !isSiswa && !isOrtu && (
             <div className="mt-5">
               <EmptyState
                 title="Peran belum dikenali"

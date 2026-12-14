@@ -53,7 +53,7 @@ export interface NavGroup {
 
 const ADMIN: AppRole[] = ['superadmin', 'operator']
 const STAFF: AppRole[] = ['superadmin', 'operator', 'kepala_sekolah']
-const ALL: AppRole[] = ['superadmin', 'operator', 'kepala_sekolah', 'guru', 'wali_kelas', 'siswa']
+const ALL: AppRole[] = ['superadmin', 'operator', 'kepala_sekolah', 'guru', 'wali_kelas', 'siswa', 'orang_tua']
 
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -110,6 +110,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Biodata Rapor', to: '/biodata', icon: IdCard, status: 'ready', roles: [...STAFF, 'wali_kelas'], description: 'Pengisian, validasi wali kelas, finalisasi, dan cetak A4 biodata' },
       { label: 'Biodata Saya', to: '/biodata/saya', icon: IdCard, status: 'ready', roles: ['siswa'], description: 'Lengkapi dan ajukan biodata rapor peserta didik' },
+      { label: 'Akun Orang Tua', to: '/kesiswaan/akun-ortu', icon: Users, status: 'ready', roles: [...STAFF, 'wali_kelas'], description: 'Generator akun ortu-<NIPD>, kode tautan anak, dan kartu akses' },
       { label: 'Ekstrakurikuler', to: '/kesiswaan/ekskul', icon: Sparkles, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Prestasi', to: '/kesiswaan/prestasi', icon: Trophy, status: 'wip', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Bimbingan Konseling', to: '/kesiswaan/bk', icon: Users, status: 'wip', roles: [...STAFF, 'guru', 'wali_kelas'] },
@@ -120,7 +121,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'LMS',
     icon: Library,
     items: [
-      { label: 'Materi & Tugas', to: '/lms/materi', icon: Library, status: 'wip', roles: 'all' },
+      { label: 'Materi & Tugas', to: '/lms/materi', icon: Library, status: 'wip', roles: [...STAFF, 'guru', 'wali_kelas', 'siswa'] },
       { label: 'Bank Soal', to: '/lms/bank-soal', icon: FileText, status: 'wip', roles: [...STAFF, 'guru'] },
     ],
   },
@@ -143,6 +144,15 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Monitoring Pengguna', to: '/sistem/monitoring', icon: Activity, status: 'ready', roles: [...STAFF, 'guru', 'wali_kelas'] },
       { label: 'Audit Log', to: '/sistem/audit', icon: ScrollText, status: 'ready', roles: ['superadmin', 'kepala_sekolah'] },
       { label: 'Keamanan & RLS', to: '/sistem/keamanan', icon: ShieldCheck, status: 'ready', roles: ['superadmin'] },
+    ],
+  },
+  {
+    id: 'ortu',
+    label: 'Portal Orang Tua',
+    icon: Users,
+    items: [
+      { label: 'Anak Saya', to: '/ortu', icon: Users, status: 'ready', roles: ['orang_tua'], description: 'Daftar anak tertaut dan informasi ringkas' },
+      { label: 'Akun & Tautan', to: '/ortu/akun', icon: UserCog, status: 'ready', roles: ['orang_tua'], description: 'Pengaturan akun dan menautkan anak tambahan' },
     ],
   },
 ]

@@ -797,35 +797,33 @@ function MembersModal({
 
   async function load(): Promise<Member[]> {
     setLoading(true)
-    const { data, error: err } = await supabase
-      .from('class_memberships')
-      .select('id, student:students(id,full_name,nisd,nisn,status)')
-      .eq('classroom_id', classroom.id)
-      .eq('is_active', true)
-      .limit(2000)
-    if (err) {
-      setError(err.message)
+    setError(null)
+    try {
+      const rows = await fetchAllRows<{
+        id: string
+        student: { id: string; full_name: string; nisd: string; nisn: string | null; status: string } | null
+      }>('class_memberships', 'id, student:students(id,full_name,nisd,nisn,status)', {
+        filter: (q) => q.eq('classroom_id', classroom.id).eq('is_active', true),
+      })
+      const mapped = rows
+        .filter((r) => r.student)
+        .map((r) => ({
+          membership_id: r.id,
+          student_id: r.student?.id ?? '',
+          full_name: r.student?.full_name ?? '',
+          nisd: r.student?.nisd ?? '',
+          nisn: r.student?.nisn ?? null,
+          status: r.student?.status ?? '',
+        }))
+        .sort((a, b) => a.full_name.localeCompare(b.full_name))
+      setMembers(mapped)
+      setLoading(false)
+      return mapped
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
       setLoading(false)
       return []
     }
-    const rows = (data ?? []) as unknown as {
-      id: string
-      student: { id: string; full_name: string; nisd: string; nisn: string | null; status: string } | null
-    }[]
-    const mapped = rows
-      .filter((r) => r.student)
-      .map((r) => ({
-        membership_id: r.id,
-        student_id: r.student?.id ?? '',
-        full_name: r.student?.full_name ?? '',
-        nisd: r.student?.nisd ?? '',
-        nisn: r.student?.nisn ?? null,
-        status: r.student?.status ?? '',
-      }))
-      .sort((a, b) => a.full_name.localeCompare(b.full_name))
-    setMembers(mapped)
-    setLoading(false)
-    return mapped
   }
 
   useEffect(() => {

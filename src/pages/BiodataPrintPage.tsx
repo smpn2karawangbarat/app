@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronLeft, ChevronRight, Printer, RefreshCw } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { fetchAllRpcRows } from '../lib/fetch-all'
 import { usePeriod } from '../context/PeriodContext'
 import { Alert, EmptyState, PageHeader, Spinner } from '../components/ui'
 import { BiodataSheet, type BiodataSheetItem } from '../components/BiodataSheet'
@@ -53,27 +54,35 @@ export default function BiodataPrintPage() {
   useEffect(() => {
     let cancelled = false
     async function loadClassrooms() {
-      const { data } = await supabase.rpc('biodata_list', {
-        p_academic_year_id: selectedAcademicYear?.id ?? null,
-        p_grade_level: null,
-        p_classroom_id: null,
-        p_status: null,
-        p_search: null,
-      })
-      if (cancelled || !data) return
-      const map = new Map<string, ClassroomOption>()
-      for (const r of data as { classroom_id: string | null; classroom_name: string | null; grade_level: number | null }[]) {
-        if (r.classroom_id && r.classroom_name) {
-          map.set(r.classroom_id, {
-            id: r.classroom_id,
-            name: r.classroom_name,
-            grade_level: r.grade_level,
-          })
+      try {
+        const data = await fetchAllRpcRows<{
+          classroom_id: string | null
+          classroom_name: string | null
+          grade_level: number | null
+        }>('biodata_list', {
+          p_academic_year_id: selectedAcademicYear?.id ?? null,
+          p_grade_level: null,
+          p_classroom_id: null,
+          p_status: null,
+          p_search: null,
+        })
+        if (cancelled) return
+        const map = new Map<string, ClassroomOption>()
+        for (const r of data) {
+          if (r.classroom_id && r.classroom_name) {
+            map.set(r.classroom_id, {
+              id: r.classroom_id,
+              name: r.classroom_name,
+              grade_level: r.grade_level,
+            })
+          }
         }
+        setClassrooms(
+          Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'id', { numeric: true })),
+        )
+      } catch {
+        // biarkan kosong jika gagal memuat daftar rombel
       }
-      setClassrooms(
-        Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'id', { numeric: true })),
-      )
     }
     void loadClassrooms()
     return () => {

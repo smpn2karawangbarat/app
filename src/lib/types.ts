@@ -5,6 +5,7 @@ export type AppRole =
   | 'guru'
   | 'wali_kelas'
   | 'siswa'
+  | 'orang_tua'
 
 export interface UserContext {
   user_id: string
@@ -27,6 +28,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   guru: 'Guru',
   wali_kelas: 'Wali Kelas',
   siswa: 'Siswa',
+  orang_tua: 'Orang Tua/Wali',
 }
 
 export interface ImportResult {

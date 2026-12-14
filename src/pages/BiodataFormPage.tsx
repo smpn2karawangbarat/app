@@ -253,10 +253,13 @@ export default function BiodataFormPage({
   embedded = false,
 }: BiodataFormPageProps) {
   const params = useParams<{ studentId: string }>()
-  const { context } = useAuth()
+  const { context, actingAs: sessionActingAs, setActingAs } = useAuth()
   const { selectedAcademicYear } = usePeriod()
 
   const targetStudentId = studentIdOverride ?? params.studentId ?? context?.student_id ?? null
+  const isOrtu =
+    context?.primary_role === 'orang_tua' || Boolean(context?.roles?.includes('orang_tua'))
+  const effectiveActingAs = actingAs ?? (isOrtu ? (sessionActingAs ?? 'ayah') : null)
 
   const [tab, setTab] = useState<TabKey>('identitas')
   const [detail, setDetail] = useState<BiodataDetailData | null>(null)
@@ -317,7 +320,7 @@ export default function BiodataFormPage({
     const { error: err } = await supabase.rpc('biodata_save_student', {
       p_student_id: targetStudentId,
       p_payload: payload,
-      p_acting_as: actingAs ?? null,
+      p_acting_as: effectiveActingAs,
       p_academic_year_id: detail?.student.academic_year_id ?? selectedAcademicYear?.id ?? null,
     })
     if (err) throw new Error(err.message)
@@ -331,7 +334,7 @@ export default function BiodataFormPage({
       p_student_id: targetStudentId,
       p_relation: relation,
       p_payload: payload,
-      p_acting_as: actingAs ?? null,
+      p_acting_as: effectiveActingAs,
       p_academic_year_id: detail?.student.academic_year_id ?? selectedAcademicYear?.id ?? null,
     })
     if (err) throw new Error(err.message)
@@ -346,7 +349,7 @@ export default function BiodataFormPage({
     setMsg(null)
     const { error: err } = await supabase.rpc('biodata_submit', {
       p_student_id: targetStudentId,
-      p_acting_as: actingAs ?? null,
+      p_acting_as: effectiveActingAs,
       p_academic_year_id: detail?.student.academic_year_id ?? selectedAcademicYear?.id ?? null,
     })
     setBusyAction(false)
@@ -536,7 +539,7 @@ export default function BiodataFormPage({
             actions={
               <div className="flex flex-wrap items-center gap-2">
                 {context?.primary_role !== 'siswa' && (
-                  <Link to="/biodata" className="btn-secondary">
+                  <Link to={isOrtu ? '/ortu' : '/biodata'} className="btn-secondary">
                     <ArrowLeft className="h-4 w-4" /> Kembali
                   </Link>
                 )}
@@ -553,6 +556,33 @@ export default function BiodataFormPage({
               </div>
             }
           />
+        </div>
+      )}
+
+      {isOrtu && !embedded && (
+        <div className="no-print card card-pad mb-4 flex flex-col gap-3 border-brand-200 bg-brand-50/40 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-sm text-slate-800">
+            <strong>Anda bertindak sebagai:</strong>{' '}
+            <span className="text-xs text-slate-500">
+              (pilihan ini dicatat di Audit Log saat menyimpan atau mengajukan biodata)
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {(['ayah', 'ibu', 'wali'] as const).map((roleKey) => (
+              <button
+                key={roleKey}
+                type="button"
+                onClick={() => setActingAs(roleKey)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  effectiveActingAs === roleKey
+                    ? 'bg-brand-600 text-white shadow-sm'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {roleKey === 'ayah' ? 'Ayah' : roleKey === 'ibu' ? 'Ibu' : 'Wali'}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

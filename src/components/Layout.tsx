@@ -81,7 +81,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="border-t border-slate-200 px-4 py-3 text-[11px] text-slate-400">
         <div className="flex items-center gap-1.5">
           <CircleDot className="h-3 w-3 text-emerald-500" />
-          Tahap B — Data Referensi & Akun
+          Data Referensi & Akun
         </div>
       </div>
     </div>
@@ -89,13 +89,15 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export default function Layout() {
-  const { context, signOut } = useAuth()
+  const { context, signOut, actingAs, setActingAs } = useAuth()
   const { selectedAcademicYear, selectedSemester } = usePeriod()
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const location = useLocation()
+  const isOrtu =
+    context?.primary_role === 'orang_tua' || Boolean(context?.roles?.includes('orang_tua'))
 
   const currentLabel = useMemo(() => {
     for (const g of NAV_GROUPS) {
@@ -187,6 +189,22 @@ export default function Layout() {
             </div>
           </div>
 
+          {isOrtu && (
+            <div className="hidden items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50/70 px-2.5 py-1 sm:flex">
+              <span className="text-[11px] font-medium text-slate-600">Bertindak sebagai:</span>
+              <select
+                className="rounded border border-brand-200 bg-white px-1.5 py-0.5 text-xs font-semibold text-brand-700"
+                value={actingAs ?? 'ayah'}
+                onChange={(e) => setActingAs(e.target.value as 'ayah' | 'ibu' | 'wali')}
+                aria-label="Bertindak sebagai"
+              >
+                <option value="ayah">Ayah</option>
+                <option value="ibu">Ibu</option>
+                <option value="wali">Wali</option>
+              </select>
+            </div>
+          )}
+
           <div className="relative">
             <button
               onClick={() => setMenuOpen((v) => !v)}
@@ -276,7 +294,7 @@ export default function Layout() {
         <footer className="mx-auto w-full max-w-7xl px-4 pb-6 text-center text-xs text-slate-400 sm:px-6">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Data dilindungi RLS Supabase · Tahap B
+            Data dilindungi Row Level Security
           </span>
         </footer>
       </div>
@@ -313,11 +331,10 @@ export default function Layout() {
             </div>
             <div className="flex justify-between gap-3">
               <span className="text-slate-400">Versi</span>
-              <span className="font-medium text-slate-800">0.4.0 (Tahap B)</span>
+              <span className="font-medium text-slate-800">0.4.0</span>
             </div>
             <p className="pt-2 text-xs text-slate-500">
-              Data dilindungi Row Level Security Supabase. Perubahan tampilan (tema) direncanakan
-              pada tahap berikutnya.
+              Data dilindungi Row Level Security Supabase.
             </p>
           </div>
         </Modal>

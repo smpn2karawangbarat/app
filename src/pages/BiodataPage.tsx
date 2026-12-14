@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -13,6 +13,7 @@ import {
   Camera,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { fetchAllRpcRows } from '../lib/fetch-all'
 import { useAuth } from '../context/AuthContext'
 import { usePeriod } from '../context/PeriodContext'
 import { Alert, Badge, EmptyState, PageHeader, Spinner, StatCard } from '../components/ui'
@@ -26,8 +27,10 @@ import {
 export default function BiodataPage() {
   const { context } = useAuth()
   const { selectedAcademicYear } = usePeriod()
+  const navigate = useNavigate()
   const roles = context?.roles?.length ? context.roles : context ? [context.primary_role] : []
   const isAdmin = roles.includes('superadmin') || roles.includes('operator')
+  const canQuickEdit = isAdmin || roles.includes('wali_kelas')
 
   const [rows, setRows] = useState<BiodataListItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -44,18 +47,18 @@ export default function BiodataPage() {
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
-    const { data, error: err } = await supabase.rpc('biodata_list', {
-      p_academic_year_id: selectedAcademicYear?.id ?? null,
-      p_grade_level: null,
-      p_classroom_id: null,
-      p_status: null,
-      p_search: null,
-    })
-    if (err) {
-      setError(err.message)
-      setRows([])
-    } else {
-      setRows((data ?? []) as BiodataListItem[])
+    setRows([])
+    try {
+      const data = await fetchAllRpcRows<BiodataListItem>('biodata_list', {
+        p_academic_year_id: selectedAcademicYear?.id ?? null,
+        p_grade_level: null,
+        p_classroom_id: null,
+        p_status: null,
+        p_search: null,
+      })
+      setRows(data)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
     }
     setLoading(false)
   }, [selectedAcademicYear?.id])
@@ -330,7 +333,14 @@ export default function BiodataPage() {
                 {pageRows.map((row) => {
                   const meta = BIODATA_STATUS_META[row.status] ?? BIODATA_STATUS_META.draft
                   return (
-                    <tr key={row.student_id} className="hover:bg-slate-50/60">
+                    <tr
+                      key={row.student_id}
+                      className={canQuickEdit ? 'hover:bg-slate-50/60 cursor-pointer' : 'hover:bg-slate-50/60'}
+                      onDoubleClick={() => {
+                        if (canQuickEdit) navigate(`/biodata/${row.student_id}`)
+                      }}
+                      title={canQuickEdit ? 'Klik 2x pada baris untuk edit biodata' : undefined}
+                    >
                       {isAdmin && (
                         <td className="td">
                           <input

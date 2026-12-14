@@ -23,6 +23,10 @@ import BiodataPage from './pages/BiodataPage'
 import BiodataFormPage from './pages/BiodataFormPage'
 import BiodataPrintPage from './pages/BiodataPrintPage'
 import BiodataSettingsPage from './pages/systems/BiodataSettingsPage'
+import GuardianManagementPage from './pages/systems/GuardianManagementPage'
+import ParentHomePage from './pages/ortu/ParentHomePage'
+import ParentChildDetailPage from './pages/ortu/ParentChildDetailPage'
+import ParentAccountPage from './pages/ortu/ParentAccountPage'
 import {
   SekolahPage,
   TahunPelajaranPage,
@@ -139,7 +143,10 @@ const PAGE_ELEMENTS: Record<string, ReactNode> = {
   '/ljo': <LjoPage />,
   '/biodata': <BiodataPage />,
   '/biodata/saya': <BiodataFormPage />,
+  '/kesiswaan/akun-ortu': <GuardianManagementPage />,
   '/kesiswaan/ekskul': <EkskulPage />,
+  '/ortu': <ParentHomePage />,
+  '/ortu/akun': <ParentAccountPage />,
   '/import': <ImportWizard />,
   '/import/sinkron': <SinkronDapodikPage />,
   '/import/pembanding': <DapodikComparePage />,
@@ -229,9 +236,20 @@ export default function App() {
             element={
               <Guard
                 path="/biodata/:studentId"
-                allowedRoles={['superadmin', 'operator', 'kepala_sekolah', 'wali_kelas', 'siswa']}
+                allowedRoles={['superadmin', 'operator', 'kepala_sekolah', 'wali_kelas', 'siswa', 'orang_tua']}
               >
                 <BiodataFormPage />
+              </Guard>
+            }
+          />
+          <Route
+            path="/ortu/anak/:studentId"
+            element={
+              <Guard
+                path="/ortu/anak/:studentId"
+                allowedRoles={['orang_tua']}
+              >
+                <ParentChildDetailPage />
               </Guard>
             }
           />

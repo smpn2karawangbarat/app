@@ -210,38 +210,47 @@ export function BiodataSheet({
           </tbody>
         </table>
 
-        <div className="mt-10 flex items-end justify-between px-4">
-          <div className="ml-8 h-[4cm] w-[3cm] overflow-hidden border border-slate-400">
-            {photoUrl ? (
-              <img src={photoUrl} alt="Pas Foto 3x4" className="h-full w-full object-cover object-top" />
-            ) : (
-              <GreySilhouette />
-            )}
-          </div>
+        <div className="mt-10 grid grid-cols-3 gap-4 px-4">
+          {/* Kolom Kiri: Kosong */}
+          <div></div>
 
-          <div className="relative min-w-[230px] text-[10.5pt]">
-            <div>{signLine}</div>
-            <div>Kepala Sekolah,</div>
-
-            <div className="relative my-2 h-20 w-48">
-              {stampUrl && (
-                <img
-                  src={stampUrl}
-                  alt="Stempel Sekolah"
-                  className="pointer-events-none absolute -left-8 top-0 h-20 w-20 object-contain opacity-85"
-                />
-              )}
-              {signatureUrl && (
-                <img
-                  src={signatureUrl}
-                  alt="Tanda Tangan Kepala Sekolah"
-                  className="pointer-events-none relative z-10 h-20 w-auto object-contain"
-                />
+          {/* Kolom Tengah: Pas Foto 3x4 */}
+          <div className="flex justify-start">
+            <div className="h-[4cm] w-[3cm] overflow-hidden border border-slate-400">
+              {photoUrl ? (
+                <img src={photoUrl} alt="Pas Foto 3x4" className="h-full w-full object-cover object-top" />
+              ) : (
+                <GreySilhouette />
               )}
             </div>
+          </div>
 
-            <div className="font-bold underline">{kepsek?.full_name || '................................'}</div>
-            <div>NIP. {cleanOptionalText(kepsek?.nip) ?? '................................'}</div>
+          {/* Kolom Kanan: TTD Kepala Sekolah */}
+          <div className="flex justify-start">
+            <div className="relative min-w-[230px] text-[10.5pt]">
+              <div>{signLine}</div>
+              <div>Kepala Sekolah,</div>
+
+              <div className="relative my-2 h-20 w-48">
+                {stampUrl && (
+                  <img
+                    src={stampUrl}
+                    alt="Stempel Sekolah"
+                    className="pointer-events-none absolute -left-8 top-0 h-20 w-20 object-contain opacity-85"
+                  />
+                )}
+                {signatureUrl && (
+                  <img
+                    src={signatureUrl}
+                    alt="Tanda Tangan Kepala Sekolah"
+                    className="pointer-events-none relative z-10 h-20 w-auto object-contain"
+                  />
+                )}
+              </div>
+
+              <div className="font-bold underline">{kepsek?.full_name || '................................'}</div>
+              <div>NIP. {cleanOptionalText(kepsek?.nip) ?? '................................'}</div>
+            </div>
           </div>
         </div>
       </div>

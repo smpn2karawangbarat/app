@@ -16,6 +16,8 @@ interface AuthState {
   context: UserContext | null
   loading: boolean
   error: string | null
+  actingAs: 'ayah' | 'ibu' | 'wali' | null
+  setActingAs: (role: 'ayah' | 'ibu' | 'wali') => void
   signInWithUsername: (username: string, password: string) => Promise<boolean>
   signOut: () => Promise<void>
   refreshContext: () => Promise<void>
@@ -28,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [context, setContext] = useState<UserContext | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [actingAs, setActingAsState] = useState<'ayah' | 'ibu' | 'wali' | null>(null)
 
   const loadContext = useCallback(async () => {
     const { data, error: rpcError } = await supabase.rpc('current_user_context')
@@ -44,6 +47,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const ctx = (data as UserContext) ?? null
     if (ctx && ctx.homeroom_classroom_ids?.length && !ctx.roles?.includes('wali_kelas')) {
       ctx.roles = [...(ctx.roles || []), 'wali_kelas']
+    }
+    if (ctx && (ctx.roles?.includes('orang_tua') || ctx.primary_role === 'orang_tua')) {
+      setActingAsState((prev) => prev ?? 'ayah')
     }
     setContext(ctx)
     setError(null)
@@ -121,6 +127,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return true
   }, [loadContext])
 
+  const setActingAs = useCallback((role: 'ayah' | 'ibu' | 'wali') => {
+    setActingAsState(role)
+  }, [])
+
   const signOut = useCallback(async () => {
     try {
       await supabase.rpc('log_auth_event', {
@@ -133,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut()
     setContext(null)
     setSession(null)
+    setActingAsState(null)
   }, [])
 
   const value = useMemo<AuthState>(
@@ -141,11 +152,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       context,
       loading,
       error,
+      actingAs,
+      setActingAs,
       signInWithUsername,
       signOut,
       refreshContext: loadContext,
     }),
-    [session, context, loading, error, signInWithUsername, signOut, loadContext],
+    [session, context, loading, error, actingAs, setActingAs, signInWithUsername, signOut, loadContext],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

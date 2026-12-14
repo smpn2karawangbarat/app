@@ -393,6 +393,7 @@ body {
   }
   aside,
   header,
+  footer,
   .no-print {
     display: none !important;
   }
@@ -403,6 +404,7 @@ body {
     padding: 0 !important;
     margin: 0 !important;
     max-width: none !important;
+    background: #ffffff !important;
   }
   .biodata-sheet {
     width: auto !important;
@@ -411,11 +413,27 @@ body {
     margin: 0 !important;
     box-shadow: none !important;
     border: none !important;
+    background: #ffffff !important;
     page-break-after: always;
     break-after: page;
   }
   .biodata-sheet:last-child {
     page-break-after: auto;
     break-after: auto;
+  }
+  /* Hapus background abu-abu dari semua elemen saat print */
+  * {
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+  .biodata-sheet,
+  .biodata-sheet * {
+    background: #ffffff !important;
+  }
+  /* Pastikan border tabel tetap hitam */
+  table,
+  th,
+  td {
+    border-color: #000000 !important;
   }
 }

@@ -1,7 +1,7 @@
 # DATABASE STATUS — Tahap 1
 
 **Proyek:** SIM Sekolah (WebApp Digitalisasi Sekolah)
-**Tanggal verifikasi:** 2026-12-11
+**Tanggal verifikasi:** 2026-12-14
 **Database:** PostgreSQL 17 (Supabase lokal)
 **Status:** **SIAP UNTUK PENGUJIAN IMPORT DATA SEKOLAH** — skema inti, RLS, audit, mesin import, serta Fase A (Ruang, Foto Profil, Monitoring) sudah dibuat dan diuji end-to-end.
 
@@ -11,14 +11,14 @@
 
 | Item | Nilai |
 |---|---|
-| Migrasi | **61 file** (50 lama + `20261211140000_makeup_all_perf2.sql` + 6 migrasi Fase 1 `20261213090000`-`20261213090500` + 3 migrasi Fase 2 `20261213100000`-`20261213110000` + 1 migrasi Fase 3 `20261213120000_biodata_rpc_and_regions.sql`) |
+| Migrasi | **64 file** (50 lama + `20261211140000_makeup_all_perf2.sql` + 6 migrasi Fase 1 `20261213090000`-`20261213090500` + 3 migrasi Fase 2 `20261213100000`-`20261213110000` + 1 migrasi Fase 3 `20261213120000_biodata_rpc_and_regions.sql` + 1 migrasi Fase 4 `20261213130000_guardian_portal_rpc.sql` + 2 migrasi ekspansi `20261214020000_batch_reset_password.sql` & `20261214030000_biodata_category2_expansion.sql`) |
 | Tabel `public` | **47** (33 lama + 14 tabel Fase 1; terukur di database lokal setelah `db reset`) |
-| Fungsi `public` | **149** (124 lama + 4 Fase 2 + 21 Fase 3: 11 RPC pengaturan + 10 RPC biodata RBAC) |
+| Fungsi `public` | **163** (124 lama + 4 Fase 2 + 21 Fase 3: 11 RPC pengaturan + 10 RPC biodata RBAC + 10 Fase 4: RPC portal orang tua + 1 batch reset password + 3 ekspansi Kategori 2) |
 | RLS aktif | **47 / 47 tabel** (terukur di database lokal) |
 | Policy RLS | **95** (terukur di database lokal setelah `db reset`; +1 `student_photos_select_ortu` untuk foto anak tertaut) |
 | Storage bucket | **2** (terukur): `student-photos` (privat, JPG/JPEG/PNG, maks 2 MB) dan `school-assets` (privat, Fase 1.4; logo/stempel/TTD PNG) |
 | Seed demo | 1 sekolah (**SMPN 2 Karawang Barat**, NPSN 20217931), 1 tahun, 2 semester, 3 rombel, 3 mapel, 3 guru, 6 siswa, 6 anggota rombel, 4 pembelajaran, 5 akun, **48 wilayah Karawang** (Fase 3) |
-| Uji E2E | **282 lulus, 0 gagal** (lokal, setelah `db reset`; Fase 2 +30 uji, Fase 3 +27 uji: settings/RBAC/workflow/audit) (`node scripts/test-e2e.mjs`) |
+| Uji E2E | **282 lulus, 0 gagal** (lokal, setelah `db reset` dengan 61 migrasi Fase 1-3; Fase 2 +30 uji, Fase 3 +27 uji: settings/RBAC/workflow/audit) (`node scripts/test-e2e.mjs`) |
 | Build frontend | `npm run typecheck` & `npm run build` lulus (Vite + TypeScript; bundle 1.42 MB) |
 
 ---
@@ -87,6 +87,9 @@
 | `20261213100100_sync_rpc_student.sql` | Fase 2.2-2.3: RPC `dapodik_sync_preview` & `dapodik_sync_apply` (Peserta Didik) |
 | `20261213110000_sync_compare_rpc.sql` | Fase 2.6: RPC `dapodik_compare_rows` & `dapodik_compare_resolve` |
 | `20261213120000_biodata_rpc_and_regions.sql` | Fase 3: `biodata_supplements.dusun`, seed 43 wilayah Karawang (Perda 16/2023), 11 RPC pengaturan (`biodata_settings_get`, `biodata_period_upsert`, `biodata_print_settings_save`, `biodata_kepsek_save/delete`, `biodata_region_upsert/delete`), 10 RPC biodata RBAC (`biodata_list`, `biodata_detail`, `biodata_batch_print_data`, `biodata_save_student/guardian`, `biodata_submit`, `biodata_validate`, `biodata_finalize`, `biodata_unlock`), policy baca foto untuk orang tua tertaut |
+| `20261213130000_guardian_portal_rpc.sql` | Fase 4: 10 RPC portal orang tua (`guardian_generate_accounts`, `guardian_reset_password`, `guardian_list_accounts`, `guardian_create_link_code`, `guardian_redeem_link_code`, `guardian_set_active`, `parent_children_overview`, `parent_child_profile`, `parent_child_biodata`, `parent_child_assessment_results`) |
+| `20261214020000_batch_reset_password.sql` | Blok B2: RPC `admin_batch_reset_password(user_ids[], password)` untuk batch reset Guru/Siswa/Orang Tua (maks 100 akun/batch, tolak admin/superadmin, audit per akun) |
+| `20261214030000_biodata_category2_expansion.sql` | Blok C: 7 field Kategori 2 baru (`admitted_date`, `admitted_class`, `dusun`, `jenis_tinggal`, `kode_pos`, `alat_transportasi`, `jenis_pendaftaran`), `CREATE OR REPLACE` untuk `dapodik_compare_rows`, `biodata_save_student`, `dapodik_sync_preview`, `dapodik_sync_apply`, RPC `dapodik_import_kelengkapan_biodata` untuk import manual Excel Kelengkapan-Biodata, helper `_biodata_sync_compare_status` |
 
 Semua migrasi bersifat **idempotent-safe** pada objek utama (`if not exists`, `create or replace`) dan dapat dijalankan ulang dari database kosong dengan `supabase db reset`.
 
@@ -761,3 +764,64 @@ Catatan penting:
 | `20261213120000_biodata_rpc_and_regions.sql` | Kolom `biodata_supplements.dusun`, seed 43 wilayah Karawang (untuk sekolah NPSN 20217931), `can_view_student_photo_path`, policy `student_photos_select_ortu`, 11 fungsi/RPC pengaturan (`_biodata_resolve_ay`, `is_biodata_period_open`, `resolve_active_kepsek`, `biodata_settings_get`, `biodata_period_upsert`, `biodata_print_settings_save`, `biodata_kepsek_save`, `biodata_kepsek_delete`, `biodata_region_upsert`, `biodata_region_delete`, helper internal), 10 RPC biodata RBAC (`biodata_list`, `biodata_detail`, `biodata_batch_print_data`, `biodata_save_student`, `biodata_save_guardian`, `biodata_submit`, `biodata_validate`, `biodata_finalize`, `biodata_unlock`) |
 | `supabase/seed.sql` | Seed 48 wilayah Kab. Karawang pada `region_reference` untuk pengujian lokal pasca `db reset` |
 | Frontend & Navigasi | `src/lib/biodata-format.ts` (+7 unit tests), `src/lib/biodata-types.ts`, `src/lib/signed-urls.ts`, `src/components/BiodataSheet.tsx` (cetak A4 + watermark `DRAFT`), `src/pages/BiodataPage.tsx`, `src/pages/BiodataFormPage.tsx` (5 tab, Kategori 1 terkunci, Status Hidup Ayah/Ibu, validasi Wali), `src/pages/BiodataPrintPage.tsx` (batch chunk 50), `src/pages/systems/BiodataSettingsPage.tsx` (periode, Kepsek 3 tahun default + TTD PNG transparan di `school-assets`, logo/stempel, wilayah), `src/navigation.ts`, `src/App.tsx`, `src/index.css` |
+
+---
+
+## 31. Fase 4 Portal Orang Tua (2026-12-14) - DIJALANKAN LOKAL, COMMIT `fac88c6`
+
+**Status:** RPC backend selesai dan di-commit (2026-12-14, commit `fac88c6`). Frontend portal orang tua belum diimplementasikan (menunggu sesi berikutnya).
+
+| Komponen | Isi |
+|---|---|
+| `20261213130000_guardian_portal_rpc.sql` | 10 RPC lengkap untuk portal orang tua: `guardian_generate_accounts` (batch buat akun `ortu-<NIPD>` + link otomatis + audit per siswa), `guardian_reset_password` (reset 1 akun ortu), `guardian_list_accounts` (daftar akun ortu dengan jumlah anak tertaut), `guardian_create_link_code` (buat kode tautan 6 digit, valid 7 hari), `guardian_redeem_link_code` (redeem kode tautan dari UI login ortu), `guardian_set_active` (aktif/nonaktif akun ortu), `parent_children_overview` (daftar anak tertaut dengan biodata ringkas), `parent_child_profile` (detail anak: identitas + foto + biodata + wali), `parent_child_biodata` (form biodata anak untuk ortu), `parent_child_assessment_results` (hasil LJO anak) |
+| Kategori 2 untuk ortu | Field yang dapat diedit ortu (via `parent_child_biodata`): `address`, `rt`, `rw`, `kelurahan`, `kecamatan`, `phone_home`, `phone_mobile`, `child_order`, dan data wali (`father_name`, `father_occupation`, `mother_name`, `mother_occupation`, `guardian_name`, `guardian_occupation`) |
+| Audit | Semua operasi ortu tercatat di `audit_logs` dengan `metadata.acting_as` (ayah/ibu/wali) |
+| Frontend | Belum diimplementasikan; menunggu sesi berikutnya |
+
+---
+
+## 32. Bug Fixes & UI Improvements (2026-12-14) - DIJALANKAN LOKAL, COMMIT TBD
+
+**Status:** Blok A & B selesai diimplementasikan (2026-12-14), siap commit. Blok B2 & C (migrasi DB) siap, frontend implementasi belum dimulai.
+
+### **Blok A: Fix Bug Limit 1000 Baris**
+
+| Komponen | Isi |
+|---|---|
+| `src/lib/fetch-all.ts` | Fungsi baru `fetchAllRpcRows<T>(rpcName, params, batchSize)` untuk RPC pagination bypass PostgREST `max_rows=1000` dengan `.range()` loop |
+| `src/pages/BiodataPage.tsx` | Gunakan `fetchAllRpcRows` untuk `biodata_list` + tambah `onDoubleClick` handler (Admin/Walas only) untuk langsung ke form edit |
+| `src/pages/BiodataPrintPage.tsx` | Gunakan `fetchAllRpcRows` untuk load classrooms (ganti `.limit(2000)`) |
+| `src/pages/RombelPage.tsx` | MembersModal pakai `fetchAllRows` (ganti `.limit(2000)`) |
+
+### **Blok B: UI/UX Improvements**
+
+| Komponen | Isi |
+|---|---|
+| `src/components/Layout.tsx` | Hapus watermark "Tahap B": footer "Data dilindungi Row Level Security" (tanpa "· Tahap B"), modal Info "0.4.0" (tanpa "(Tahap B)"), sidebar "Data Referensi & Akun" (tanpa "Tahap B —") |
+| `src/components/BiodataSheet.tsx` | Grid 3 kolom (kiri kosong, tengah foto 3x4 left-aligned, kanan TTD Kepsek dengan justify-start) |
+| `src/index.css` | CSS print: sembunyikan footer, background putih paksa untuk `main` dan `.biodata-sheet`, border tabel hitam |
+
+### **Blok B2: Database Migration (Reset Password Massal)**
+
+| Migrasi | Isi |
+|---|---|
+| `20261214020000_batch_reset_password.sql` | RPC `admin_batch_reset_password(user_ids[], password)` untuk batch reset Guru/Siswa/Orang Tua (maks 100 akun/batch, tolak admin/superadmin/operator/kepsek, audit per akun, return hasil detail per user_id) |
+
+**Frontend implementasi:** Belum dimulai. Rencana:
+- `src/pages/systems/UsersPage.tsx`: Tambah state multiselect + modal batch reset + cetak kartu akses (untuk Guru & Siswa)
+- `src/pages/systems/GuardianManagementPage.tsx`: Enhancement batch reset (untuk Orang Tua)
+
+### **Blok C: Database Migration (Field Mappings v2.0 & Kelengkapan-Biodata)**
+
+| Migrasi | Isi |
+|---|---|
+| `20261214030000_biodata_category2_expansion.sql` | 7 field Kategori 2 baru: `admitted_date` (tanggal masuk sekolah), `admitted_class` (diterima di kelas), `dusun`, `jenis_tinggal`, `kode_pos`, `alat_transportasi`, `jenis_pendaftaran`. Total field Kategori 2: **22 field** (address, rt, rw, kelurahan, kecamatan, dusun, kode_pos, previous_school, child_order, phone_home, phone_mobile, father_name, father_occupation, mother_name, mother_occupation, guardian_name, guardian_occupation, admitted_date, admitted_class, jenis_tinggal, alat_transportasi, jenis_pendaftaran). `CREATE OR REPLACE` untuk `dapodik_compare_rows` (tambah field labels baru), `biodata_save_student` (terima field baru di Kategori 2), `dapodik_sync_preview` & `dapodik_sync_apply` (perbarui `v_keys` array dengan 20 field Kategori 2 untuk sinkron WebService). RPC `dapodik_import_kelengkapan_biodata(p_rows jsonb)` untuk import manual Excel Kelengkapan-Biodata (key NIPD, 10 field suplemen: RT/RW/Dusun/Kelurahan/Kecamatan/Kode Pos/Jenis Tinggal/Alat Transportasi/Diterima di Kelas/Diterima Pada Tanggal → Kategori 2 source dapodik). Helper `_biodata_sync_compare_status` untuk hitung status banding (match/diff/acknowledged) |
+
+**Frontend implementasi:** Belum dimulai. Rencana:
+- Update `D:\GitHub\dokumen\dapodik-dashboard\src\opsia.php`: Map `tanggal_masuk_sekolah` → `admitted_date`, `jenis_pendaftaran_id_str` → `jenis_pendaftaran`
+- Update `src/lib/sync-package.ts`: Tambah `admitted_date`, `jenis_pendaftaran` ke `CAT2_KEYS`, fungsi `normDate`
+- Buat `src/pages/import/KelengkapanBiodataImportPage.tsx`: Parser Excel/CSV + preview + apply
+- Update `src/App.tsx`: Tambah route `/import/kelengkapan-biodata`
+- Update `src/navigation.ts`: Tambah menu "Kelengkapan-Biodata" di grup Import Dapodik
+- Update `src/pages/import/DapodikComparePage.tsx`: Tambah opsi field baru di FIELD_OPTIONS
+- Update `src/pages/BiodataFormPage.tsx`: Tambah input Kode Pos, Alat Transportasi, Jenis Pendaftaran di Tab Alamat

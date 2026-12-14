@@ -124,3 +124,53 @@ Aturan untuk agent yang mengerjakan rencana ini:
 - [x] 3.6 Navigasi + routing (DIBUAT 2026-12-13): `/biodata`, `/biodata/saya`, `/biodata/cetak`, `/biodata/:studentId`, `/sistem/biodata-pengaturan` dengan `allowedRoles` override di Guard
 - [x] 3.7 Seed wilayah (DIPERBAIKI 2026-12-13): 48 wilayah Karawang ditambahkan ke `seed.sql` untuk database lokal
 - [x] 3.8 Uji E2E Fase 3 (DIJALANKAN lokal 2026-12-13): +27 test (settings/kepsek TTD PNG/RBAC periode/Kategori 1 lock/Status Hidup meninggal/validasi Wali/workflow submit-validate-finalize-unlock/batch print/audit log). Hasil: `npm run typecheck` (0 error), `npm run build` (1.42 MB bundle), `node scripts/test-e2e.mjs` = **282 lulus / 0 gagal**. Baseline E2E baru: 282 lulus / 0 gagal.
+
+**Posisi Fase 4** (Portal Orang Tua; commit 2026-12-14 `fac88c6`):
+
+- [x] 4.0 `20261213130000_guardian_portal_rpc.sql` (DIBUAT & DI-COMMIT 2026-12-14): RPC `guardian_generate_accounts`, `guardian_reset_password`, `guardian_list_accounts`, `guardian_create_link_code`, `guardian_redeem_link_code`, `guardian_set_active`, `parent_children_overview`, `parent_child_profile`, `parent_child_biodata`, `parent_child_assessment_results` (10 RPC lengkap untuk portal orang tua)
+
+**Blok A & B: Bug Fixes & UI Improvements** (commit 2026-12-14):
+
+- [x] **Fix 1000-row limit bug (BiodataPage, BiodataPrintPage, RombelPage)**: Tambah helper `fetchAllRpcRows` di `src/lib/fetch-all.ts` untuk RPC pagination bypass PostgREST `max_rows=1000`; BiodataPage dan BiodataPrintPage gunakan `fetchAllRpcRows` untuk `biodata_list`, RombelPage MembersModal pakai `fetchAllRows` (ganti `.limit(2000)`)
+- [x] **UI: Double-click edit biodata**: BiodataPage tambah `onDoubleClick` handler (Admin/Walas only) untuk langsung ke form edit
+- [x] **UI: Hapus watermark "Tahap B"**: Layout footer "Data dilindungi Row Level Security" (tanpa "· Tahap B"), modal Info "0.4.0" (tanpa "(Tahap B)"), sidebar "Data Referensi & Akun" (tanpa "Tahap B —")
+- [x] **UI: Layout cetak A4 BiodataSheet**: Grid 3 kolom (kiri kosong, tengah foto 3x4, kanan TTD Kepsek dengan justify-start)
+- [x] **UI: CSS print background putih bersih**: `@media print` sembunyikan footer, background putih paksa untuk `main` dan `.biodata-sheet`, border tabel hitam
+
+**Blok B2 & C: Database Migrations (Siap untuk Frontend Implementation)** (commit 2026-12-14):
+
+- [x] `20261214020000_batch_reset_password.sql`: RPC `admin_batch_reset_password(user_ids[], password)` untuk batch reset Guru/Siswa/Orang Tua (maks 100 akun/batch, tolak admin/superadmin, audit per akun)
+- [x] `20261214030000_biodata_category2_expansion.sql`: 
+  - 7 field Kategori 2 baru: `admitted_date`, `admitted_class`, `dusun`, `jenis_tinggal`, `kode_pos`, `alat_transportasi`, `jenis_pendaftaran`
+  - Update CHECK constraints `profile_field_values` dan `profile_compare_status`
+  - `CREATE OR REPLACE` untuk `dapodik_compare_rows` (tambah field labels baru)
+  - `CREATE OR REPLACE` untuk `biodata_save_student` (terima field baru di Kategori 2: rt, rw, kelurahan, kecamatan, dusun, kode_pos, alat_transportasi, jenis_pendaftaran)
+  - `CREATE OR REPLACE` untuk `dapodik_sync_preview` & `dapodik_sync_apply` (perbarui `v_keys` array dengan 20 field Kategori 2)
+  - RPC `dapodik_import_kelengkapan_biodata(p_rows jsonb)` untuk import manual Excel Kelengkapan-Biodata (key NIPD, 10 field suplemen)
+  - Helper `_biodata_sync_compare_status` untuk hitung status banding
+
+**TODO: Frontend Implementation (Blok B2 & C - Lanjutan Sesi Berikutnya)**
+
+Migrasi DB sudah lengkap dan siap digunakan. Yang tersisa untuk diselesaikan:
+
+1. **Blok B2: UI Reset Password Massal**
+   - [ ] `src/pages/systems/UsersPage.tsx`: Tambah state multiselect + modal batch reset + cetak kartu akses (untuk Guru & Siswa)
+   - [ ] `src/pages/systems/GuardianManagementPage.tsx`: Enhancement batch reset (untuk Orang Tua)
+
+2. **Blok C: Sinkron v2.0 & Kelengkapan-Biodata - Frontend**
+   - [ ] Update `D:\GitHub\dokumen\dapodik-dashboard\src\opsia.php`: Map `tanggal_masuk_sekolah` → `admitted_date`, `jenis_pendaftaran_id_str` → `jenis_pendaftaran`
+   - [ ] Update `src/lib/sync-package.ts`: Tambah `admitted_date`, `jenis_pendaftaran` ke `CAT2_KEYS`, fungsi `normDate`
+   - [ ] Buat `src/pages/import/KelengkapanBiodataImportPage.tsx`: Parser Excel/CSV + preview + apply
+   - [ ] Update `src/App.tsx`: Tambah route `/import/kelengkapan-biodata`
+   - [ ] Update `src/navigation.ts`: Tambah menu "Kelengkapan-Biodata" di grup Import Dapodik
+   - [ ] Update `src/pages/import/DapodikComparePage.tsx`: Tambah opsi field baru di FIELD_OPTIONS
+   - [ ] Update `src/pages/BiodataFormPage.tsx`: Tambah input Kode Pos, Alat Transportasi, Jenis Pendaftaran di Tab Alamat
+   - [ ] Update `supabase/migrations/20261213120000_biodata_rpc_and_regions.sql`: Tambah field baru ke `biodata_detail` v_keys (ATAU buat migrasi patch terpisah)
+
+3. **Blok D: Verifikasi & Deploy**
+   - [ ] Tambah E2E tests untuk batch reset password dan Kelengkapan-Biodata import
+   - [ ] Update `DATABASE_STATUS.md`: Jumlah migrasi (61 → 64), field Kategori 2 (11 → 18)
+   - [ ] Update `dokumen/dapodik-dashboard/AGENTS.md`: Log progres v2.0
+   - [ ] Jalankan verifikasi lokal: `npm run typecheck`, `npm run build`, `node scripts/test-e2e.mjs`
+   - [ ] `supabase db push` ke produksi (setelah verifikasi lulus)
+   - [ ] `git push` ke remote
